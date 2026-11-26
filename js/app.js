@@ -74,69 +74,8 @@ const state = {
             ]
         };
 
-        // All result-type modes; engines advertise their supported subset via modes
-        const modesList = ['all', 'news', 'maps', 'images', 'videos'];
+        // Engine table, modes and bangs live in js/search.js (loaded first).
         let visibleModes = modesList;
-
-        // Engine Configuration Map
-        const engineConfig = {
-            google: {
-                name: 'Google',
-                url: 'https://www.google.com/search?q=',
-                imagesUrl: 'https://www.google.com/search?tbm=isch&q=',
-                mapsUrl: 'https://www.google.com/maps/search/',
-                newsUrl: 'https://www.google.com/search?tbm=nws&q=',
-                videosUrl: 'https://www.google.com/search?tbm=vid&q=',
-            },
-            youtube: {
-                name: 'YouTube',
-                url: 'https://www.youtube.com/results?search_query=',
-                modes: ['all'],
-            },
-            bing: {
-                name: 'Bing',
-                url: 'https://www.bing.com/search?q=',
-                imagesUrl: 'https://www.bing.com/images/search?q=',
-                mapsUrl: 'https://www.bing.com/maps?q=',
-                newsUrl: 'https://www.bing.com/news/search?q=',
-                videosUrl: 'https://www.bing.com/videos/search?q=',
-            },
-            duckduckgo: {
-                name: 'DuckDuckGo',
-                url: 'https://duckduckgo.com/?q=',
-                imagesUrl: 'https://duckduckgo.com/?iax=images&ia=images&q=',
-                mapsUrl: 'https://duckduckgo.com/?iaxm=maps&q=',
-                newsUrl: 'https://duckduckgo.com/?iar=news&ia=news&q=',
-                videosUrl: 'https://duckduckgo.com/?iax=videos&ia=videos&q=',
-            },
-            brave: {
-                name: 'Brave',
-                url: 'https://search.brave.com/search?q=',
-                imagesUrl: 'https://search.brave.com/images?q=',
-                mapsUrl: 'https://search.brave.com/maps?q=',
-                newsUrl: 'https://search.brave.com/news?q=',
-                videosUrl: 'https://search.brave.com/videos?q=',
-            },
-            yahoo: {
-                name: 'Yahoo!',
-                modes: ['all', 'news', 'images', 'videos'],
-                url: 'https://search.yahoo.com/search?p=',
-                imagesUrl: 'https://images.search.yahoo.com/search/images?p=',
-                newsUrl: 'https://news.search.yahoo.com/search?p=',
-                videosUrl: 'https://video.search.yahoo.com/search/video?p=',
-            },
-            ecosia: {
-                name: 'Ecosia',
-                modes: ['all', 'news', 'images', 'videos'],
-                url: 'https://www.ecosia.org/search?q=',
-                imagesUrl: 'https://www.ecosia.org/images?q=',
-                newsUrl: 'https://www.ecosia.org/news?q=',
-                videosUrl: 'https://www.ecosia.org/videos?q=',
-            }
-        };
-
-        // Bangs: one-off engine override for this search only (!yt, !b, !dd, ...)
-        const BANGS = { g: 'google', yt: 'youtube', b: 'bing', dd: 'duckduckgo', br: 'brave', ya: 'yahoo', ec: 'ecosia' };
 
         // Mode Colors Map
         const modeColors = {
@@ -816,39 +755,22 @@ const state = {
         // query; submit then searches it instead of visiting it.
         let forceSearchOnce = false;
 
-        function isUrlLike(q) {
-            return /^(https?:\/\/|www\.)\S+\.\S+/i.test(q) || /^[\w-]+(\.[\w-]+)+([\/?#]\S*)?$/.test(q);
-        }
-        function gotoUrl(q) {
-            navTo(/^[a-z][a-z0-9+.-]*:\/\//i.test(q) ? q : 'https://' + q);
-        }
+        // isUrlLike + gotoUrl retired: url-like detection and navigation live
+        // in js/search.js (isUrlLike global; decideSearch handles the nav).
 
         searchForm.addEventListener('submit', (e) => {
             e.preventDefault();
-            let query = searchInput.value.trim();
-            if (!query) return;
             const forceSearch = forceSearchOnce;
             forceSearchOnce = false;
 
-            // Bangs: "!yt cats" searches YouTube for this query only (saved engine untouched).
-            let engine = engineConfig[state.searchEngine] || engineConfig.google;
-            const bm = query.match(/^!(\w+)\s+([\s\S]+)$/);
-            if (bm && BANGS[bm[1]] && engineConfig[BANGS[bm[1]]]) {
-                engine = engineConfig[BANGS[bm[1]]];
-                query = bm[2].trim();
-                if (!query) return;
-            }
-            pushHistory(query);
+            // Bangs ("!yt cats" → YouTube, saved engine untouched), URL-like
+            // navigation and mode URL selection all live in decideSearch()
+            // (js/search.js), unit-tested against this exact flow.
+            const d = decideSearch(searchInput.value, state.searchEngine, state.searchMode, forceSearch);
+            if (d.type !== 'search' && d.type !== 'nav') return;
+            pushHistory(d.query);
 
-            if (isUrlLike(query) && !forceSearch) {
-                gotoUrl(query);
-                return;
-            }
-
-            const modeUrls = { images: engine.imagesUrl, maps: engine.mapsUrl, news: engine.newsUrl, videos: engine.videosUrl };
-            const url = (modeUrls[state.searchMode] || engine.url) + encodeURIComponent(query);
-
-            navTo(url);
+            navTo(d.url);
         });
 
         // Search Input Suggestions Toggle
@@ -994,29 +916,7 @@ const state = {
             refreshLiveSuggestions(query);
         }
 
-        function suggestUrl(engine, q) {
-            const e = encodeURIComponent(q);
-            if (engine === 'google') return 'https://suggestqueries.google.com/complete/search?client=chrome&q=' + e;
-            if (engine === 'bing') return 'https://api.bing.com/osjson.aspx?query=' + e;
-            if (engine === 'duckduckgo') return 'https://duckduckgo.com/ac/?q=' + e;
-            if (engine === 'brave') return 'https://search.brave.com/api/suggest?q=' + e;
-            return null;
-        }
-
-        function parseSuggest(engine, data) {
-            try {
-                if (engine === 'duckduckgo' && Array.isArray(data)) {
-                    return data.map(function (d) { return d && d.phrase; }).filter(function (s) { return typeof s === 'string'; });
-                }
-                if (engine === 'brave' && data && Array.isArray(data.suggestions)) {
-                    return data.suggestions.map(function (d) { return typeof d === 'string' ? d : (d && (d.value || d.text)); }).filter(function (s) { return typeof s === 'string'; });
-                }
-                if (data && Array.isArray(data[1])) {
-                    return data[1].filter(function (s) { return typeof s === 'string'; });
-                }
-            } catch (err) {}
-            return [];
-        }
+        // suggestUrl + parseSuggest now live in js/search.js.
 
         async function refreshLiveSuggestions(query) {
             const url = suggestUrl(state.searchEngine, query);
