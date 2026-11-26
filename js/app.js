@@ -2004,16 +2004,17 @@ function dayPeriod(h) {
   if (typeof gaidridLang === 'function' && gaidridLang() === 'ar') return h < 12 ? t('day_am') : t('day_pm');
   return h < 12 ? 'AM' : 'PM';
 }
-// nightNow(s, e) now lives in js/night-window.js (loaded before this file).
+// nightNow(s, e) now lives in js/night-window.js; the dark decision itself
+// is the pure resolveThemeDark() in js/theme.js (unit-tested).
 function applyTheme() {
-  const mode = state.themeMode || 'auto';
-  let dark = true;
-  if (mode === 'light') dark = false;
-  else if (mode === 'auto' && window.matchMedia) {
-    dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    if (state.autoNight && nightNow(state.autoNightStart, state.autoNightEnd)) dark = true;
-  }
-  if (offlineMode && dinoMoon !== null) dark = dinoMoon;
+  const dark = resolveThemeDark(
+    state.themeMode || 'auto',
+    !!state.autoNight,
+    state.autoNightStart, state.autoNightEnd,
+    !!offlineMode, dinoMoon,
+    window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)').matches : null,
+    nightNow
+  );
   const root = document.documentElement;
   root.setAttribute('data-accent', state.accent || 'blue');
   const changed = root.classList.toggle('dark', dark);
