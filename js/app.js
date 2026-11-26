@@ -3464,7 +3464,7 @@ if (!sportsHomeTimer) {
 }
 
 /* ---- News / RSS: optional host permission, feeds, reading mode ---- */
-const NEWS_ORIGINS = ['https://*/*', 'http://*/*'];
+// NEWS_ORIGINS now lives in js/news.js (loaded before this file).
 let newsTimer = null;
 let newsCtl = null;
 let newsArticleCtl = null;
@@ -3596,7 +3596,8 @@ function parseFeed(xmlText, sourceName, feedUrl) {
     return { title: txt(n, 'title') || '(untitled)', link: resolveNewsLink(rawLink, feedUrl), feed: feedUrl, ts: ts || 0, source: sourceName, img: feedItemImg(n, feedUrl) };
   }).filter((it) => !!it.link);
 }
-function newsFeedName(f) { return f.name || (f.url || '').replace(/^https?:\/\//, '').split('/')[0]; }
+/* newsFeedName + the pure news helpers (countNewsUnread, resolveNewsLink,
+   newsReadMins, filterNewsItems) now live in js/news.js. */
 /* Fetch + parse every feed, newest first — shared by the window and the badge. */
 async function loadNewsItems(signal) {
   const results = await Promise.allSettled(state.newsFeeds.map(async (f) => {
@@ -3613,31 +3614,6 @@ async function loadNewsItems(signal) {
   });
   items.sort((a, b) => b.ts - a.ts);
   return { items, failed };
-}
-/* Unread count — pure, tested in logic-check. */
-function countNewsUnread(items, read) {
-  const seen = new Set(read || []);
-  return (items || []).filter((it) => it && it.link && !seen.has(it.link)).length;
-}
-/* Resolve a feed item link (absolute or relative) — pure, tested in logic-check. */
-function resolveNewsLink(link, feedUrl) {
-  const l = String(link || '').trim();
-  if (!l) return '';
-  try {
-    const u = new URL(l, feedUrl);
-    return /^https?:/i.test(u.href) ? u.href : '';
-  } catch (e) { return ''; }
-}
-/* Estimated minutes to read a text — pure, tested in logic-check. */
-function newsReadMins(text) {
-  const words = String(text || '').trim().split(/\s+/).filter(Boolean).length;
-  return Math.max(1, Math.round(words / 200));
-}
-/* Filter visible news by a free-text query — pure, tested in logic-check. */
-function filterNewsItems(items, q) {
-  const needle = String(q || '').trim().toLowerCase();
-  if (!needle) return (items || []).slice();
-  return (items || []).filter((it) => ((it.title || '') + ' ' + (it.source || '')).toLowerCase().indexOf(needle) !== -1);
 }
 function isNewsRead(link) {
   return (state.newsRead || []).indexOf(link) !== -1;
