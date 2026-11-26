@@ -13,7 +13,7 @@ const PREFS_MIRROR_KEY = 'gaidrid-prefs-v1';
 
 // Ephemeral/runtime-only keys: never persisted away (stripped from restored
 // prefs before Object.assign, and never collected).
-const LIVE_KEYS = ['tempC', 'weatherCode', 'isDay', 'suggestions'];
+const LIVE_KEYS = ['tempC', 'weatherCode', 'isDay'];
 
 /* chrome.storage.sync caps (8KB/item, 100KB total): bulky/ephemeral keys
    (notes, read history, transient view offsets) stay local-only; everything

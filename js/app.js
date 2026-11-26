@@ -54,14 +54,6 @@ const state = {
             activeTask: null,
             pomoStats: {},
             palettePerm: 'unknown',
-            suggestions: [
-                'edx pickup',
-                'google redesign search page',
-                'weather today near me',
-                'latest tech news 2026',
-                'best developer tools chrome extension',
-                'github trending repositories'
-            ],
             apps: [
                 { id: '1', title: 'YouTube', url: 'https://youtube.com', icon: 'fa-brands fa-youtube', color: 'bg-red-50 text-google-red dark:bg-red-950/40' },
                 { id: '2', title: 'GitHub', url: 'https://github.com', icon: 'fa-brands fa-github', color: 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-100' },
@@ -767,16 +759,22 @@ const state = {
             navTo(d.url);
         });
 
-        // Search Input Suggestions Toggle
+        // Search Input Suggestions Toggle. The render is debounced: fetch is
+        // still aborted per render (refreshLiveSuggestions), and the input
+        // event itself must not stall the clear button.
+        let suggDebounce = null;
         searchInput.addEventListener('input', (e) => {
             const val = e.target.value;
             if (val.length > 0) {
                 clearSearchBtn.classList.remove('hidden');
-                showSuggestions(val);
             } else {
                 clearSearchBtn.classList.add('hidden');
+                if (suggDebounce) { clearTimeout(suggDebounce); suggDebounce = null; }
                 suggestionsBox.classList.add('hidden');
+                return;
             }
+            if (suggDebounce) clearTimeout(suggDebounce);
+            suggDebounce = setTimeout(function () { suggDebounce = null; showSuggestions(val); }, 150);
         });
 
         clearSearchBtn.addEventListener('click', () => {
@@ -811,18 +809,57 @@ const state = {
             });
         }
 
-        function renderSuggestionItems(displayList) {
+        // Match highlighting: wrap the first case-insensitive occurrence of
+        // needle in <mark>. Content is always HTML-escaped, so labels stay
+        // XSS-safe (data-val carries the raw value for submit).
+        function suggHighlight(text, needle) {
+            const s = String(text);
+            const n = String(needle || '');
+            if (!n || s.toLowerCase() === n.toLowerCase()) return escHtml(s);
+            const idx = s.toLowerCase().indexOf(n.toLowerCase());
+            if (idx === -1) return escHtml(s);
+            return escHtml(s.slice(0, idx)) + '<mark>' + escHtml(s.slice(idx, idx + n.length)) + '</mark>' + escHtml(s.slice(idx + n.length));
+        }
+
+        function rowFromText(text, query) {
             const engineName = suggEngineName();
-            suggestionsList.innerHTML = displayList.map(function (item) {
-                const isCalc = item.indexOf('= ') === 0;
-                const cleaned = isCalc ? item : item.replace(t('sugg_search_for') + engineName, '');
-                const isSearchRow = !isCalc && cleaned !== item;
-                const act = isCalc ? 'calc' : (isSearchRow ? 'search' : (isUrlLike(cleaned) ? 'url' : 'search'));
-                return '<div class="suggestion-item px-5 py-2.5 hover:bg-gray-50 dark:hover:bg-white/10 flex items-center gap-3 cursor-pointer text-sm text-gray-700 dark:text-gray-200" data-act="' + act + '">'
-                    + (isCalc ? '<i class="fa-solid fa-calculator text-google-blue text-xs"></i>'
-                        : act === 'url' ? '<i class="fa-solid fa-globe text-gray-400 text-xs"></i>'
-                        : '<i class="fa-solid fa-magnifying-glass text-gray-400 text-xs"></i>')
-                    + '<span>' + escHtml(item) + '</span></div>';
+            const suffix = t('sugg_search_for') + engineName;
+            const isCalc = text.indexOf('= ') === 0;
+            const content = isCalc ? text : text.replace(suffix, '');
+            const isSuffixed = !isCalc && content !== text;
+            const act = isCalc ? 'calc' : (isSuffixed ? 'search' : (isUrlLike(content) ? 'url' : 'search'));
+            const icon = isCalc ? '<i class="fa-solid fa-calculator text-google-blue text-xs"></i>'
+                : act === 'url' ? '<i class="fa-solid fa-globe text-gray-400 text-xs"></i>'
+                : '<i class="fa-solid fa-magnifying-glass text-gray-400 text-xs"></i>';
+            const label = isCalc ? escHtml(text)
+                : suggHighlight(content, query) + (isSuffixed ? '<span class="sugg-suffix text-gray-400 dark:text-gray-500">' + escHtml(suffix) + '</span>' : '');
+            return { act: act, content: content, icon: icon, label: label };
+        }
+
+        function rowHtml(r) {
+            return '<div class="suggestion-item px-5 py-2.5 hover:bg-gray-50 dark:hover:bg-white/10 flex items-center gap-3 cursor-pointer text-sm text-gray-700 dark:text-gray-200" data-act="' + r.act + '" data-val="' + escHtml(r.content) + '">'
+                + r.icon + '<span>' + r.label + '</span></div>';
+        }
+
+        // Trim tail groups so the rendered list never exceeds `cap` rows.
+        function capSuggGroups(groups, cap) {
+            let n = groups.reduce(function (a, g) { return a + g.rows.length; }, 0);
+            for (let i = groups.length - 1; n > cap && i >= 0; i--) {
+                const over = n - cap;
+                if (groups[i].rows.length > over) { groups[i].rows = groups[i].rows.slice(0, groups[i].rows.length - over); n -= over; }
+                else { n -= groups[i].rows.length; groups.splice(i, 1); }
+            }
+            return groups;
+        }
+
+        // Grouped suggestion list (Visit / History / Suggestions headers).
+        // One flat array of .suggestion-item rows drives keyboard nav; the
+        // non-interactive group headers are not counted in paintSuggActive.
+        function renderSuggGroups(groups, query) {
+            capSuggGroups(groups, 8);
+            suggestionsList.innerHTML = groups.map(function (g) {
+                return '<div class="sugg-group px-5 pt-2.5 pb-1 text-xs font-semibold text-gray-400 dark:text-gray-500">' + escHtml(g.title) + '</div>'
+                    + g.rows.map(rowHtml).join('');
             }).join('');
 
             suggestionsBox.classList.remove('hidden');
@@ -832,16 +869,16 @@ const state = {
             document.querySelectorAll('.suggestion-item').forEach(function (el) {
                 el.addEventListener('click', function () {
                     const act = el.getAttribute('data-act');
-                    const raw = el.querySelector('span').textContent;
+                    const raw = el.getAttribute('data-val');
+                    if (act === 'bang') { fillBang(raw); return; }
                     if (act === 'calc') {
                         searchInput.value = raw.slice(2);
                         suggestionsBox.classList.add('hidden');
                         searchInput.focus();
                         return;
                     }
-                    const cleaned = raw.replace(t('sugg_search_for') + engineName, '');
-                    if (act === 'search' && isUrlLike(cleaned)) forceSearchOnce = true;
-                    searchInput.value = cleaned;
+                    if (act === 'search' && isUrlLike(raw)) forceSearchOnce = true;
+                    searchInput.value = raw;
                     searchForm.dispatchEvent(new Event('submit'));
                 });
             });
@@ -869,23 +906,36 @@ const state = {
             const full = query.match(/^!(\w+)\s+([\s\S]+)$/);
             // Complete bang with a query: one row, submit parses it (existing path).
             if (full && BANGS[full[1]] && engineConfig[BANGS[full[1]]]) {
-                renderSuggestionItems([query]);
+                renderSuggGroups([{ title: t('sugg_grp_quick'), rows: [rowFromText(query, query)] }], query);
                 return;
             }
             const rows = Object.keys(BANGS)
                 .filter((k) => k.indexOf(typed) === 0 && engineConfig[BANGS[k]])
-                .map((k) => ({ key: k, name: engineConfig[BANGS[k]].name }));
-            if (!rows.length) { renderSuggestionItems([query]); return; }
-            suggestionsList.innerHTML = rows.map(function (r) {
-                return '<div class="suggestion-item px-5 py-2.5 hover:bg-gray-50 dark:hover:bg-white/10 flex items-center gap-3 cursor-pointer text-sm text-gray-700 dark:text-gray-200" data-bang="!' + r.key + '">'
-                    + '<i class="fa-solid fa-bolt text-google-blue text-xs"></i>'
-                    + '<span>!' + r.key + ' — ' + escHtml(r.name) + '</span></div>';
-            }).join('');
-            suggestionsBox.classList.remove('hidden');
-            suggActive = -1;
-            paintSuggActive();
-            document.querySelectorAll('.suggestion-item').forEach(function (el) {
-                el.addEventListener('click', function () { fillBang(el.getAttribute('data-bang')); });
+                .map((k) => ({
+                    act: 'bang',
+                    content: '!' + k,
+                    icon: '<i class="fa-solid fa-bolt text-google-blue text-xs"></i>',
+                    label: '!<span dir="ltr">' + suggHighlight(k, typed) + '</span> — ' + escHtml(engineConfig[BANGS[k]].name)
+                }));
+            if (!rows.length) {
+                renderSuggGroups([{ title: t('sugg_grp_quick'), rows: [rowFromText(query, query)] }], query);
+                return;
+            }
+            renderSuggGroups([{ title: t('sugg_grp_quick'), rows: rows }], query);
+        }
+
+        // Curated fallback suggestions shown while local/live feeds are
+        // empty. Lazy (i18n-aware): the language may settle after boot.
+        function suggFallbacks() {
+            return ['sugg_fb_1', 'sugg_fb_2', 'sugg_fb_3', 'sugg_fb_4', 'sugg_fb_5', 'sugg_fb_6'].map(t);
+        }
+
+        // Recent searches containing the query (most recent first), skipping
+        // an exact case-insensitive repeat of what's already typed.
+        function suggHistoryRows(query) {
+            const q = query.toLowerCase();
+            return (state.history || []).filter(function (item) {
+                return item.toLowerCase().indexOf(q) !== -1 && item.toLowerCase() !== q;
             });
         }
 
@@ -893,24 +943,42 @@ const state = {
             if (query.charAt(0) === '!') { renderBangHelp(query); return; }
             const calc = tryCalc(query);
             if (calc !== null) {
-                renderSuggestionItems(['= ' + calc]);
+                renderSuggGroups([(
+                    { title: t('sugg_grp_quick'), rows: [rowFromText('= ' + calc, query)] }
+                )], query);
                 return;
             }
             const q = query.toLowerCase();
-            const hist = (state.history || []).filter(function (item) { return item.toLowerCase().includes(q) && item.toLowerCase() !== q; });
-            const matches = state.suggestions.filter(function (item) { return item.toLowerCase().includes(q); });
-            const base = urlSuggestionRows(query);
-            const baseKeys = base.map(function (x) { return x.toLowerCase(); });
-            const combined = hist.concat(matches).filter(function (item) {
-                return baseKeys.indexOf(item.toLowerCase()) === -1;
-            }).slice(0, 7);
-            const list = base.concat(combined);
-            if (!list.length) list.push(query + t('sugg_search_for') + suggEngineName());
-            renderSuggestionItems(list.slice(0, 8));
+            const groups = [];
+            // Quick actions: visit the URL / run a search with the current engine.
+            const quick = urlSuggestionRows(query).map(function (txt) { return rowFromText(txt, query); });
+            if (quick.length) groups.push({ title: t('sugg_grp_quick'), rows: quick });
+            // History: recent searches containing the query (most recent first).
+            const hist = suggHistoryRows(q);
+            if (hist.length) {
+                groups.push({ title: t('sugg_grp_history'), rows: hist.map(function (h) { return rowFromText(h, query); }) });
+            }
+            // Suggestions: curated fallbacks matching the query.
+            const matches = suggFallbacks().filter(function (item) { return item.toLowerCase().indexOf(q) !== -1; });
+            if (matches.length) {
+                groups.push({ title: t('sugg_grp_suggest'), rows: matches.map(function (s) { return rowFromText(s, query); }) });
+            }
+            if (groups.length) {
+                renderSuggGroups(groups, query);
+            } else {
+                renderSuggGroups([{ title: t('sugg_grp_quick'), rows: [rowFromText(query + t('sugg_search_for') + suggEngineName(), query)] }], query);
+            }
             refreshLiveSuggestions(query);
         }
 
         // suggestUrl + parseSuggest now live in js/search.js.
+
+        // Pinned quick-actions group when the query looks URL-like (stays on
+        // top of live results in refreshLiveSuggestions).
+        function urlSuggestionGroups(query) {
+            const rows = urlSuggestionRows(query).map(function (txt) { return rowFromText(txt, query); });
+            return rows.length ? [{ title: t('sugg_grp_quick'), rows: rows }] : [];
+        }
 
         async function refreshLiveSuggestions(query) {
             const url = suggestUrl(state.searchEngine, query);
@@ -925,12 +993,20 @@ const state = {
                 const items = parseSuggest(state.searchEngine, data).slice(0, 7);
                 if (seq !== suggSeq) return;
                 if (searchInput.value.trim() !== query || !items.length) return;
-                // Keep the visit/search rows for URL-like queries pinned above live results.
-                const base = urlSuggestionRows(query);
-                const baseKeys = base.map(function (x) { return x.toLowerCase(); });
-                renderSuggestionItems(base.concat(items.filter(function (i) {
-                    return baseKeys.indexOf(String(i).toLowerCase()) === -1;
-                })).slice(0, 8));
+                const q = query.toLowerCase();
+                const groups = urlSuggestionGroups(query);
+                const taken = {};
+                groups.forEach(function (g) { g.rows.forEach(function (r) { taken[r.content.toLowerCase()] = true; }); });
+                suggHistoryRows(query).slice(0, 2).forEach(function (h) {
+                    if (!taken[h.toLowerCase()]) {
+                        taken[h.toLowerCase()] = true;
+                        groups.push({ title: t('sugg_grp_history'), rows: [rowFromText(h, query)] });
+                    }
+                });
+                groups.push({ title: t('sugg_grp_suggest'), rows: items.filter(function (i) {
+                    return !taken[String(i).toLowerCase()];
+                }).map(function (i) { return rowFromText(i, query); }) });
+                renderSuggGroups(groups, q);
             } catch (err) { /* keep local list */ }
             finally { clearTimeout(timer); }
         }
@@ -1545,17 +1621,16 @@ function fetchGeoWeather(userInitiated) {
     } else if (e.key === 'Enter' && suggActive >= 0) {
       e.preventDefault();
       const el = items[suggActive];
-      if (el.getAttribute && el.getAttribute('data-bang')) { fillBang(el.getAttribute('data-bang')); return; }
-      const raw = el.querySelector('span').textContent;
+      const raw = el.getAttribute('data-val');
       const act = el.getAttribute('data-act');
+      if (act === 'bang') { fillBang(raw); return; }
       if (act === 'calc') {
         searchInput.value = raw.slice(2);
         suggestionsBox.classList.add('hidden');
         return;
       }
-      const cleaned = raw.replace(t('sugg_search_for') + suggEngineName(), '');
-      if (act === 'search' && isUrlLike(cleaned)) forceSearchOnce = true;
-      searchInput.value = cleaned;
+      if (act === 'search' && isUrlLike(raw)) forceSearchOnce = true;
+      searchInput.value = raw;
       searchForm.dispatchEvent(new Event('submit'));
     }
   });
@@ -2734,7 +2809,7 @@ function collectExport() {
   };
 }
 function applyImportedPrefs(prefs) {
-  const live = { tempC: state.tempC, weatherCode: state.weatherCode, isDay: state.isDay, suggestions: state.suggestions };
+  const live = { tempC: state.tempC, weatherCode: state.weatherCode, isDay: state.isDay };
   Object.assign(state, prefs, live);
   migrateSportsFavs();
   if (!state.themeMode && typeof prefs.dark === 'boolean') state.themeMode = prefs.dark ? 'dark' : 'light';

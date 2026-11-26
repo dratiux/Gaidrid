@@ -79,6 +79,7 @@ function suggestUrl(engine, q) {
     if (engine === 'bing') return 'https://api.bing.com/osjson.aspx?query=' + e;
     if (engine === 'duckduckgo') return 'https://duckduckgo.com/ac/?q=' + e;
     if (engine === 'brave') return 'https://search.brave.com/api/suggest?q=' + e;
+    if (engine === 'ecosia') return 'https://ac.ecosia.org/autocomplete?q=' + e + '&type=list';
     return null;
 }
 

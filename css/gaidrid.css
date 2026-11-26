@@ -39,6 +39,20 @@ textarea::selection {
   background-color: rgba(255, 255, 255, 0.08);
 }
 
+/* Search suggestion rows: matched text highlighted in accent, group headers
+   muted, the " - Search <engine>" suffix dimmed. */
+.suggestion-item mark {
+  background: rgb(var(--accent-rgb) / 0.22);
+  color: inherit;
+  border-radius: 2px;
+}
+.sugg-group {
+  letter-spacing: 0.02em;
+}
+.sugg-suffix {
+  font-size: 0.78em;
+}
+
 /* Exception: background engine watermark is always flat gray, inverted in dark
    mode — reel icons stay colored. Needs art with transparent background
    (true for official SVG marks). Wrapper opacity sets the final gray tone. */
