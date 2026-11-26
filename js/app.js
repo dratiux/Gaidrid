@@ -2133,14 +2133,7 @@ function dayPeriod(h) {
   if (typeof gaidridLang === 'function' && gaidridLang() === 'ar') return h < 12 ? t('day_am') : t('day_pm');
   return h < 12 ? 'AM' : 'PM';
 }
-// Night window: true when now is inside [start, end) (wraps past midnight).
-function nightNow(s, e) {  if (!s || !e) return false;
-  const now = new Date();
-  const cur = now.getHours() * 60 + now.getMinutes();
-  const toMin = (x) => { const p = String(x).split(':'); return (parseInt(p[0], 10) || 0) * 60 + (parseInt(p[1], 10) || 0); };
-  const a = toMin(s), b = toMin(e);
-  return a <= b ? (cur >= a && cur < b) : (cur >= a || cur < b);
-}
+// nightNow(s, e) now lives in js/night-window.js (loaded before this file).
 function applyTheme() {
   const mode = state.themeMode || 'auto';
   let dark = true;

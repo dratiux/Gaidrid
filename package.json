@@ -7,7 +7,14 @@
   "scripts": {
     "css": "tailwindcss -c tailwind.config.cjs -i build/input.css -o css/app.css --minify",
     "pack": "node build/pack.js",
-    "build": "npm run css && npm run pack"
+    "build": "npm run css && npm run pack",
+    "check:syntax": "node tests/check-syntax.js",
+    "check:audit": "node tests/audit.js",
+    "check:logic": "node tests/logic-check.js",
+    "check:validate": "node tests/validate-local.js",
+    "test:unit": "node --test \"tests/unit/*.test.js\"",
+    "test": "npm run check:syntax && npm run check:validate && npm run check:logic && npm run test:unit",
+    "validate": "npm run test && npm run check:audit && npm run pack"
   },
   "devDependencies": {
     "tailwindcss": "^3.4.14"
