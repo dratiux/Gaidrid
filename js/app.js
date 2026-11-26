@@ -264,24 +264,38 @@ const state = {
             }
         });
 
-        // Debounce weather fetching on location input in preferences
+        // Weather location input: one 'input' listener (this used to be
+        // registered twice — the merge keeps every original effect): keep
+        // state in sync, mirror the text into the weather widget (hide when
+        // emptied), debounce the live fetch, and drive city suggestions.
         let weatherFetchTimeout;
         const weatherLocationInput = document.getElementById('weatherLocationInput');
         if (weatherLocationInput) {
+            const weatherLocation = document.getElementById('weatherLocation');
             weatherLocationInput.addEventListener('input', (e) => {
                 const loc = e.target.value.trim();
-                clearTimeout(weatherFetchTimeout);
-                if (loc) {
-                    const weatherLocation = document.getElementById('weatherLocation');
-                    if (weatherLocation) {
+                state.weatherLocation = loc;
+                if (weatherLocation) {
+                    if (loc) {
                         weatherLocation.textContent = `${loc} •`;
                         weatherLocation.classList.remove('hidden');
+                    } else {
+                        weatherLocation.classList.add('hidden');
                     }
+                }
+                clearTimeout(weatherFetchTimeout);
+                if (loc) {
                     weatherFetchTimeout = setTimeout(() => {
                         fetchLiveWeather(loc);
                     }, 500);
                 }
                 showCitySuggestions(e.target.value);
+            });
+
+            weatherLocationInput.addEventListener('focus', () => {
+                if (weatherLocationInput.value.trim()) {
+                    showCitySuggestions(weatherLocationInput.value);
+                }
             });
         }
 
@@ -425,26 +439,6 @@ const state = {
                     // Fetch new city weather immediately on selection
                     fetchLiveWeather(selectedCity);
                 });
-            });
-        }
-
-        if (weatherLocationInput) {
-            weatherLocationInput.addEventListener('input', (e) => {
-                const loc = e.target.value.trim();
-                state.weatherLocation = loc;
-                if (loc) {
-                    weatherLocation.textContent = `${loc} •`;
-                    weatherLocation.classList.remove('hidden');
-                } else {
-                    weatherLocation.classList.add('hidden');
-                }
-                showCitySuggestions(e.target.value);
-            });
-
-            weatherLocationInput.addEventListener('focus', () => {
-                if (weatherLocationInput.value.trim()) {
-                    showCitySuggestions(weatherLocationInput.value);
-                }
             });
         }
 
