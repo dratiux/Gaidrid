@@ -41,7 +41,8 @@ textarea::selection {
 
 /* Search suggestion rows: matched text highlighted in accent, group headers
    muted, the " - Search <engine>" suffix dimmed. */
-.suggestion-item mark {
+.suggestion-item mark,
+.pal-row mark {
   background: rgb(var(--accent-rgb) / 0.22);
   color: inherit;
   border-radius: 2px;
@@ -51,6 +52,86 @@ textarea::selection {
 }
 .sugg-suffix {
   font-size: 0.78em;
+}
+
+/* Command palette: grouped rows (Actions / Tabs / Bookmarks / History /
+   Search). Header rows are decorative; only .pal-row items take keyboard
+   nav. Active row uses the accent tint like search suggestions. */
+.pal-group + .pal-group {
+  margin-top: 2px;
+}
+.pal-group-h {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.6rem 0.75rem 0.25rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #9ca3af;
+}
+.dark .pal-group-h {
+  color: rgba(255, 255, 255, 0.4);
+}
+.pal-group-h i {
+  font-size: 0.72rem;
+  width: 1em;
+  text-align: center;
+  flex-shrink: 0;
+}
+.pal-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.75rem;
+  cursor: pointer;
+  font-size: 0.875rem;
+  transition: background-color 0.15s;
+}
+.pal-row:hover {
+  background-color: #f9fafb;
+}
+.dark .pal-row:hover {
+  background-color: rgba(255, 255, 255, 0.06);
+}
+.pal-row.pal-active {
+  background-color: rgb(var(--accent-rgb) / 0.08);
+}
+.dark .pal-row.pal-active {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+.pal-row i {
+  font-size: 0.75rem;
+  color: #9ca3af;
+  width: 1rem;
+  text-align: center;
+  flex-shrink: 0;
+}
+.dark .pal-row i {
+  color: rgba(255, 255, 255, 0.4);
+}
+.pal-label {
+  flex: 1;
+  min-width: 0;
+  color: #374151;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dark .pal-label {
+  color: #e5e7eb;
+}
+.pal-sub {
+  display: block;
+  font-size: 0.625rem;
+  color: #9ca3af;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dark .pal-sub {
+  color: rgba(255, 255, 255, 0.4);
 }
 
 /* Exception: background engine watermark is always flat gray, inverted in dark

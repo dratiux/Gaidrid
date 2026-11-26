@@ -2332,6 +2332,8 @@ function applyTemplate(name) {
    offers actions, history and web search. */
 let palActive = -1;
 let palRows = [];
+let palGroups = [];
+let palQuery = '';
 let palSeq = 0;
 function paletteOpen() {
   const m = document.getElementById('paletteModal');
@@ -2377,24 +2379,45 @@ function openSidePanelNow() {
     return true;
   } catch (e) { return false; }
 }
-function paletteActions() {
+// Action groups for the palette. Sub-labels make multi-word actions greppable
+// without changing what a match means (filtering stays on the label only).
+function paletteActionGroups() {
   return [
-    { kind: 'action', icon: 'fa-solid fa-gear', label: t('pal_act_settings'), run: () => clickBtn('settingsBtn') },
-    { kind: 'action', icon: 'fa-solid fa-trophy', label: t('pal_act_sports'), run: () => clickBtn('sportsBtn') },
-    { kind: 'action', icon: 'fa-solid fa-newspaper', label: t('pal_act_news'), run: () => clickBtn('newsBtn') },
-    { kind: 'action', icon: 'fa-solid fa-stopwatch', label: t('pal_act_pomo'), run: () => clickBtn('pomoBtn') },
-    { kind: 'action', icon: 'fa-solid fa-note-sticky', label: t('pal_act_notes'), run: () => clickBtn('notesBtn') },
-    { kind: 'action', icon: 'fa-solid fa-list-check', label: t('pal_act_tasks'), run: () => clickBtn('tasksBtn') },
-    { kind: 'action', icon: 'fa-solid fa-columns', label: t('pal_act_side'), run: () => openSidePanelNow() },
-    { kind: 'action', icon: 'fa-solid fa-circle-half-stroke', label: t('pal_act_theme'), run: () => cycleTheme() }
+    {
+      group: 'quick', label: t('pal_gr_quick'), icon: 'fa-solid fa-gear',
+      rows: [
+        { kind: 'action', icon: 'fa-solid fa-gear', label: t('pal_act_settings'), sub: t('pal_sub_settings'), run: () => clickBtn('settingsBtn') },
+        { kind: 'action', icon: 'fa-solid fa-circle-half-stroke', label: t('pal_act_theme'), sub: t('pal_sub_theme'), run: () => cycleTheme() }
+      ]
+    },
+    {
+      group: 'content', label: t('pal_gr_content'), icon: 'fa-solid fa-newspaper',
+      rows: [
+        { kind: 'action', icon: 'fa-solid fa-trophy', label: t('pal_act_sports'), sub: t('pal_sub_sports'), run: () => clickBtn('sportsBtn') },
+        { kind: 'action', icon: 'fa-solid fa-newspaper', label: t('pal_act_news'), sub: t('pal_sub_news'), run: () => clickBtn('newsBtn') },
+        { kind: 'action', icon: 'fa-solid fa-columns', label: t('pal_act_side'), sub: t('pal_sub_side'), run: () => openSidePanelNow() }
+      ]
+    },
+    {
+      group: 'workspace', label: t('pal_gr_workspace'), icon: 'fa-solid fa-list-check',
+      rows: [
+        { kind: 'action', icon: 'fa-solid fa-stopwatch', label: t('pal_act_pomo'), sub: t('pal_sub_pomo'), run: () => clickBtn('pomoBtn') },
+        { kind: 'action', icon: 'fa-solid fa-note-sticky', label: t('pal_act_notes'), run: () => clickBtn('notesBtn') },
+        { kind: 'action', icon: 'fa-solid fa-list-check', label: t('pal_act_tasks'), run: () => clickBtn('tasksBtn') }
+      ]
+    }
   ];
 }
-function paletteKindLabel(k) {
-  if (k === 'tab') return t('pal_tabs');
-  if (k === 'bookmark') return t('pal_bookmarks');
-  if (k === 'history') return t('pal_history');
-  if (k === 'action') return t('pal_actions');
-  return '';
+// Match highlighting for palette rows: <mark> around the first case-
+// insensitive occurrence. Always HTML-escaped; sub-labels are never
+// highlighted (they are contextual, not searched).
+function palHi(label, needle) {
+  const s = String(label || '');
+  const n = String(needle || '');
+  if (!n || s.toLowerCase() === n.toLowerCase()) return escHtml(s);
+  const idx = s.toLowerCase().indexOf(n.toLowerCase());
+  if (idx === -1) return escHtml(s);
+  return escHtml(s.slice(0, idx)) + '<mark>' + escHtml(s.slice(idx, idx + n.length)) + '</mark>' + escHtml(s.slice(idx + n.length));
 }
 function doPaletteSearch(q) {
   const si = document.getElementById('searchInput');
@@ -2402,25 +2425,34 @@ function doPaletteSearch(q) {
   if (si) si.value = q;
   if (form) form.dispatchEvent(new Event('submit'));
 }
+// Cap the palette to `cap` rows, trimming tail groups first (the web-search
+// row is dropped before history before tabs). Mirrors capSuggGroups.
+function capPalGroups(groups, cap) {
+  let n = groups.reduce(function (a, g) { return a + g.rows.length; }, 0);
+  for (let i = groups.length - 1; n > cap && i >= 0; i--) {
+    const over = n - cap;
+    if (groups[i].rows.length > over) { groups[i].rows = groups[i].rows.slice(0, groups[i].rows.length - over); n -= over; }
+    else { n -= groups[i].rows.length; groups.splice(i, 1); }
+  }
+  return groups;
+}
 async function renderPalette(q) {
   const box = document.getElementById('paletteList');
   if (!box) return;
   const seq = ++palSeq;
   const needle = String(q || '').trim().toLowerCase();
-  const rows = [];
-  paletteActions().forEach((a) => {
-    if (!needle || a.label.toLowerCase().indexOf(needle) !== -1) rows.push(a);
-  });
-  (state.history || []).forEach((h) => {
-    if (needle && String(h).toLowerCase().indexOf(needle) !== -1 && rows.length < 14) {
-      rows.push({ kind: 'history', icon: 'fa-solid fa-history', label: h, run: () => doPaletteSearch(h) });
-    }
+  palQuery = needle;
+  const groups = [];
+  paletteActionGroups().forEach((g) => {
+    const rows = g.rows.filter((a) => !needle || a.label.toLowerCase().indexOf(needle) !== -1);
+    if (rows.length) groups.push({ key: g.group, title: g.label, icon: g.icon, rows: rows });
   });
   try {
     if (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.query) {
       const tabs = await new Promise((res) => { try { chrome.tabs.query({}, (ts) => res(ts || [])); } catch (e) { res([]); } });
+      const rows = [];
       tabs.forEach((tb) => {
-        if (!tb || !tb.id || rows.length >= 16) return;
+        if (!tb || !tb.id || rows.length >= 8) return;
         const title = tb.title || tb.url || '';
         const url = tb.url || '';
         if (!title && !url) return;
@@ -2435,29 +2467,48 @@ async function renderPalette(q) {
           })(tb.id, tb.windowId)
         });
       });
+      if (rows.length) groups.push({ key: 'tabs', title: t('pal_tabs'), icon: 'fa-solid fa-window-maximize', rows: rows });
     }
   } catch (e) {}
   try {
     if (needle && typeof chrome !== 'undefined' && chrome.bookmarks && chrome.bookmarks.search) {
       const marks = await new Promise((res) => { try { chrome.bookmarks.search(needle, (ms) => res(ms || [])); } catch (e) { res([]); } });
+      const rows = [];
       marks.forEach((bm) => {
-        if (!bm || !bm.url || rows.length >= 16) return;
+        if (!bm || !bm.url || rows.length >= 5) return;
         rows.push({
           kind: 'bookmark', icon: 'fa-solid fa-bookmark', label: bm.title || bm.url, sub: bm.url,
           run: ((u) => () => { try { chrome.tabs.create({ url: u }); } catch (e) {} })(bm.url)
         });
       });
+      if (rows.length) groups.push({ key: 'bookmarks', title: t('pal_bookmarks'), icon: 'fa-solid fa-bookmark', rows: rows });
     }
   } catch (e) {}
+  {
+    const rows = [];
+    (state.history || []).forEach((h) => {
+      const s = String(h);
+      if (needle && s.toLowerCase().indexOf(needle) === -1) return;
+      if (rows.length >= 5) return;
+      rows.push({ kind: 'history', icon: 'fa-solid fa-history', label: s, run: () => doPaletteSearch(h) });
+    });
+    if (rows.length) groups.push({ key: 'history', title: t('pal_history'), icon: 'fa-solid fa-history', rows: rows });
+  }
   if (needle) {
     const eng = (window.GaidridEngineName ? window.GaidridEngineName() : 'Google');
-    rows.push({
-      kind: 'search', icon: 'fa-solid fa-magnifying-glass',
-      label: t('pal_search_for').replace('{engine}', eng).replace('{q}', q.trim()),
-      run: () => doPaletteSearch(q.trim())
+    groups.push({
+      key: 'search', title: t('pal_gr_search'), icon: 'fa-solid fa-magnifying-glass',
+      rows: [{
+        kind: 'search', icon: 'fa-solid fa-magnifying-glass',
+        label: t('pal_search_for').replace('{engine}', eng).replace('{q}', q.trim()),
+        run: () => doPaletteSearch(q.trim())
+      }]
     });
   }
-  palRows = rows.slice(0, 12);
+  capPalGroups(groups, 12);
+  palGroups = groups;
+  palRows = [];
+  palGroups.forEach((g) => g.rows.forEach((r) => palRows.push(r)));
   palActive = palRows.length ? 0 : -1;
   if (seq !== palSeq) return;
   paintPalette();
@@ -2469,12 +2520,18 @@ function paintPalette() {
     box.innerHTML = '<div class="py-6 text-center text-xs text-gray-400">' + escHtml(t('pal_no_results')) + '</div>';
     return;
   }
-  box.innerHTML = palRows.map((r, i) =>
-    '<div data-pal="' + i + '" class="flex items-center gap-2.5 px-3 py-2 rounded-xl cursor-pointer text-sm transition-colors ' + (i === palActive ? 'bg-gray-100 dark:bg-white/10' : 'hover:bg-gray-50 dark:hover:bg-white/[0.06]') + '">'
-    + '<i class="' + r.icon + ' text-xs text-gray-400 w-4 text-center shrink-0"></i>'
-    + '<span class="flex-1 truncate text-gray-700 dark:text-gray-200 min-w-0">' + escHtml(r.label)
-    + (r.sub ? '<span class="block text-[10px] text-gray-400 truncate">' + escHtml(r.sub) + '</span>' : '') + '</span>'
-    + (paletteKindLabel(r.kind) ? '<span class="text-[10px] uppercase tracking-wider text-gray-400 shrink-0">' + escHtml(paletteKindLabel(r.kind)) + '</span>' : '')
+  let ri = -1;
+  box.innerHTML = palGroups.map((g) =>
+    '<div class="pal-group">'
+    + '<div class="pal-group-h"><i class="' + g.icon + '" aria-hidden="true"></i><span>' + escHtml(g.title) + '</span></div>'
+    + g.rows.map((r) => {
+        const i = ++ri;
+        return '<div data-pal="' + i + '" role="option"' + (i === palActive ? ' class="pal-row pal-active"' : ' class="pal-row"') + '>'
+          + '<i class="' + r.icon + '" aria-hidden="true"></i>'
+          + '<span class="pal-label">' + palHi(r.label, palQuery)
+          + (r.sub ? '<span class="pal-sub">' + escHtml(r.sub) + '</span>' : '') + '</span>'
+          + '</div>';
+      }).join('')
     + '</div>'
   ).join('');
   box.querySelectorAll('[data-pal]').forEach((el) => {
@@ -2510,7 +2567,12 @@ function ensurePalettePerm() {
 (function gaidridPalette() {
   const input = document.getElementById('paletteInput');
   if (!input) return;
+  const list = document.getElementById('paletteList');
   let deb = null;
+  // Mouse takes over from keyboard: avoids two highlighted rows at once.
+  if (list) list.addEventListener('mousemove', () => {
+    if (palActive !== -1) { palActive = -1; paintPalette(); }
+  });
   input.addEventListener('input', () => {
     clearTimeout(deb);
     deb = setTimeout(() => renderPalette(input.value), 120);
