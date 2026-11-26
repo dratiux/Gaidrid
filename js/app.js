@@ -1259,20 +1259,10 @@ const state = {
     if (cfg.defaults) Object.assign(state, cfg.defaults);
   } catch (e) { console.warn('GaidridConfig override failed:', e); }
 
-  const KEY = 'gaidrid-prefs-v1';
+  const KEY = PREFS_KEY; // js/prefs.js — must stay in sync with the localStorage mirror
   const hasChromeStorage = typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local;
   const syncStore = (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.sync) || null;
-  /* chrome.storage.sync caps (8KB/item, 100KB total): bulky/ephemeral keys
-     (notes, read history, transient view offsets) stay local-only; everything
-     the UI treats as a setting syncs across devices. */
-  const SYNC_KEYS = ['use24Hour', 'showSeconds', 'showDate', 'showGreeting', 'showWeather', 'showCondition',
-    'weatherLocation', 'isCelsius', 'userName', 'useGeolocation', 'geoLat', 'geoLon', 'geoAt',
-    'history', 'showTopSites', 'themeMode', 'accent', 'autoNight', 'autoNightStart', 'autoNightEnd',
-    'sportsLeague', 'sportsFav', 'sportsAuto', 'sportsShowFinished', 'pomoNotify',
-    'newsFeeds', 'newsAuto', 'newsFilter', 'newsFontStep',
-    'lang', 'sectionOrder', 'showClock', 'showSearch', 'showQuote',
-    'tasks', 'activeTask', 'pomoStats', 'palettePerm',
-    'searchEngine', 'searchMode', 'apps', 'dark'];
+  // SYNC_KEYS lives in js/prefs.js (sync-store key filter; validate-local.js checks it there).
   const mem = {
     get: (k) => new Promise((res) => {
       const fromLocal = (cb) => {
@@ -1306,30 +1296,10 @@ const state = {
       } else toLocal();
     })
   };
+  // Serialization core is collectPrefs() in js/prefs.js (unit-tested); the
+  // only app-side input is the live dark flag.
   function collect() {
-    return {
-      use24Hour: state.use24Hour, showSeconds: state.showSeconds, showDate: state.showDate,
-      showGreeting: state.showGreeting, showWeather: state.showWeather, showCondition: state.showCondition,
-      weatherLocation: state.weatherLocation, isCelsius: state.isCelsius,
-      userName: state.userName, useGeolocation: state.useGeolocation,
-      geoLat: state.geoLat, geoLon: state.geoLon, geoAt: state.geoAt,
-      notes: state.notes,
-      history: state.history, showTopSites: state.showTopSites,
-      themeMode: state.themeMode,
-      accent: state.accent, autoNight: state.autoNight,
-      autoNightStart: state.autoNightStart, autoNightEnd: state.autoNightEnd,
-      sportsLeague: state.sportsLeague, sportsDay: state.sportsDay,
-      sportsFav: state.sportsFav, sportsAuto: state.sportsAuto, sportsShowFinished: state.sportsShowFinished,
-      pomoNotify: state.pomoNotify,
-      newsFeeds: state.newsFeeds, newsAuto: state.newsAuto,
-      newsRead: state.newsRead, newsFilter: state.newsFilter, newsFontStep: state.newsFontStep,
-      lang: state.lang,
-      sectionOrder: state.sectionOrder, showClock: state.showClock, showSearch: state.showSearch, showQuote: state.showQuote,
-      tasks: state.tasks, activeTask: state.activeTask, pomoStats: state.pomoStats,
-      palettePerm: state.palettePerm,
-      searchEngine: state.searchEngine, searchMode: state.searchMode, apps: state.apps,
-      dark: document.documentElement.classList.contains('dark')
-    };
+    return collectPrefs(state, document.documentElement.classList.contains('dark'));
   }
   function persistNow() { mem.set({ [KEY]: collect() }).catch(() => {}); }
   // ponytail: interval snapshot instead of patching every handler; per-action save if measurable loss
@@ -1342,9 +1312,10 @@ const state = {
   mem.get(KEY).then((p) => {
     if (!p) { if (typeof applyTheme === 'function') applyTheme(); if (typeof showOnboarding === 'function') showOnboarding(); if (typeof applyI18n === 'function') applyI18n(); return; }
     try {
-      const live = { tempC: state.tempC, weatherCode: state.weatherCode, isDay: state.isDay, suggestions: state.suggestions };
-      Object.assign(state, p, live);
-      if (!state.themeMode && typeof p.dark === 'boolean') state.themeMode = p.dark ? 'dark' : 'light';
+      // Restore merge (live keys win, dark→themeMode legacy seed) is the pure
+      // restorePrefs() in js/prefs.js (unit-tested); corrupt non-object values
+      // now degrade to first-run instead of assigning array indices into state.
+      restorePrefs(state, sanitizePrefs(p));
       migrateSportsFavs();
       if (typeof applyTheme === 'function') applyTheme();
       if (state.searchEngine && engineConfig[state.searchEngine]) setSearchEngine(state.searchEngine, true);
