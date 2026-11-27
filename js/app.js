@@ -1508,6 +1508,7 @@ function syncSettingsUI() {
   if (window.repaintTimePicker) window.repaintTimePicker();
   paintSportsSettings();
   paintNewsSettings();
+  if (typeof paintPomoTaskSelect === 'function') paintPomoTaskSelect();
   updateClock();
 }
 
@@ -3121,7 +3122,7 @@ function gaidridTyping() {
   return !!ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.isContentEditable);
 }
 function gaidridModalOpen() {
-  const ids = ['settingsModal', 'addAppModal', 'voiceModal', 'notesModal', 'pomoModal', 'aboutModal', 'onboardModal', 'tasksModal', 'paletteModal'];
+  const ids = ['settingsModal', 'addAppModal', 'voiceModal', 'notesModal', 'pomoModal', 'aboutModal', 'onboardModal', 'tasksModal', 'paletteModal', 'sportsModal', 'newsModal'];
   for (const id of ids) {
     const m = document.getElementById(id);
     if (m && !m.classList.contains('opacity-0')) return true;
