@@ -279,6 +279,12 @@
                     <i class="fa-regular fa-folder-open text-[11px]"></i><span data-i18n="ws_enable">Enable tab workspaces</span>
                 </button>
             </div>
+
+            <!-- DAILY DASHBOARD (opt-in summary of data already stored locally) -->
+            <div id="dashboardWrap" class="w-full max-w-2xl mx-auto mt-6 hidden">
+                <div class="text-[11px] font-semibold tracking-wider uppercase text-gray-400 dark:text-gray-500 mb-2" data-i18n="dash_title">Today</div>
+                <div id="dashboardRows" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+            </div>
         </main>
 
         <!-- BOTTOM FOOTER (Weather & Information) -->
@@ -491,6 +497,17 @@
                     </div>
                     <button id="showWsBtn" class="w-12 h-6 bg-google-blue rounded-full p-1 transition-colors relative shrink-0">
                         <div id="showWsCircle" class="w-4 h-4 bg-white rounded-full shadow-md transform transition-transform translate-x-6"></div>
+                    </button>
+                </div>
+
+                <!-- Daily Dashboard Toggle -->
+                <div class="flex items-center justify-between">
+                    <div>
+                        <div class="text-sm font-medium text-gray-700 dark:text-gray-200" data-i18n="dash_sett_title">Daily dashboard</div>
+                        <div class="text-xs text-gray-400" data-i18n="dash_sett_desc">A summary of today, from data already on this device</div>
+                    </div>
+                    <button id="showDashBtn" class="w-12 h-6 bg-gray-200 dark:bg-white/10 rounded-full p-1 transition-colors relative shrink-0">
+                        <div id="showDashCircle" class="w-4 h-4 bg-white rounded-full shadow-md transform transition-transform"></div>
                     </button>
                 </div>
                 <!-- Appearance -->
@@ -1052,6 +1069,7 @@
     <script src="js/search.js"></script>
     <script src="js/bookmarks.js"></script>
     <script src="js/workspaces.js"></script>
+    <script src="js/dashboard.js"></script>
     <script src="js/prefs.js"></script>
     <script src="js/news.js"></script>
     <script src="js/night-window.js"></script>

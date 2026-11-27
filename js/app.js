@@ -47,12 +47,13 @@ const state = {
             newsFilter: 'all',
             newsFontStep: 0,
             lang: 'auto',
-            sectionOrder: ['clock', 'search', 'topsites', 'bookmarks', 'workspaces'],
+            sectionOrder: ['clock', 'search', 'topsites', 'bookmarks', 'workspaces', 'dashboard'],
             showClock: true,
             showSearch: true,
             showQuote: true,
             showBookmarks: true,
             showWorkspaces: true,
+            showDashboard: false,
             workspaces: [],
             tasks: [],
             activeTask: null,
@@ -1411,6 +1412,7 @@ const state = {
       if (typeof renderTopSites === 'function') renderTopSites();
       if (typeof renderBookmarks === 'function') renderBookmarks();
       if (typeof renderWorkspaces === 'function') renderWorkspaces();
+      if (typeof renderDashboard === 'function') renderDashboard();
       if (typeof fetchLiveWeather === 'function') fetchLiveWeather(state.weatherLocation || 'Cairo');
       refreshSportsHome();
       refreshNewsHome();
@@ -1501,6 +1503,8 @@ function syncSettingsUI() {
   if (stkb) paintToggle(stkb, document.getElementById('showBkmCircle'), state.showBookmarks !== false);
   const stb2 = document.getElementById('showWsBtn');
   if (stb2) paintToggle(stb2, document.getElementById('showWsCircle'), state.showWorkspaces !== false);
+  const std = document.getElementById('showDashBtn');
+  if (std) paintToggle(std, document.getElementById('showDashCircle'), state.showDashboard === true);
   const ww = document.getElementById('weatherWidget');
   if (ww) ww.classList.toggle('hidden', !state.showWeather);
   const wc = document.getElementById('weatherCondition');
@@ -2104,6 +2108,7 @@ function findBkmItem(id) {
     opens fresh tabs; invalid (non-http) snapshot URLs are skipped. */
 function wsList() { return Array.isArray(state.workspaces) ? state.workspaces : []; }
 function renderWorkspaces() {
+  if (typeof renderDashboard === 'function') renderDashboard();
   const wrap = document.getElementById('workspacesWrap');
   const list = document.getElementById('wsList');
   const empty = document.getElementById('wsEmpty');
@@ -2308,6 +2313,42 @@ function wsNotify(msg) {
     });
   }
 })();
+
+/* ---- Daily dashboard (opt-in; reads local data only, never fetches) ------ */
+function renderDashboard() {
+  const wrap = document.getElementById('dashboardWrap');
+  const box = document.getElementById('dashboardRows');
+  if (!wrap || !box) return;
+  const view = dashboardViewState(state.showDashboard === true);
+  wrap.classList.toggle('hidden', view.mode !== 'show');
+  if (view.mode !== 'show') return;
+  const s = dashboardSummary({
+    tasks: state.tasks, pomoStats: state.pomoStats,
+    newsRead: state.newsRead, workspaces: state.workspaces
+  }, pomoDayStr(new Date()));
+  const cell = (label, value) =>
+    '<div class="px-3 py-2 rounded-xl bg-gray-50 dark:bg-white/[0.06] border border-gray-100 dark:border-white/10">'
+    + '<div class="text-[10px] text-gray-400 truncate">' + escHtml(label) + '</div>'
+    + '<div class="text-sm font-semibold text-gray-700 dark:text-gray-200 tabular-nums">' + value + '</div>'
+    + '</div>';
+  box.innerHTML = [
+    cell(t('dash_focus'), s.focusToday),
+    cell(t('dash_tasks'), s.tasksOpen + '/' + (s.tasksOpen + s.tasksDone)),
+    cell(t('dash_news'), s.newsRead),
+    cell(t('dash_workspaces'), s.workspaces)
+  ].join('');
+}
+(function gaidridDashboard() {
+  const btn = document.getElementById('showDashBtn');
+  if (btn) btn.addEventListener('click', () => {
+    state.showDashboard = state.showDashboard !== true;
+    paintToggle(btn, document.getElementById('showDashCircle'), state.showDashboard === true);
+    if (typeof syncSettingsUI === 'function') syncSettingsUI();
+    renderDashboard();
+    if (window.GaidridSave) window.GaidridSave();
+  });
+})();
+
 function closeNotes() { const m = document.getElementById('notesModal'); if (m) m.classList.add('opacity-0', 'pointer-events-none'); }
 function syncNotesArea() {
   const na = document.getElementById('notesArea');
@@ -2822,25 +2863,26 @@ function escHtml(s) {
 }
 function paintSections() {
   const order = Array.isArray(state.sectionOrder) ? state.sectionOrder : ['clock', 'search', 'topsites'];
-  const map = { clock: document.getElementById('clockBlock'), search: document.getElementById('searchWrap'), topsites: document.getElementById('topSitesWrap'), bookmarks: document.getElementById('bookmarksWrap'), workspaces: document.getElementById('workspacesWrap') };
+  const map = { clock: document.getElementById('clockBlock'), search: document.getElementById('searchWrap'), topsites: document.getElementById('topSitesWrap'), bookmarks: document.getElementById('bookmarksWrap'), workspaces: document.getElementById('workspacesWrap'), dashboard: document.getElementById('dashboardWrap') };
   order.forEach((id, i) => { const el = map[id]; if (el) el.style.order = i; });
   if (map.clock) map.clock.classList.toggle('hidden', state.showClock === false);
   if (map.search) map.search.classList.toggle('hidden', state.showSearch === false);
   if (map.bookmarks && state.showBookmarks === false) map.bookmarks.classList.add('hidden');
   if (map.workspaces && state.showWorkspaces === false) map.workspaces.classList.add('hidden');
+  if (map.dashboard) map.dashboard.classList.toggle('hidden', state.showDashboard !== true);
   const q = document.getElementById('quoteText');
   if (q) q.classList.toggle('hidden', state.showQuote === false);
 }
 function renderSectionRows() {
   const box = document.getElementById('sectionRows');
   if (!box) { paintSections(); return; }
-  const allow = ['clock', 'search', 'topsites', 'bookmarks', 'workspaces'];
+  const allow = ['clock', 'search', 'topsites', 'bookmarks', 'workspaces', 'dashboard'];
   let order = Array.isArray(state.sectionOrder) ? state.sectionOrder.filter((id) => allow.indexOf(id) !== -1) : [];
   allow.forEach((id) => { if (order.indexOf(id) === -1) order.push(id); });
   state.sectionOrder = order;
-  const names = { clock: t('clock_show'), search: t('hs_search'), topsites: t('topsites_show'), bookmarks: t('bkm_sett_title'), workspaces: t('ws_sett_title') };
+  const names = { clock: t('clock_show'), search: t('hs_search'), topsites: t('topsites_show'), bookmarks: t('bkm_sett_title'), workspaces: t('ws_sett_title'), dashboard: t('dash_sett_title') };
   const eyeOf = (id) => {
-    const on = id === 'clock' ? state.showClock !== false : id === 'search' ? state.showSearch !== false : id === 'bookmarks' ? state.showBookmarks !== false : id === 'workspaces' ? state.showWorkspaces !== false : state.showTopSites !== false;
+    const on = id === 'clock' ? state.showClock !== false : id === 'search' ? state.showSearch !== false : id === 'bookmarks' ? state.showBookmarks !== false : id === 'workspaces' ? state.showWorkspaces !== false : id === 'dashboard' ? state.showDashboard === true : state.showTopSites !== false;
     return '<button type="button" data-seceye="' + id + '" aria-label="' + escHtml(t(on ? 'hide_section' : 'show_section')) + '" class="w-6 h-6 rounded-full flex items-center justify-center transition-colors ' + (on ? 'text-google-blue' : 'text-gray-300 dark:text-gray-600 hover:text-gray-500') + '"><i class="fa-solid fa-eye' + (on ? '' : '-slash') + ' text-[10px]"></i></button>';
   };
   box.innerHTML = order.map((id) =>
@@ -2855,9 +2897,9 @@ function renderSectionRows() {
 }
 /* One-tap workspace presets. Pure map + thin applier (tested in logic-check). */
 const TEMPLATES = {
-  full: { themeMode: 'auto', accent: 'blue', showSeconds: true, showTopSites: true, showQuote: true, showClock: true, showSearch: true, showBookmarks: true, showWorkspaces: true, sectionOrder: ['clock', 'search', 'topsites', 'bookmarks', 'workspaces'] },
-  minimal: { themeMode: 'auto', accent: 'navy', showSeconds: false, showTopSites: false, showQuote: false, showClock: true, showSearch: true, showBookmarks: false, showWorkspaces: false, sectionOrder: ['clock', 'search'] },
-  focus: { themeMode: 'dark', accent: 'teal', showSeconds: false, showTopSites: false, showQuote: false, showClock: true, showSearch: false, showBookmarks: false, showWorkspaces: false, sectionOrder: ['clock'] }
+  full: { themeMode: 'auto', accent: 'blue', showSeconds: true, showTopSites: true, showQuote: true, showClock: true, showSearch: true, showBookmarks: true, showWorkspaces: true, showDashboard: false, sectionOrder: ['clock', 'search', 'topsites', 'bookmarks', 'workspaces', 'dashboard'] },
+  minimal: { themeMode: 'auto', accent: 'navy', showSeconds: false, showTopSites: false, showQuote: false, showClock: true, showSearch: true, showBookmarks: false, showWorkspaces: false, showDashboard: false, sectionOrder: ['clock', 'search'] },
+  focus: { themeMode: 'dark', accent: 'teal', showSeconds: false, showTopSites: false, showQuote: false, showClock: true, showSearch: false, showBookmarks: false, showWorkspaces: false, showDashboard: false, sectionOrder: ['clock'] }
 };
 function applyTemplate(name) {
   const tpl = TEMPLATES[name];
@@ -2869,6 +2911,7 @@ function applyTemplate(name) {
   if (typeof renderTopSites === 'function') renderTopSites();
   if (typeof renderBookmarks === 'function') renderBookmarks();
   if (typeof renderWorkspaces === 'function') renderWorkspaces();
+  if (typeof renderDashboard === 'function') renderDashboard();
   if (window.GaidridSave) window.GaidridSave();
   return true;
 }
@@ -2897,10 +2940,12 @@ function applyTemplate(name) {
       else if (id === 'topsites') state.showTopSites = !state.showTopSites;
       else if (id === 'bookmarks') state.showBookmarks = !state.showBookmarks;
       else if (id === 'workspaces') state.showWorkspaces = !state.showWorkspaces;
+      else if (id === 'dashboard') state.showDashboard = !state.showDashboard;
       if (typeof syncSettingsUI === 'function') syncSettingsUI();
       if (id === 'topsites' && typeof renderTopSites === 'function') renderTopSites();
       else if (id === 'bookmarks' && typeof renderBookmarks === 'function') renderBookmarks();
       else if (id === 'workspaces' && typeof renderWorkspaces === 'function') renderWorkspaces();
+      else if (id === 'dashboard' && typeof renderDashboard === 'function') renderDashboard();
       if (window.GaidridSave) window.GaidridSave();
     }
   });
@@ -3205,6 +3250,7 @@ function paintTasks() {
     ).join('') : '<div class="text-center text-xs text-gray-400 py-6">' + escHtml(t('tasks_empty')) + '</div>';
   }
   paintPomoTaskSelect();
+  if (typeof renderDashboard === 'function') renderDashboard();
 }
 function paintPomoTaskSelect() {
   const open = taskList().filter((tk) => !tk.done);
@@ -3298,6 +3344,7 @@ function recordPomoSession() {
   Object.keys(s).forEach((key) => { if (key < cutoff) delete s[key]; });
   state.pomoStats = s;
   paintPomoStats();
+  if (typeof renderDashboard === 'function') renderDashboard();
   if (window.GaidridSave) window.GaidridSave();
 }
 // Consecutive active days ending today (or yesterday) — pure, tested.
@@ -4342,6 +4389,7 @@ function isNewsRead(link) {
 function markNewsRead(link) {
   if (!link || isNewsRead(link)) return;
   state.newsRead = (state.newsRead || []).concat([link]).slice(-300);
+  if (typeof renderDashboard === 'function') renderDashboard();
   if (window.GaidridSave) window.GaidridSave();
 }
 async function fetchNews() {

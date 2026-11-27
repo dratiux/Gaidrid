@@ -158,6 +158,8 @@ en: {
   ws_restore_none: 'Nothing reusable in "{name}" — all links were invalid.',
   ws_del_confirm: 'Delete workspace "{name}"? This only removes the local copy.',
   ws_rename: 'Rename workspace',
+  dash_title: 'Today', dash_sett_title: 'Daily dashboard', dash_sett_desc: 'A summary of today, from data already on this device',
+  dash_focus: 'Focus', dash_tasks: 'Tasks', dash_news: 'News read', dash_workspaces: 'Workspaces',
 },
 ar: {
   nav_settings: 'الإعدادات', nav_sports: 'الرياضة', nav_news: 'الأخبار',
@@ -316,6 +318,8 @@ ar: {
   ws_restore_none: 'لا شيء صالح لإعادة الاستخدام في "{name}" — جميع الروابط غير صالحة.',
   ws_del_confirm: 'حذف العمل "{name}"؟ هذا يزيل النسخة المحلية فقط.',
   ws_rename: 'إعادة تسمية العمل',
+  dash_title: 'اليوم', dash_sett_title: 'لوحة اليوم', dash_sett_desc: 'ملخص لليوم من بيانات مخزنة على هذا الجهاز',
+  dash_focus: 'التركيز', dash_tasks: 'المهام', dash_news: 'أخبار مقروءة', dash_workspaces: 'أعمال',
 }};
 
 function gaidridLang() {

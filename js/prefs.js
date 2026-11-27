@@ -23,7 +23,7 @@ const SYNC_KEYS = ['use24Hour', 'showSeconds', 'showDate', 'showGreeting', 'show
   'history', 'showTopSites', 'themeMode', 'accent', 'autoNight', 'autoNightStart', 'autoNightEnd',
   'sportsLeague', 'sportsFav', 'sportsAuto', 'sportsShowFinished', 'pomoNotify',
   'newsFeeds', 'newsAuto', 'newsFilter', 'newsFontStep',
-  'lang', 'sectionOrder', 'showClock', 'showSearch', 'showQuote', 'showBookmarks', 'showWorkspaces',
+  'lang', 'sectionOrder', 'showClock', 'showSearch', 'showQuote', 'showBookmarks', 'showWorkspaces', 'showDashboard',
   'bgStyle', 'bgWatermark', 'bgOpacity',
   'tasks', 'activeTask', 'pomoStats', 'palettePerm',
   'searchEngine', 'searchMode', 'apps', 'dark'];
@@ -49,7 +49,7 @@ function collectPrefs(state, dark) {
     newsFeeds: state.newsFeeds, newsAuto: state.newsAuto,
     newsRead: state.newsRead, newsFilter: state.newsFilter, newsFontStep: state.newsFontStep,
     lang: state.lang,
-    sectionOrder: state.sectionOrder, showClock: state.showClock, showSearch: state.showSearch, showQuote: state.showQuote, showBookmarks: state.showBookmarks, showWorkspaces: state.showWorkspaces,
+    sectionOrder: state.sectionOrder, showClock: state.showClock, showSearch: state.showSearch, showQuote: state.showQuote, showBookmarks: state.showBookmarks, showWorkspaces: state.showWorkspaces, showDashboard: state.showDashboard,
     tasks: state.tasks, activeTask: state.activeTask, pomoStats: state.pomoStats,
     workspaces: state.workspaces,
     palettePerm: state.palettePerm,
