@@ -495,7 +495,7 @@
                         <div class="text-sm font-medium text-gray-700 dark:text-gray-200" data-i18n="ws_sett_title">Tab workspaces</div>
                         <div class="text-xs text-gray-400" data-i18n="ws_sett_desc">Save and restore groups of tabs (local only)</div>
                     </div>
-                    <button id="showWsBtn" class="w-12 h-6 bg-google-blue rounded-full p-1 transition-colors relative shrink-0">
+                    <button id="showWsBtn" data-i18n-aria="ws_sett_title" aria-label="Tab workspaces" class="w-12 h-6 bg-google-blue rounded-full p-1 transition-colors relative shrink-0">
                         <div id="showWsCircle" class="w-4 h-4 bg-white rounded-full shadow-md transform transition-transform translate-x-6"></div>
                     </button>
                 </div>
@@ -506,7 +506,7 @@
                         <div class="text-sm font-medium text-gray-700 dark:text-gray-200" data-i18n="dash_sett_title">Daily dashboard</div>
                         <div class="text-xs text-gray-400" data-i18n="dash_sett_desc">A summary of today, from data already on this device</div>
                     </div>
-                    <button id="showDashBtn" class="w-12 h-6 bg-gray-200 dark:bg-white/10 rounded-full p-1 transition-colors relative shrink-0">
+                    <button id="showDashBtn" data-i18n-aria="dash_sett_title" aria-label="Daily dashboard" class="w-12 h-6 bg-gray-200 dark:bg-white/10 rounded-full p-1 transition-colors relative shrink-0">
                         <div id="showDashCircle" class="w-4 h-4 bg-white rounded-full shadow-md transform transition-transform"></div>
                     </button>
                 </div>
@@ -517,7 +517,7 @@
                         <div class="text-sm font-medium text-gray-700 dark:text-gray-200" data-i18n="pal_perm_title">Tabs &amp; bookmarks in palette</div>
                         <div class="text-xs text-gray-400" data-i18n="pal_perm_desc">Lets Ctrl+K search open tabs and bookmarks (asks permission)</div>
                     </div>
-                    <button id="palPermBtn" class="w-12 h-6 bg-gray-200 dark:bg-white/10 rounded-full p-1 transition-colors relative shrink-0">
+                    <button id="palPermBtn" data-i18n-aria="pal_perm_title" aria-label="Tabs &amp; bookmarks in palette" class="w-12 h-6 bg-gray-200 dark:bg-white/10 rounded-full p-1 transition-colors relative shrink-0">
                         <div id="palPermCircle" class="w-4 h-4 bg-white rounded-full shadow-md transform transition-transform"></div>
                     </button>
                 </div>
@@ -1089,6 +1089,6 @@
     <script src="js/app.js"></script>
 
     <!-- Non-blocking status toast (workspace save/restore feedback) -->
-    <div id="wsToast" class="pointer-events-none fixed bottom-6 left-1/2 -translate-x-1/2 z-50 opacity-0 transition-opacity duration-200 px-4 py-2 rounded-full bg-gray-900/90 dark:bg-white/90 text-xs font-medium text-white dark:text-gray-900 shadow-lg max-w-[80vw] truncate"></div>
+    <div id="wsToast" role="status" aria-live="polite" class="pointer-events-none fixed bottom-6 left-1/2 -translate-x-1/2 z-50 opacity-0 transition-opacity duration-200 px-4 py-2 rounded-full bg-gray-900/90 dark:bg-white/90 text-xs font-medium text-white dark:text-gray-900 shadow-lg max-w-[80vw] truncate"></div>
 </body>
 </html>

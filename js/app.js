@@ -1423,6 +1423,7 @@ const state = {
 
 /* ---- Gaidrid P0/P1: settings sync, keyboard, geo weather, locale wiring ---- */
 function paintToggle(btn, circle, on) {
+  btn.setAttribute('aria-pressed', on ? 'true' : 'false');
   const rtl = document.documentElement.dir === 'rtl';
   circle.style.transform = on ? (rtl ? 'translateX(-24px)' : 'translateX(24px)') : 'translateX(0px)';
   btn.className = on ? 'w-12 h-6 bg-google-blue rounded-full p-1 transition-colors relative shrink-0'
