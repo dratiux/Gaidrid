@@ -24,7 +24,7 @@
     </div>
 
     <!-- Faint engine watermark in center background (swap files in assets/engines/) -->
-    <div class="absolute inset-0 flex items-center justify-center pointer-events-none z-0 overflow-hidden opacity-[0.08] dark:opacity-[0.09] transition-all duration-500">
+    <div id="bgWrap" class="absolute inset-0 flex items-center justify-center pointer-events-none z-0 overflow-hidden transition-all duration-500">
         <img id="bgWatermark" src="assets/engines/google.svg" alt="" class="w-[850px] h-[850px] max-w-[90vw] max-h-[90vh] object-contain transition-all duration-500">
     </div>
 
@@ -435,6 +435,34 @@
                         <button type="button" data-accent="orange" aria-label="Orange accent" class="w-5 h-5 rounded-full bg-[#ea580c] border border-black/10 dark:border-white/20 transition-transform hover:scale-110"></button>
                         <button type="button" data-accent="red" aria-label="Red accent" class="w-5 h-5 rounded-full bg-[#dc2626] border border-black/10 dark:border-white/20 transition-transform hover:scale-110"></button>
                         <button type="button" data-accent="navy" aria-label="Navy accent" class="w-5 h-5 rounded-full bg-[#212832] border border-black/10 dark:border-white/20 transition-transform hover:scale-110"></button>
+                    </div>
+                </div>
+
+                <!-- Background -->
+                <div class="flex items-center justify-between">
+                    <div>
+                        <div class="text-sm font-medium text-gray-700 dark:text-gray-200" data-i18n="bg_title">Background watermark</div>
+                        <div class="text-xs text-gray-400" data-i18n="bg_desc">Engine mark behind the page, or a tinted backdrop</div>
+                    </div>
+                    <!-- Preview tiles use the live accent color (same recipe as the backdrop, stronger alpha) -->
+                    <div id="bgStyles" class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" data-bgstyle="auto" aria-pressed="true" data-i18n-aria="bg_auto" class="w-11 h-11 rounded-lg border border-gray-200 dark:border-white/15 transition-all"></button>
+                        <button type="button" data-bgstyle="plain" aria-pressed="false" data-i18n-aria="bg_plain" style="background-color: rgb(var(--accent-rgb) / 0.2)" class="w-11 h-11 rounded-lg border border-gray-200 dark:border-white/15 transition-all"></button>
+                        <button type="button" data-bgstyle="dots" aria-pressed="false" data-i18n-aria="bg_dots" style="background-image: radial-gradient(rgb(var(--accent-rgb) / 0.3) 1px, transparent 1.4px); background-size: 7px 7px" class="w-11 h-11 rounded-lg border border-gray-200 dark:border-white/15 transition-all"></button>
+                        <button type="button" data-bgstyle="grid" aria-pressed="false" data-i18n-aria="bg_grid" style="background-image: linear-gradient(rgb(var(--accent-rgb) / 0.25) 1px, transparent 1px), linear-gradient(90deg, rgb(var(--accent-rgb) / 0.25) 1px, transparent 1px); background-size: 8px 8px" class="w-11 h-11 rounded-lg border border-gray-200 dark:border-white/15 transition-all"></button>
+                        <button type="button" data-bgstyle="rays" aria-pressed="false" data-i18n-aria="bg_rays" style="background-image: repeating-linear-gradient(135deg, rgb(var(--accent-rgb) / 0.25) 0, rgb(var(--accent-rgb) / 0.25) 1px, transparent 1px, transparent 5px)" class="w-11 h-11 rounded-lg border border-gray-200 dark:border-white/15 transition-all"></button>
+                    </div>
+                </div>
+                <div class="flex items-center justify-between">
+                    <div>
+                        <div class="text-sm font-medium text-gray-700 dark:text-gray-200" data-i18n="bg_wm">Show watermark</div>
+                        <div class="text-xs text-gray-400" data-i18n="bg_wm_desc">Fade the engine mark in and out</div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <input id="bgOpacityRange" type="range" min="0" max="1" step="0.01" value="0.08" data-i18n-aria="bg_wm_desc" class="w-24 cursor-pointer">
+                        <button id="bgWmBtn" class="w-12 h-6 bg-google-blue rounded-full p-1 transition-colors relative shrink-0">
+                            <div id="bgWmCircle" class="w-4 h-4 bg-white rounded-full shadow-md transform transition-transform translate-x-6"></div>
+                        </button>
                     </div>
                 </div>
 

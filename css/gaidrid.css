@@ -144,6 +144,117 @@ textarea::selection {
   filter: brightness(0) invert(1);
 }
 
+/* ---- Background backdrop presets (Settings → Background) ----------------
+   Keyed on <html data-bgstyle> (NOT body) so theme-init.js — which runs
+   parser-blocking before <body> exists — can pre-paint it with zero flash.
+   The pattern is painted on body; the engine watermark is a separate z-0
+   layer above it, so both can be combined. 'auto' = no pattern (plain
+   surface). All art is CSS-only: no images, no remote anything. Keep alphas
+   low — these sit under text. Accent follows the user's accent color; the
+   navy accent is a near-black surface color, so patterns switch to a
+   neutral white in that case (and in dark mode). The offline dino frame
+   paints its own opaque page, so these presets never show through it. */
+html[data-bgstyle='plain'] body {
+  background-color: rgb(var(--accent-rgb) / 0.03);
+}
+html[data-bgstyle='dots'] body {
+  background-image: radial-gradient(rgb(var(--accent-rgb) / 0.09) 1px, transparent 1.4px);
+  background-size: 22px 22px;
+}
+html[data-bgstyle='grid'] body {
+  background-image:
+    linear-gradient(rgb(var(--accent-rgb) / 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(var(--accent-rgb) / 0.07) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+html[data-bgstyle='rays'] body {
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgb(var(--accent-rgb) / 0.05) 0,
+    rgb(var(--accent-rgb) / 0.05) 1px,
+    transparent 1px,
+    transparent 16px
+  );
+}
+.dark[data-bgstyle='plain'] body {
+  background-color: rgb(var(--accent-rgb) / 0.045);
+}
+.dark[data-bgstyle='dots'] body {
+  background-image: radial-gradient(rgb(var(--accent-rgb) / 0.1) 1px, transparent 1.4px);
+}
+.dark[data-bgstyle='grid'] body {
+  background-image:
+    linear-gradient(rgb(var(--accent-rgb) / 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(var(--accent-rgb) / 0.08) 1px, transparent 1px);
+}
+.dark[data-bgstyle='rays'] body {
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgb(var(--accent-rgb) / 0.065) 0,
+    rgb(var(--accent-rgb) / 0.065) 1px,
+    transparent 1px,
+    transparent 16px
+  );
+}
+/* Navy accent ≈ surface color: use a neutral pattern instead (inherits to
+   the body rules above via the variable). */
+html[data-accent='navy'][data-bgstyle='dots'],
+html[data-accent='navy'][data-bgstyle='grid'],
+html[data-accent='navy'][data-bgstyle='rays'] {
+  --bg-pattern-rgb: 110 118 128;
+}
+.dark[data-accent='navy'][data-bgstyle='dots'],
+.dark[data-accent='navy'][data-bgstyle='grid'],
+.dark[data-accent='navy'][data-bgstyle='rays'] {
+  --bg-pattern-rgb: 255 255 255;
+}
+html[data-accent='navy'][data-bgstyle='dots'] body {
+  background-image: radial-gradient(rgb(var(--bg-pattern-rgb) / 0.09) 1px, transparent 1.4px);
+}
+.dark[data-accent='navy'][data-bgstyle='dots'] body {
+  background-image: radial-gradient(rgb(var(--bg-pattern-rgb) / 0.1) 1px, transparent 1.4px);
+}
+html[data-accent='navy'][data-bgstyle='grid'] body {
+  background-image:
+    linear-gradient(rgb(var(--bg-pattern-rgb) / 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(var(--bg-pattern-rgb) / 0.07) 1px, transparent 1px);
+}
+.dark[data-accent='navy'][data-bgstyle='grid'] body {
+  background-image:
+    linear-gradient(rgb(var(--bg-pattern-rgb) / 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(var(--bg-pattern-rgb) / 0.08) 1px, transparent 1px);
+}
+html[data-accent='navy'][data-bgstyle='rays'] body {
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgb(var(--bg-pattern-rgb) / 0.05) 0,
+    rgb(var(--bg-pattern-rgb) / 0.05) 1px,
+    transparent 1px,
+    transparent 16px
+  );
+}
+.dark[data-accent='navy'][data-bgstyle='rays'] body {
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgb(var(--bg-pattern-rgb) / 0.065) 0,
+    rgb(var(--bg-pattern-rgb) / 0.065) 1px,
+    transparent 1px,
+    transparent 16px
+  );
+}
+/* Watermark wrapper: pre-painthability for bgWatermark off / custom
+   opacity (attribute + variable are set by theme-init.js before first
+   paint; app.js then overrides with inline styles at runtime). */
+html[data-wmoff] #bgWrap {
+  display: none;
+}
+#bgWrap {
+  opacity: var(--bgw-op, 0.08);
+}
+.dark #bgWrap {
+  opacity: var(--bgw-op, 0.09);
+}
+
 /* Search input keeps room without collapsing the engine reel */
 #searchInput {
   min-width: 0;
@@ -221,6 +332,9 @@ a:focus-visible {
 .dark button:focus-visible,
 .dark a:focus-visible {
   outline-color: color-mix(in srgb, rgb(var(--accent-rgb)) 60%, white);
+}
+input[type='range'] {
+  accent-color: rgb(var(--accent-rgb));
 }
 
 /* Theme switch: compositor fade on body only (one element, cheap).

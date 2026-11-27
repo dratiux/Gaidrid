@@ -31,6 +31,7 @@ const state = {
             showTopSites: true,
             themeMode: 'auto',
             accent: 'blue',
+            bgStyle: 'auto', bgWatermark: true, bgOpacity: 0.08,
             autoNight: false,
             autoNightStart: '22:00',
             autoNightEnd: '07:00',
@@ -1380,7 +1381,7 @@ const state = {
   window.GaidridCollect = collect;
 
   mem.get(KEY).then((p) => {
-    if (!p) { if (typeof applyTheme === 'function') applyTheme(); if (typeof showOnboarding === 'function') showOnboarding(); if (typeof applyI18n === 'function') applyI18n(); return; }
+    if (!p) { if (typeof applyTheme === 'function') applyTheme(); if (typeof applyBgStyle === 'function') applyBgStyle(); if (typeof showOnboarding === 'function') showOnboarding(); if (typeof applyI18n === 'function') applyI18n(); return; }
     try {
       // Restore merge (live keys win, dark→themeMode legacy seed) is the pure
       // restorePrefs() in js/prefs.js (unit-tested); corrupt non-object values
@@ -1388,6 +1389,7 @@ const state = {
       restorePrefs(state, sanitizePrefs(p));
       migrateSportsFavs();
       if (typeof applyTheme === 'function') applyTheme();
+      applyBgStyle();
       if (state.searchEngine && engineConfig[state.searchEngine]) setSearchEngine(state.searchEngine, true);
       if (state.searchMode) setSearchMode(state.searchMode, true);
       if (typeof migrateTileIcons === 'function') migrateTileIcons();
@@ -1492,6 +1494,7 @@ function syncSettingsUI() {
   if (typeof setTemperatureUnit === 'function') setTemperatureUnit(!!state.isCelsius);
   paintThemeSeg();
   paintAccents();
+  paintBgStyle();
   const qsb = document.getElementById('showQuoteBtn');
   if (qsb) paintToggle(qsb, document.getElementById('quoteToggleCircle'), state.showQuote !== false);
   renderSectionRows();
@@ -1696,6 +1699,7 @@ function applyOfflineMode(off) {
   if (off) dinoMoon = null;
   document.documentElement.classList.toggle('offline-mode', off);
   applyTheme();
+  applyBgStyle();
   const frame = document.getElementById('dinoFrame');
   if (off) {
     warmThemeRaster();
@@ -2094,6 +2098,54 @@ function applyTheme() {
   }
   syncDinoTheme(dark);
 }
+
+/* ---- Background custom layer: preset swatches (Backdrop) + watermark
+   show/opacity. Preset art lives in css/gaidrid.css keyed on
+   html[data-bgstyle] (set on documentElement so theme-init.js can pre-paint
+   it before <body> exists); the watermark wrapper is a separate z-0 layer on
+   top. The offline dino iframe owns its own theme, so its look is untouched
+   by the backdrop. ---- */
+const BG_STYLES = ['auto', 'plain', 'dots', 'grid', 'rays'];
+function resolveBgStyle(s) {
+  return BG_STYLES.indexOf(s) !== -1 ? s : 'auto';
+}
+function resolveBgOpacity(op) {
+  return (typeof op === 'number' && isFinite(op) && op >= 0 && op <= 1) ? op : 0.08;
+}
+function applyBgStyle() {
+  const root = document.documentElement;
+  const s = resolveBgStyle(state.bgStyle);
+  root.setAttribute('data-bgstyle', s);
+  const op = resolveBgOpacity(state.bgOpacity);
+  root.style.setProperty('--bgw-op', String(op));
+  if (state.bgWatermark === false) root.setAttribute('data-wmoff', '');
+  else root.removeAttribute('data-wmoff');
+  const wrap = document.getElementById('bgWrap');
+  if (wrap) {
+    // Inline opacity matches the pre-paint variable (kept in sync by theme-init)
+    // and overrides the CSS var while the app is running.
+    wrap.style.opacity = state.bgWatermark === false ? '' : String(op);
+  }
+}
+function paintBgStyle() {
+  const cur = resolveBgStyle(state.bgStyle);
+  document.querySelectorAll('#bgStyles [data-bgstyle]').forEach((b) => {
+    const on = b.getAttribute('data-bgstyle') === cur;
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    b.classList.toggle('shadow-md', on);
+    b.classList.toggle('ring-2', on);
+    b.classList.toggle('ring-google-blue', on);
+  });
+  const btn = document.getElementById('bgWmBtn');
+  const cir = document.getElementById('bgWmCircle');
+  if (btn && cir) paintToggle(btn, cir, state.bgWatermark !== false);
+  const range = document.getElementById('bgOpacityRange');
+  if (range) {
+    range.value = resolveBgOpacity(state.bgOpacity);
+    range.disabled = state.bgWatermark === false;
+  }
+}
+
 function paintThemeSeg() {
   const on = 'px-2.5 py-1 rounded-md bg-white dark:bg-white/10 text-gray-800 dark:text-white shadow-xs font-semibold';
   const off = 'px-2.5 py-1 rounded-md text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-white';
@@ -2233,6 +2285,33 @@ function setLang(v) {
     if (!b) return;
     state.accent = b.getAttribute('data-accent') || 'blue';
     applyTheme();
+    if (typeof syncSettingsUI === 'function') syncSettingsUI();
+    if (window.GaidridSave) window.GaidridSave();
+  });
+
+  // Background preset swatches + watermark show/opacity.
+  const bgs = document.getElementById('bgStyles');
+  if (bgs) bgs.addEventListener('click', (e) => {
+    const b = e.target && e.target.closest ? e.target.closest('[data-bgstyle]') : null;
+    if (!b) return;
+    state.bgStyle = b.getAttribute('data-bgstyle') || 'auto';
+    applyBgStyle();
+    if (typeof syncSettingsUI === 'function') syncSettingsUI();
+    if (window.GaidridSave) window.GaidridSave();
+  });
+  const bgw = document.getElementById('bgWmBtn');
+  const bgwC = document.getElementById('bgWmCircle');
+  if (bgw && bgwC) bgw.addEventListener('click', () => {
+    state.bgWatermark = state.bgWatermark === false ? true : false;
+    applyBgStyle();
+    if (typeof syncSettingsUI === 'function') syncSettingsUI();
+    if (window.GaidridSave) window.GaidridSave();
+  });
+  const bgor = document.getElementById('bgOpacityRange');
+  if (bgor) bgor.addEventListener('input', () => {
+    const v = parseFloat(bgor.value);
+    state.bgOpacity = isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.08;
+    applyBgStyle();
     if (typeof syncSettingsUI === 'function') syncSettingsUI();
     if (window.GaidridSave) window.GaidridSave();
   });
@@ -2876,6 +2955,7 @@ function applyImportedPrefs(prefs) {
   migrateSportsFavs();
   if (!state.themeMode && typeof prefs.dark === 'boolean') state.themeMode = prefs.dark ? 'dark' : 'light';
   applyTheme();
+  applyBgStyle();
   if (state.searchEngine && engineConfig[state.searchEngine]) setSearchEngine(state.searchEngine, true);
   if (state.searchMode) setSearchMode(state.searchMode, true);
   if (typeof renderApps === 'function') renderApps();

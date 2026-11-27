@@ -17,6 +17,17 @@
     if (p && typeof p === 'object' && p.accent) {
       document.documentElement.setAttribute('data-accent', String(p.accent));
     }
+    // Background preset + watermark off/opacity (css/gaidrid.css targets
+    // html[data-bgstyle] / html[data-wmoff] / --bgw-op). Mirror of
+    // resolveBgStyle() / resolveBgOpacity() in app.js (separate file, no imports).
+    try {
+      var BG = ['auto', 'plain', 'dots', 'grid', 'rays'];
+      var bgs = String(p && p.bgStyle ? p.bgStyle : '');
+      document.documentElement.setAttribute('data-bgstyle', BG.indexOf(bgs) !== -1 ? bgs : 'auto');
+      if (p && p.bgWatermark === false) document.documentElement.setAttribute('data-wmoff', '');
+      var bop = Number(p && p.bgOpacity);
+      if (isFinite(bop) && bop >= 0 && bop <= 1) document.documentElement.style.setProperty('--bgw-op', String(bop));
+    } catch (e3) {}
     // Language + direction before first paint (auto follows the browser).
     try {
       var lang = (p && p.lang && p.lang !== 'auto') ? p.lang

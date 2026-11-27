@@ -24,6 +24,7 @@ const SYNC_KEYS = ['use24Hour', 'showSeconds', 'showDate', 'showGreeting', 'show
   'sportsLeague', 'sportsFav', 'sportsAuto', 'sportsShowFinished', 'pomoNotify',
   'newsFeeds', 'newsAuto', 'newsFilter', 'newsFontStep',
   'lang', 'sectionOrder', 'showClock', 'showSearch', 'showQuote',
+  'bgStyle', 'bgWatermark', 'bgOpacity',
   'tasks', 'activeTask', 'pomoStats', 'palettePerm',
   'searchEngine', 'searchMode', 'apps', 'dark'];
 
@@ -40,6 +41,7 @@ function collectPrefs(state, dark) {
     history: state.history, showTopSites: state.showTopSites,
     themeMode: state.themeMode,
     accent: state.accent, autoNight: state.autoNight,
+    bgStyle: state.bgStyle, bgWatermark: state.bgWatermark, bgOpacity: state.bgOpacity,
     autoNightStart: state.autoNightStart, autoNightEnd: state.autoNightEnd,
     sportsLeague: state.sportsLeague, sportsDay: state.sportsDay,
     sportsFav: state.sportsFav, sportsAuto: state.sportsAuto, sportsShowFinished: state.sportsShowFinished,
