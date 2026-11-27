@@ -1505,6 +1505,8 @@ function syncSettingsUI() {
   if (stb2) paintToggle(stb2, document.getElementById('showWsCircle'), state.showWorkspaces !== false);
   const std = document.getElementById('showDashBtn');
   if (std) paintToggle(std, document.getElementById('showDashCircle'), state.showDashboard === true);
+  const pab = document.getElementById('palPermBtn');
+  if (pab) paintToggle(pab, document.getElementById('palPermCircle'), state.palettePerm === 'granted');
   const ww = document.getElementById('weatherWidget');
   if (ww) ww.classList.toggle('hidden', !state.showWeather);
   const wc = document.getElementById('weatherCondition');
@@ -2976,7 +2978,7 @@ function openPalette() {
   input.value = '';
   renderPalette('');
   setTimeout(() => { try { input.focus(); } catch (e) {} }, 30);
-  ensurePalettePerm();
+  checkPalettePerm();
 }
 function closePalette() {
   const m = document.getElementById('paletteModal');
@@ -3071,48 +3073,51 @@ async function renderPalette(q) {
   const seq = ++palSeq;
   const needle = String(q || '').trim().toLowerCase();
   palQuery = needle;
-  const groups = [];
+  // Browser data is read only when the optional permission is already
+  // granted. Palette open never prompts; activation lives in Settings.
+  const actions = [];
   paletteActionGroups().forEach((g) => {
     const rows = g.rows.filter((a) => !needle || a.label.toLowerCase().indexOf(needle) !== -1);
-    if (rows.length) groups.push({ key: g.group, title: g.label, icon: g.icon, rows: rows });
+    if (rows.length) actions.push({ group: g.group, label: g.label, icon: g.icon, rows: rows });
   });
-  try {
-    if (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.query) {
-      const tabs = await new Promise((res) => { try { chrome.tabs.query({}, (ts) => res(ts || [])); } catch (e) { res([]); } });
-      const rows = [];
-      tabs.forEach((tb) => {
-        if (!tb || !tb.id || rows.length >= 8) return;
-        const title = tb.title || tb.url || '';
-        const url = tb.url || '';
-        if (!title && !url) return;
-        if (needle && title.toLowerCase().indexOf(needle) === -1 && url.toLowerCase().indexOf(needle) === -1) return;
-        rows.push({
-          kind: 'tab', icon: 'fa-solid fa-window-maximize', label: title, sub: url,
-          run: ((id, w) => () => {
-            try {
-              chrome.tabs.update(id, { active: true });
-              if (w !== undefined && chrome.windows) chrome.windows.update(w, { focused: true });
-            } catch (e) {}
-          })(tb.id, tb.windowId)
+  let tabs = [];
+  let marks = [];
+  if (state.palettePerm === 'granted') {
+    try {
+      if (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.query) {
+        tabs = await new Promise((res) => {
+          try { chrome.tabs.query({}, (ts) => { void (chrome.runtime && chrome.runtime.lastError); res(ts || []); }); }
+          catch (e) { res([]); }
         });
-      });
-      if (rows.length) groups.push({ key: 'tabs', title: t('pal_tabs'), icon: 'fa-solid fa-window-maximize', rows: rows });
-    }
-  } catch (e) {}
-  try {
-    if (needle && typeof chrome !== 'undefined' && chrome.bookmarks && chrome.bookmarks.search) {
-      const marks = await new Promise((res) => { try { chrome.bookmarks.search(needle, (ms) => res(ms || [])); } catch (e) { res([]); } });
-      const rows = [];
-      marks.forEach((bm) => {
-        if (!bm || !bm.url || rows.length >= 5) return;
-        rows.push({
-          kind: 'bookmark', icon: 'fa-solid fa-bookmark', label: bm.title || bm.url, sub: bm.url,
-          run: ((u) => () => { try { chrome.tabs.create({ url: u }); } catch (e) {} })(bm.url)
+      }
+    } catch (e) {}
+    try {
+      if (needle && typeof chrome !== 'undefined' && chrome.bookmarks && chrome.bookmarks.search) {
+        marks = await new Promise((res) => {
+          try { chrome.bookmarks.search(needle, (ms) => { void (chrome.runtime && chrome.runtime.lastError); res(ms || []); }); }
+          catch (e) { res([]); }
         });
-      });
-      if (rows.length) groups.push({ key: 'bookmarks', title: t('pal_bookmarks'), icon: 'fa-solid fa-bookmark', rows: rows });
+      }
+    } catch (e) {}
+  }
+  const groups = paletteGroups(actions, {
+    perm: state.palettePerm, needle: needle, tabs: tabs, bookmarks: marks,
+    tabsTitle: t('pal_tabs'), bookmarksTitle: t('pal_bookmarks')
+  });
+  groups.forEach((g) => g.rows.forEach((r) => {
+    if (r.kind === 'tab') {
+      const id = r.id, w = r.windowId;
+      r.run = () => {
+        try {
+          chrome.tabs.update(id, { active: true });
+          if (w !== undefined && chrome.windows) chrome.windows.update(w, { focused: true });
+        } catch (e) {}
+      };
+    } else if (r.kind === 'bookmark') {
+      const url = r.url;
+      r.run = () => { try { chrome.tabs.create({ url: url }); } catch (e) {} };
     }
-  } catch (e) {}
+  }));
   {
     const rows = [];
     (state.history || []).forEach((h) => {
@@ -3155,7 +3160,7 @@ function paintPalette() {
     + '<div class="pal-group-h"><i class="' + g.icon + '" aria-hidden="true"></i><span>' + escHtml(g.title) + '</span></div>'
     + g.rows.map((r) => {
         const i = ++ri;
-        return '<div data-pal="' + i + '" role="option"' + (i === palActive ? ' class="pal-row pal-active"' : ' class="pal-row"') + '>'
+        return '<div data-pal="' + i + '" role="option" tabindex="-1"' + (i === palActive ? ' class="pal-row pal-active"' : ' class="pal-row"') + '>'
           + '<i class="' + r.icon + '" aria-hidden="true"></i>'
           + '<span class="pal-label">' + palHi(r.label, palQuery)
           + (r.sub ? '<span class="pal-sub">' + escHtml(r.sub) + '</span>' : '') + '</span>'
@@ -3173,23 +3178,19 @@ function runPalette(i) {
   closePalette();
   try { r.run(); } catch (e) {}
 }
-function ensurePalettePerm() {
+// Palette open only observes permissions. It never calls request() — the
+// user opts in explicitly from Settings (palPermBtn).
+function checkPalettePerm() {
   try {
-    if (typeof chrome === 'undefined' || !chrome.permissions) return;
-    if (state.palettePerm === 'denied' || state.palettePerm === 'granted') return;
+    if (typeof chrome === 'undefined' || !chrome.permissions || !chrome.permissions.contains) return;
     chrome.permissions.contains({ permissions: ['tabs', 'bookmarks'] }, (has) => {
-      if (chrome.runtime && chrome.runtime.lastError) return;
-      if (has) { state.palettePerm = 'granted'; return; }
-      try {
-        chrome.permissions.request({ permissions: ['tabs', 'bookmarks'] }, (ok) => {
-          state.palettePerm = ok ? 'granted' : 'denied';
-          if (window.GaidridSave) window.GaidridSave();
-          if (ok) {
-            const input = document.getElementById('paletteInput');
-            renderPalette(input ? input.value : '');
-          }
-        });
-      } catch (e) {}
+      void (chrome.runtime && chrome.runtime.lastError);
+      const next = palettePermAfterCheck(!!has);
+      if (next === state.palettePerm) return;
+      state.palettePerm = next;
+      if (typeof syncSettingsUI === 'function') syncSettingsUI();
+      const input = document.getElementById('paletteInput');
+      if (input && paletteOpen()) renderPalette(input.value);
     });
   } catch (e) {}
 }
@@ -3197,6 +3198,34 @@ function ensurePalettePerm() {
   const input = document.getElementById('paletteInput');
   if (!input) return;
   const list = document.getElementById('paletteList');
+  // Explicit opt-in for browser-data rows. Never requested on palette open.
+  const pb = document.getElementById('palPermBtn');
+  if (pb) pb.addEventListener('click', () => {
+    const paint = (on) => {
+      paintToggle(pb, document.getElementById('palPermCircle'), on);
+      if (typeof syncSettingsUI === 'function') syncSettingsUI();
+      if (window.GaidridSave) window.GaidridSave();
+      if (paletteOpen()) renderPalette(input.value);
+    };
+    if (state.palettePerm === 'granted') {
+      state.palettePerm = 'denied';
+      try {
+        if (chrome.permissions && chrome.permissions.remove) {
+          chrome.permissions.remove({ permissions: ['tabs', 'bookmarks'] }, () => { void (chrome.runtime && chrome.runtime.lastError); });
+        }
+      } catch (e) {}
+      paint(false);
+      return;
+    }
+    try {
+      if (typeof chrome === 'undefined' || !chrome.permissions || !chrome.permissions.request) return;
+      chrome.permissions.request({ permissions: ['tabs', 'bookmarks'] }, (ok) => {
+        void (chrome.runtime && chrome.runtime.lastError);
+        state.palettePerm = ok ? 'granted' : 'denied';
+        paint(!!ok);
+      });
+    } catch (e) {}
+  });
   let deb = null;
   // Mouse takes over from keyboard: avoids two highlighted rows at once.
   if (list) list.addEventListener('mousemove', () => {

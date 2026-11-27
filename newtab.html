@@ -510,6 +510,17 @@
                         <div id="showDashCircle" class="w-4 h-4 bg-white rounded-full shadow-md transform transition-transform"></div>
                     </button>
                 </div>
+
+                <!-- Palette browser data (explicit opt-in, never auto-requested) -->
+                <div class="flex items-center justify-between">
+                    <div>
+                        <div class="text-sm font-medium text-gray-700 dark:text-gray-200" data-i18n="pal_perm_title">Tabs &amp; bookmarks in palette</div>
+                        <div class="text-xs text-gray-400" data-i18n="pal_perm_desc">Lets Ctrl+K search open tabs and bookmarks (asks permission)</div>
+                    </div>
+                    <button id="palPermBtn" class="w-12 h-6 bg-gray-200 dark:bg-white/10 rounded-full p-1 transition-colors relative shrink-0">
+                        <div id="palPermCircle" class="w-4 h-4 bg-white rounded-full shadow-md transform transition-transform"></div>
+                    </button>
+                </div>
                 <!-- Appearance -->
                 <div class="flex items-center justify-between">
                     <div>
@@ -1067,6 +1078,7 @@
     <script src="vendor/Readability.js"></script>
     <script src="js/i18n.js"></script>
     <script src="js/search.js"></script>
+    <script src="js/palette.js"></script>
     <script src="js/bookmarks.js"></script>
     <script src="js/workspaces.js"></script>
     <script src="js/dashboard.js"></script>
