@@ -48,7 +48,7 @@ by us; the source IP is that of your own browser, not a proxy we operate.
 | When | We send | To | For what |
 |---|---|---|---|
 | Search / results | Your query or URL | The search engine you selected (Google, Bing, DuckDuckGo, Brave, Yahoo, Ecosia, YouTube) | Loading results or suggestions |
-| Live suggestions | Partial search text while you type | The suggestion service of that same engine (Google, Bing, DuckDuckGo, Brave) | Showing autocomplete |
+| Live suggestions | Partial search text while you type | The suggestion service of that same engine (Google, Bing, DuckDuckGo, Brave, Ecosia) | Showing autocomplete |
 | Weather — custom city | City name | Open-Meteo geocoding API | Resolving coordinates |
 | Weather — “current location” | Your coordinates | Open-Meteo forecast API | Fetching local weather |
 | Shortcut icon search | Icon search text | Iconify API | Finding matching icons |

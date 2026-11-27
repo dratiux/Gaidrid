@@ -10,8 +10,9 @@
 ## Features
 
 - **Multi-engine search** — Google, YouTube, Bing, DuckDuckGo, Brave, Yahoo,
-  Ecosia with result-type modes (All, News, Maps, Images, Videos), live
-  suggestions, history and an offline calculator (`12*45` → `540`). Engine
+  Ecosia with result-type modes (All, News, Maps, Images, Videos), grouped
+  live suggestions (quick actions, history, engine matches) with the matched
+  text highlighted, and an offline calculator (`12*45` → `540`). Engine
   bangs (`!yt cats`, `!b …`, `!dd …`) run one search on another engine —
   type `!` to see all shortcuts.
 - **Clock, date & greeting** — 12/24-hour, seconds toggle, optional name.
@@ -36,13 +37,15 @@
   Network call only when you open the dock.
 - **Extras** — Pomodoro timer, quick notes, daily quote, keyboard shortcuts
   (`/`, `1–8`, arrows, `Enter`, `Esc`), Light/Dark/Auto theme, accent color
-  picker, night schedule (force dark in a time window), JSON backup,
-  first-run onboarding, splash screen.
+  picker, backdrop presets with a watermark toggle and opacity slider, night
+  schedule (force dark in a time window), JSON backup, first-run onboarding,
+  splash screen, and `prefers-reduced-motion` is respected.
 - **Side panel** — open the same workspace in the browser's side panel;
   search and shortcuts there open results in a new tab. Keyboard shortcut
   `Ctrl+Shift+K` (`Cmd+Shift+K` on Mac).
 - **Command palette** — `Ctrl+K` searches open tabs, bookmarks, actions and
-  history, with web search as fallback (tabs/bookmarks permission optional).
+  history in grouped results with match highlighting, plus a web search
+  fallback (tabs/bookmarks permission optional).
 - **Tasks + focus stats** — tiny todo list linked to the focus timer, with
   daily/weekly counts and streaks, all local.
 - **Your language, your layout** — English or Arabic interface (RTL),
