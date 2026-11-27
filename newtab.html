@@ -98,7 +98,7 @@
                             </div>
 
                             <!-- Vertical Engine Wheel Picker (Responsive dynamic fit) -->
-                            <div id="engineReel" class="mode-reel-container overflow-y-auto overflow-x-hidden no-scrollbar w-fit flex flex-col items-center">
+                            <div id="engineReel" class="mode-reel-container scroll-safe overflow-y-auto overflow-x-hidden no-scrollbar w-fit flex flex-col items-center">
                                 
                                 <!-- Google -->
                                 <div data-engine="google" class="mode-reel-item flex items-center justify-center shrink-0 w-full whitespace-nowrap font-bold text-sm sm:text-base transition-transform hover:scale-105">
@@ -175,7 +175,7 @@
                             </div>
 
                             <!-- Vertical Mode Wheel Picker -->
-                            <div id="modeReel" class="mode-reel-container overflow-y-auto overflow-x-hidden no-scrollbar w-9 sm:w-11 flex flex-col items-center cursor-grab active:cursor-grabbing select-none">
+                            <div id="modeReel" class="mode-reel-container scroll-safe overflow-y-auto overflow-x-hidden no-scrollbar w-9 sm:w-11 flex flex-col items-center cursor-grab active:cursor-grabbing select-none">
                                 
                                 <!-- Mode 1: All -->
                                 <div data-mode="all" class="mode-reel-item flex items-center justify-center shrink-0 w-full transition-transform hover:scale-110">
@@ -258,7 +258,7 @@
                         <option value="" data-i18n="bkm_all">All</option>
                     </select>
                 </div>
-                <div id="bkmGrid" class="flex items-start justify-center gap-3 flex-wrap max-h-44 overflow-y-auto pe-1 no-scrollbar"></div>
+                <div id="bkmGrid" class="flex items-start justify-center gap-3 flex-wrap max-h-44 overflow-y-auto pe-1 no-scrollbar scroll-safe scroll-body"></div>
                 <div id="bkmEmpty" class="hidden text-center text-xs text-gray-400 dark:text-gray-500 py-3" data-i18n="bkm_empty">No bookmarks here yet</div>
                 <button id="bkmEnable" class="hidden w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl border border-dashed border-gray-300 dark:border-white/15 text-xs font-medium text-gray-500 dark:text-gray-400 hover:border-google-blue hover:text-google-blue active:scale-[.99] transition-all">
                     <i class="fa-regular fa-star text-[11px]"></i><span data-i18n="bkm_enable">Enable bookmarks</span>
@@ -273,7 +273,7 @@
                         <i class="fa-solid fa-folder-plus text-[10px]"></i><span data-i18n="ws_save">Save current tabs</span>
                     </button>
                 </div>
-                <div id="wsList" class="space-y-1.5 max-h-44 overflow-y-auto pe-1 no-scrollbar"></div>
+                <div id="wsList" class="space-y-1.5 max-h-44 overflow-y-auto pe-1 no-scrollbar scroll-safe scroll-body"></div>
                 <div id="wsEmpty" class="hidden text-center text-xs text-gray-400 dark:text-gray-500 py-3" data-i18n="ws_empty">No workspaces yet</div>
                 <button id="wsEnable" class="hidden w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl border border-dashed border-gray-300 dark:border-white/15 text-xs font-medium text-gray-500 dark:text-gray-400 hover:border-google-blue hover:text-google-blue active:scale-[.99] transition-all">
                     <i class="fa-regular fa-folder-open text-[11px]"></i><span data-i18n="ws_enable">Enable tab workspaces</span>
@@ -362,7 +362,7 @@
                         <input type="text" id="appIconSearch" autocomplete="off" data-i18n-ph="app_icon_ph" placeholder="Search icons, e.g. github" class="flex-1 min-w-0 bg-gray-100 dark:bg-white/[0.06] border border-gray-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs text-gray-800 dark:text-gray-100 outline-none transition-all">
                     </div>
                     <input type="hidden" id="appIconInput" value="fa-solid fa-globe">
-                    <div id="appIconResults" class="hidden mt-2 grid grid-cols-6 gap-1.5 max-h-36 overflow-y-auto no-scrollbar"></div>
+                    <div id="appIconResults" class="hidden mt-2 grid grid-cols-6 gap-1.5 max-h-36 overflow-y-auto no-scrollbar scroll-safe scroll-body"></div>
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1" data-i18n="app_color_l">Color</label>
@@ -443,7 +443,7 @@
                 </button>
             </div>
 
-            <div class="space-y-4 max-h-[65vh] overflow-y-auto pe-1 no-scrollbar">
+            <div class="space-y-4 max-h-[65vh] overflow-y-auto pe-1 no-scrollbar scroll-safe scroll-body">
                 <!-- General Section Header -->
                 <div>
                     <h4 class="text-xs font-bold text-google-blue dark:text-google-blue uppercase tracking-wider mb-3" data-i18n="sec_general">General</h4>
@@ -553,18 +553,33 @@
                 </div>
 
                 <!-- Background -->
-                <div class="flex items-center justify-between">
+                <div class="flex flex-col gap-2.5">
                     <div>
                         <div class="text-sm font-medium text-gray-700 dark:text-gray-200" data-i18n="bg_title">Background watermark</div>
                         <div class="text-xs text-gray-400" data-i18n="bg_desc">Engine mark behind the page, or a tinted backdrop</div>
                     </div>
-                    <!-- Preview tiles use the live accent color (same recipe as the backdrop, stronger alpha) -->
-                    <div id="bgStyles" class="flex items-center gap-1.5 shrink-0">
-                        <button type="button" data-bgstyle="auto" aria-pressed="true" data-i18n-aria="bg_auto" class="w-11 h-11 rounded-lg border border-gray-200 dark:border-white/15 transition-all"></button>
-                        <button type="button" data-bgstyle="plain" aria-pressed="false" data-i18n-aria="bg_plain" style="background-color: rgb(var(--accent-rgb) / 0.2)" class="w-11 h-11 rounded-lg border border-gray-200 dark:border-white/15 transition-all"></button>
-                        <button type="button" data-bgstyle="dots" aria-pressed="false" data-i18n-aria="bg_dots" style="background-image: radial-gradient(rgb(var(--accent-rgb) / 0.3) 1px, transparent 1.4px); background-size: 7px 7px" class="w-11 h-11 rounded-lg border border-gray-200 dark:border-white/15 transition-all"></button>
-                        <button type="button" data-bgstyle="grid" aria-pressed="false" data-i18n-aria="bg_grid" style="background-image: linear-gradient(rgb(var(--accent-rgb) / 0.25) 1px, transparent 1px), linear-gradient(90deg, rgb(var(--accent-rgb) / 0.25) 1px, transparent 1px); background-size: 8px 8px" class="w-11 h-11 rounded-lg border border-gray-200 dark:border-white/15 transition-all"></button>
-                        <button type="button" data-bgstyle="rays" aria-pressed="false" data-i18n-aria="bg_rays" style="background-image: repeating-linear-gradient(135deg, rgb(var(--accent-rgb) / 0.25) 0, rgb(var(--accent-rgb) / 0.25) 1px, transparent 1px, transparent 5px)" class="w-11 h-11 rounded-lg border border-gray-200 dark:border-white/15 transition-all"></button>
+                    <!-- Presets as a vertical list: preview beside its label, never crowded next to the title. -->
+                    <div id="bgStyles" role="group" data-i18n-aria="bg_title" aria-label="Background watermark" class="flex flex-col gap-1.5">
+                        <button type="button" data-bgstyle="auto" aria-pressed="true" data-i18n-aria="bg_auto" class="flex items-center gap-2.5 w-full rounded-lg border border-gray-200 dark:border-white/15 px-2.5 py-2 text-start text-xs font-medium text-gray-700 dark:text-gray-200 hover:border-google-blue/40 dark:hover:border-white/20 transition-all">
+                            <span class="w-8 h-8 rounded-md border border-gray-200 dark:border-white/15 shrink-0"></span>
+                            <span data-i18n="bg_auto">Auto</span>
+                        </button>
+                        <button type="button" data-bgstyle="plain" aria-pressed="false" data-i18n-aria="bg_plain" class="flex items-center gap-2.5 w-full rounded-lg border border-gray-200 dark:border-white/15 px-2.5 py-2 text-start text-xs font-medium text-gray-700 dark:text-gray-200 hover:border-google-blue/40 dark:hover:border-white/20 transition-all">
+                            <span class="w-8 h-8 rounded-md border border-gray-200 dark:border-white/15 shrink-0" style="background-color: rgb(var(--accent-rgb) / 0.2)"></span>
+                            <span data-i18n="bg_plain">Plain color</span>
+                        </button>
+                        <button type="button" data-bgstyle="dots" aria-pressed="false" data-i18n-aria="bg_dots" class="flex items-center gap-2.5 w-full rounded-lg border border-gray-200 dark:border-white/15 px-2.5 py-2 text-start text-xs font-medium text-gray-700 dark:text-gray-200 hover:border-google-blue/40 dark:hover:border-white/20 transition-all">
+                            <span class="w-8 h-8 rounded-md border border-gray-200 dark:border-white/15 shrink-0" style="background-image: radial-gradient(rgb(var(--accent-rgb) / 0.3) 1px, transparent 1.4px); background-size: 7px 7px"></span>
+                            <span data-i18n="bg_dots">Dots</span>
+                        </button>
+                        <button type="button" data-bgstyle="grid" aria-pressed="false" data-i18n-aria="bg_grid" class="flex items-center gap-2.5 w-full rounded-lg border border-gray-200 dark:border-white/15 px-2.5 py-2 text-start text-xs font-medium text-gray-700 dark:text-gray-200 hover:border-google-blue/40 dark:hover:border-white/20 transition-all">
+                            <span class="w-8 h-8 rounded-md border border-gray-200 dark:border-white/15 shrink-0" style="background-image: linear-gradient(rgb(var(--accent-rgb) / 0.25) 1px, transparent 1px), linear-gradient(90deg, rgb(var(--accent-rgb) / 0.25) 1px, transparent 1px); background-size: 8px 8px"></span>
+                            <span data-i18n="bg_grid">Grid</span>
+                        </button>
+                        <button type="button" data-bgstyle="rays" aria-pressed="false" data-i18n-aria="bg_rays" class="flex items-center gap-2.5 w-full rounded-lg border border-gray-200 dark:border-white/15 px-2.5 py-2 text-start text-xs font-medium text-gray-700 dark:text-gray-200 hover:border-google-blue/40 dark:hover:border-white/20 transition-all">
+                            <span class="w-8 h-8 rounded-md border border-gray-200 dark:border-white/15 shrink-0" style="background-image: repeating-linear-gradient(135deg, rgb(var(--accent-rgb) / 0.25) 0, rgb(var(--accent-rgb) / 0.25) 1px, transparent 1px, transparent 5px)"></span>
+                            <span data-i18n="bg_rays">Rays</span>
+                        </button>
                     </div>
                 </div>
                 <div class="flex items-center justify-between">
@@ -610,8 +625,8 @@
                             <span id="timePickerPreview" class="text-sm font-semibold text-google-blue tabular-nums">10:00 PM</span>
                         </div>
                         <div class="flex gap-2">
-                            <div id="timePickerHours" class="time-pick-col"></div>
-                            <div id="timePickerMinutes" class="time-pick-col"></div>
+                            <div id="timePickerHours" class="time-pick-col scroll-safe scroll-body"></div>
+                            <div id="timePickerMinutes" class="time-pick-col scroll-safe scroll-body"></div>
                         </div>
                     </div>
                 </div>
@@ -735,7 +750,7 @@
                         <input type="text" id="weatherLocationInput" autocomplete="off" data-i18n-ph="weather_city_ph" placeholder="e.g. Cairo, Alexandria, London" value="Cairo" class="w-full bg-gray-50 dark:bg-white/[0.06] border border-gray-200 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-gray-800 dark:text-gray-100 outline-none transition-all shadow-xs">
                         
                         <!-- City Suggestions Dropdown -->
-                        <div id="citySuggestionsBox" class="hidden absolute start-0 end-0 top-full mt-1.5 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-xl overflow-hidden z-50 max-h-40 overflow-y-auto no-scrollbar">
+                        <div id="citySuggestionsBox" class="hidden absolute start-0 end-0 top-full mt-1.5 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-xl overflow-hidden z-50 max-h-40 overflow-y-auto no-scrollbar scroll-safe scroll-body">
                             <div id="citySuggestionsList" class="py-1"></div>
                         </div>
                     </div>
@@ -911,7 +926,7 @@
                     <i class="fa-solid fa-chevron-right text-xs"></i>
                 </button>
             </div>
-            <div id="sportsBody" tabindex="0" class="space-y-2 max-h-[45vh] overflow-y-auto no-scrollbar min-h-[120px]"></div>
+            <div id="sportsBody" tabindex="0" class="space-y-2 max-h-[45vh] overflow-y-auto no-scrollbar min-h-[120px] scroll-safe scroll-body"></div>
             <div class="mt-4 pt-3 border-t border-gray-100 dark:border-gray-700 flex items-center justify-between">
                 <span class="text-[11px] text-gray-400" data-i18n="sports_data_by">Data by ESPN</span>
                 <span id="sportsUpdated" class="text-[11px] text-gray-400"></span>
@@ -949,8 +964,8 @@
             </div>
             <div id="newsFilters" class="flex gap-1.5 flex-wrap mb-3"></div>
             <div id="newsProgressWrap" class="hidden h-1 rounded-full bg-gray-100 dark:bg-white/10 mb-2 overflow-hidden"><div id="newsProgress" class="h-full w-0 bg-google-blue rounded-full transition-[width] duration-150"></div></div>
-            <div id="newsList" tabindex="0" class="space-y-2 max-h-[55vh] overflow-y-auto no-scrollbar min-h-[120px]"></div>
-            <article id="newsArticle" tabindex="0" class="hidden max-h-[55vh] overflow-y-auto no-scrollbar pe-1"></article>
+            <div id="newsList" tabindex="0" class="space-y-2 max-h-[55vh] overflow-y-auto no-scrollbar min-h-[120px] scroll-safe scroll-body"></div>
+            <article id="newsArticle" tabindex="0" class="hidden max-h-[55vh] overflow-y-auto no-scrollbar pe-1 scroll-safe scroll-body"></article>
             <div id="newsArticleFoot" class="hidden mt-4 pt-3 border-t border-gray-100 dark:border-gray-700 flex items-center justify-between gap-3">
                 <span id="newsArticleSource" class="text-[11px] text-gray-400 truncate"></span>
                 <a id="newsOpenTab" href="#" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-google-blue text-white hover:bg-blue-600 transition-all flex items-center gap-1.5 shrink-0"><span data-i18n="news_open_tab">Open in new tab</span><i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i></a>
@@ -982,7 +997,7 @@
                 <span class="text-xs text-gray-400" data-i18n="pomo_task">Task</span>
                 <div class="relative">
                     <button id="taskField" class="flex items-center gap-1.5 max-w-44 bg-gray-50 dark:bg-white/[0.06] border border-gray-200 dark:border-white/10 rounded-xl px-2.5 py-1.5 text-xs text-gray-700 dark:text-gray-200 hover:border-google-blue/40 transition-colors"><span id="taskFieldLabel" class="truncate">None</span><i class="fa-solid fa-chevron-down text-[10px] text-gray-400 shrink-0"></i></button>
-                    <div id="taskPanel" class="hidden absolute start-0 top-full mt-1.5 w-48 max-h-44 overflow-y-auto no-scrollbar bg-white dark:bg-[#232c38] border border-gray-200 dark:border-white/10 rounded-xl shadow-xl z-50 py-1"></div>
+                    <div id="taskPanel" class="hidden absolute start-0 top-full mt-1.5 w-48 max-h-44 overflow-y-auto no-scrollbar bg-white dark:bg-[#232c38] border border-gray-200 dark:border-white/10 rounded-xl shadow-xl z-50 py-1 scroll-safe scroll-body"></div>
                 </div>
             </div>
             <div class="flex items-center justify-between mt-4 pt-3 border-t border-gray-100 dark:border-white/10 text-start text-start">
@@ -1010,7 +1025,7 @@
                 <input type="text" id="tasksInput" autocomplete="off" data-i18n-ph="tasks_ph" placeholder="New task…" class="flex-1 min-w-0 bg-gray-50 dark:bg-white/[0.06] border border-gray-200 dark:border-white/10 rounded-xl px-3.5 py-2 text-xs text-gray-800 dark:text-gray-100 outline-none">
                 <button type="button" id="tasksAddBtn" data-i18n="tasks_add" class="px-3.5 rounded-xl text-xs font-semibold bg-google-blue text-white hover:bg-blue-600 transition-all shrink-0">Add</button>
             </div>
-            <div id="tasksList" class="space-y-1.5 max-h-[40vh] overflow-y-auto no-scrollbar"></div>
+            <div id="tasksList" class="space-y-1.5 max-h-[40vh] overflow-y-auto no-scrollbar scroll-safe scroll-body"></div>
             <button id="tasksClearBtn" type="button" data-i18n="tasks_clear" class="text-[11px] text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 mt-3 transition-colors">Clear completed</button>
         </div>
     </div>
@@ -1022,7 +1037,7 @@
                 <i class="fa-solid fa-terminal absolute start-3 top-1/2 -translate-y-1/2 text-xs text-gray-400"></i>
                 <input type="text" id="paletteInput" autocomplete="off" data-i18n-ph="pal_ph" placeholder="Type a command, or search…" class="w-full bg-gray-50 dark:bg-white/[0.06] border border-gray-200 dark:border-white/10 rounded-xl ps-9 pe-3 py-2.5 text-sm text-gray-800 dark:text-gray-100 outline-none">
             </div>
-            <div id="paletteList" class="mt-2 max-h-[40vh] overflow-y-auto no-scrollbar"></div>
+            <div id="paletteList" class="mt-2 max-h-[40vh] overflow-y-auto no-scrollbar scroll-safe scroll-body"></div>
             <div class="mt-2 pt-2 border-t border-gray-100 dark:border-white/10 text-[11px] text-gray-400 text-center" data-i18n="pal_hint">Tabs · Bookmarks · Actions · Enter searches</div>
         </div>
     </div>

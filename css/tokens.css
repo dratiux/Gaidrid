@@ -9,6 +9,21 @@
      Overridden by html[data-accent="..."] below; default = blue. */
   --accent-rgb: 26 115 232;
 
+  /* Focus + selection rings. The offset is negative on purpose: rings are
+     drawn INSIDE the border-box, so an ancestor's `overflow-y: auto` cannot
+     slice them off at the left/right edges. Both the focus ring and every
+     selected state consume these two values for one consistent look. */
+  --ring-width: 2px;
+  --ring-offset: -2px;
+
+  /* Horizontal safe zone for vertical scrollers. An outset ring/shadow needs
+     room outside the border-box; scrollers pair this padding with an equal
+     negative margin so content alignment never shifts. */
+  --scroll-safe-zone: 4px;
+  /* Breathing room below the last row of a scrollable body, so its subtext
+     is never cut off at the scroll boundary. */
+  --scroll-pad-end: 16px;
+
   /* Legacy accents kept for compatibility, migrate gradually */
   --google-blue: #1a73e8;
   --google-red: #ea4335;

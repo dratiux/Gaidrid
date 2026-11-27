@@ -1098,20 +1098,20 @@ const state = {
                 // Drag and Drop Events (lifted card + highlighted drop target)
                 function clearDropTargets() {
                     document.querySelectorAll('#appsGrid .drop-target').forEach((el) => {
-                        el.classList.remove('drop-target', 'ring-2', 'ring-google-blue/60', 'bg-google-blue/10', 'scale-105');
+                        el.classList.remove('drop-target', 'is-drop-target', 'bg-google-blue/10', 'scale-105');
                     });
                 }
 
                 appCard.addEventListener('dragstart', (e) => {
                     draggedIndex = index;
                     closeCardMenus();
-                    appCard.classList.add('opacity-60', 'scale-110', 'shadow-float', 'ring-2', 'ring-google-blue/40', 'z-10');
+                    appCard.classList.add('opacity-60', 'scale-110', 'shadow-float', 'is-dragging', 'z-10');
                     e.dataTransfer.effectAllowed = 'move';
                     try { e.dataTransfer.setData('text/plain', String(index)); } catch (err) {}
                 });
 
                 appCard.addEventListener('dragend', () => {
-                    appCard.classList.remove('opacity-60', 'scale-110', 'shadow-float', 'ring-2', 'ring-google-blue/40', 'z-10');
+                    appCard.classList.remove('opacity-60', 'scale-110', 'shadow-float', 'is-dragging', 'z-10');
                     draggedIndex = null;
                     clearDropTargets();
                 });
@@ -1120,11 +1120,11 @@ const state = {
                     e.preventDefault();
                     if (draggedIndex === null || draggedIndex === index) return;
                     clearDropTargets();
-                    appCard.classList.add('drop-target', 'ring-2', 'ring-google-blue/60', 'bg-google-blue/10', 'scale-105');
+                    appCard.classList.add('drop-target', 'is-drop-target', 'bg-google-blue/10', 'scale-105');
                 });
 
                 appCard.addEventListener('dragleave', () => {
-                    appCard.classList.remove('drop-target', 'ring-2', 'ring-google-blue/60', 'bg-google-blue/10', 'scale-105');
+                    appCard.classList.remove('drop-target', 'is-drop-target', 'bg-google-blue/10', 'scale-105');
                 });
 
                 appCard.addEventListener('dragover', (e) => {
@@ -1436,11 +1436,7 @@ function paintAccents() {
   const cur = state.accent || 'blue';
   document.querySelectorAll('#accentSwatches [data-accent]').forEach((b) => {
     const on = b.getAttribute('data-accent') === cur;
-    b.classList.toggle('outline', on);
-    b.classList.toggle('outline-2', on);
-    b.classList.toggle('outline-offset-2', on);
-    b.classList.toggle('outline-gray-400', on);
-    b.classList.toggle('dark:outline-white/70', on);
+    b.classList.toggle('is-selected-neutral', on);
   });
 }
 
@@ -2353,6 +2349,7 @@ function renderDashboard() {
 })();
 
 function closeNotes() { const m = document.getElementById('notesModal'); if (m) m.classList.add('opacity-0', 'pointer-events-none'); }
+function openNotes() { syncNotesArea(); modalShow('notesModal'); }
 function syncNotesArea() {
   const na = document.getElementById('notesArea');
   if (na && (state.notes || '') !== na.value) na.value = state.notes || '';
@@ -2396,7 +2393,7 @@ function hideOnboarding() { const m = document.getElementById('onboardModal'); i
   });
 
   const notesBtn = document.getElementById('notesBtn');
-  if (notesBtn) notesBtn.addEventListener('click', () => { syncNotesArea(); openNotes(); });
+  if (notesBtn) notesBtn.addEventListener('click', openNotes);
   const cn = document.getElementById('closeNotesBtn');
   if (cn) cn.addEventListener('click', closeNotes);
   let notesT = null;
@@ -2670,8 +2667,7 @@ function paintBgStyle() {
     const on = b.getAttribute('data-bgstyle') === cur;
     b.setAttribute('aria-pressed', on ? 'true' : 'false');
     b.classList.toggle('shadow-md', on);
-    b.classList.toggle('ring-2', on);
-    b.classList.toggle('ring-google-blue', on);
+    b.classList.toggle('is-selected', on);
   });
   const btn = document.getElementById('bgWmBtn');
   const cir = document.getElementById('bgWmCircle');
@@ -3692,7 +3688,7 @@ function paintColorRow() {
   const cur = hidden.value;
   row.innerHTML = APPCOLORS.map((c) => {
     const on = c === cur;
-    return '<button type="button" data-color="' + c + '" title="Tile color" class="w-8 h-8 rounded-xl flex items-center justify-center transition-all ' + c + (on ? ' ring-2 ring-google-blue/70 ring-offset-1 ring-offset-white dark:ring-offset-[#232c38]' : ' hover:scale-105') + '">'
+    return '<button type="button" data-color="' + c + '" title="Tile color" class="w-8 h-8 rounded-xl flex items-center justify-center transition-all ' + c + (on ? ' is-selected' : ' hover:scale-105') + '">'
       + '<span class="w-3 h-3 rounded-full bg-current"></span></button>';
   }).join('');
   row.querySelectorAll('[data-color]').forEach((b) => b.addEventListener('click', () => {

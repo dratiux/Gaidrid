@@ -1,6 +1,14 @@
 # Gaidrid
 
 <p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/gaidrid-logotype-light.svg">
+    <source media="(prefers-color-scheme: light)" srcset="assets/gaidrid-logotype.svg">
+    <img src="assets/gaidrid-logotype.svg" alt="Gaidrid" width="320" height="74">
+  </picture>
+</p>
+
+<p align="center">
   <a href="https://github.com/dratiux/Gaidrid/actions/workflows/validate.yml"><img src="https://github.com/dratiux/Gaidrid/actions/workflows/validate.yml/badge.svg" alt="Validate"></a>
   <a href="https://github.com/dratiux/Gaidrid/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT"></a>
 </p>

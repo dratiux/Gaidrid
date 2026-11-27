@@ -112,8 +112,8 @@ textarea::selection {
   color: rgba(255, 255, 255, 0.4);
 }
 .pal-row:focus-visible {
-  outline: 2px solid rgb(var(--accent-rgb));
-  outline-offset: -2px;
+  outline: var(--ring-width) solid rgb(var(--accent-rgb));
+  outline-offset: var(--ring-offset);
 }
 .dark .pal-row:focus-visible {
   outline-color: color-mix(in srgb, rgb(var(--accent-rgb)) 60%, white);
@@ -161,8 +161,13 @@ textarea::selection {
    navy accent is a near-black surface color, so patterns switch to a
    neutral white in that case (and in dark mode). The offline dino frame
    paints its own opaque page, so these presets never show through it. */
+/* 'plain' is a wash OVER the opaque theme surface, never a replacement for
+   it. A translucent background-color here would discard the body's dark/light
+   base color and expose the white canvas underneath, while every foreground
+   token still assumes a dark surface. A flat gradient keeps the base intact. */
 html[data-bgstyle='plain'] body {
-  background-color: rgb(var(--accent-rgb) / 0.03);
+  --bg-plain-tint: rgb(var(--accent-rgb) / 0.03);
+  background-image: linear-gradient(var(--bg-plain-tint), var(--bg-plain-tint));
 }
 html[data-bgstyle='dots'] body {
   background-image: radial-gradient(rgb(var(--accent-rgb) / 0.09) 1px, transparent 1.4px);
@@ -184,7 +189,7 @@ html[data-bgstyle='rays'] body {
   );
 }
 .dark[data-bgstyle='plain'] body {
-  background-color: rgb(var(--accent-rgb) / 0.045);
+  --bg-plain-tint: rgb(var(--accent-rgb) / 0.045);
 }
 .dark[data-bgstyle='dots'] body {
   background-image: radial-gradient(rgb(var(--accent-rgb) / 0.1) 1px, transparent 1.4px);
@@ -332,14 +337,16 @@ html[data-wmoff] #bgWrap {
 }
 
 /* One keyboard focus ring for every control, instead of the UA default that
-   changes per platform. Text inputs keep their own focus styling. */
+   changes per platform. The inset offset (--ring-offset) keeps the ring
+   inside the border-box, where no scroll container can clip it. Text inputs
+   keep their own focus styling. */
 button:focus-visible,
 a:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
 [tabindex]:focus-visible {
-  outline: 2px solid rgb(var(--accent-rgb));
-  outline-offset: 2px;
+  outline: var(--ring-width) solid rgb(var(--accent-rgb));
+  outline-offset: var(--ring-offset);
 }
 .dark button:focus-visible,
 .dark a:focus-visible,
@@ -354,6 +361,48 @@ textarea:focus-visible,
 }
 input[type='range'] {
   accent-color: rgb(var(--accent-rgb));
+}
+
+/* ---- Selection rings -------------------------------------------------
+   Every selected/pressed control uses the same inset outline as the focus
+   ring. Kept as semantic classes rather than Tailwind `ring-*` (an outset
+   box-shadow) so selection can never be sliced by a scroll container. */
+.is-selected {
+  outline: var(--ring-width) solid rgb(var(--accent-rgb));
+  outline-offset: var(--ring-offset);
+}
+/* Accent swatches keep their neutral ring so the color itself is judged
+   without an accent-colored halo. */
+.is-selected-neutral {
+  outline: var(--ring-width) solid #9ca3af;
+  outline-offset: var(--ring-offset);
+}
+.dark .is-selected-neutral {
+  outline-color: rgba(255, 255, 255, 0.7);
+}
+/* Drag feedback for shortcut cards: softer accent, still inset. */
+.is-dragging {
+  outline: var(--ring-width) solid rgb(var(--accent-rgb) / 0.4);
+  outline-offset: var(--ring-offset);
+}
+.is-drop-target {
+  outline: var(--ring-width) solid rgb(var(--accent-rgb) / 0.6);
+  outline-offset: var(--ring-offset);
+}
+
+/* ---- Scroll safe zones -----------------------------------------------
+   `overflow-y: auto` forces horizontal overflow to `auto` per CSS spec, so
+   anything drawn outside a child's border-box is clipped at the scroller's
+   left/right edges. The negative margins widen the scroller by the same
+   amount as the padding, giving outset rings/shadows room while keeping
+   every child exactly where it was. `.scroll-body` adds bottom room so the
+   last row's subtext is never cut at the scroll boundary. */
+.scroll-safe {
+  padding-inline: var(--scroll-safe-zone);
+  margin-inline: calc(-1 * var(--scroll-safe-zone));
+}
+.scroll-body {
+  padding-block-end: var(--scroll-pad-end);
 }
 
 /* Theme switch: compositor fade on body only (one element, cheap).
@@ -392,7 +441,8 @@ html.theme-swap body * {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 2px;
+  /* Horizontal safe zone and bottom room come from .scroll-safe/.scroll-body. */
+  padding-block-start: 2px;
   scrollbar-width: none;
 }
 .time-pick-col::-webkit-scrollbar {
