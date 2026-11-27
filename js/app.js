@@ -2694,9 +2694,9 @@ function paintTasks() {
     const list = taskList();
     box.innerHTML = list.length ? list.map((tk) =>
       '<div class="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-gray-50 dark:bg-white/[0.06] border border-gray-100 dark:border-white/10">'
-      + '<button type="button" data-tasktoggle="' + escHtml(tk.id) + '" aria-label="Toggle task" class="w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-colors ' + (tk.done ? 'bg-google-blue border-google-blue text-white' : 'border-gray-300 dark:border-white/20 text-transparent hover:border-google-blue') + '"><i class="fa-solid fa-check text-[10px]"></i></button>'
+      + '<button type="button" data-tasktoggle="' + escHtml(tk.id) + '" aria-label="' + escHtml(t('task_toggle')) + '" class="w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-colors ' + (tk.done ? 'bg-google-blue border-google-blue text-white' : 'border-gray-300 dark:border-white/20 text-transparent hover:border-google-blue') + '"><i class="fa-solid fa-check text-[10px]"></i></button>'
       + '<span class="text-xs flex-1 truncate ' + (tk.done ? 'line-through text-gray-400' : 'text-gray-700 dark:text-gray-200') + '">' + escHtml(tk.text) + '</span>'
-      + '<button type="button" data-taskdel="' + escHtml(tk.id) + '" aria-label="Delete task" class="w-6 h-6 rounded-full flex items-center justify-center text-gray-300 dark:text-gray-600 hover:text-red-500 transition-colors shrink-0"><i class="fa-solid fa-xmark text-[10px]"></i></button>'
+      + '<button type="button" data-taskdel="' + escHtml(tk.id) + '" aria-label="' + escHtml(t('task_delete')) + '" class="w-6 h-6 rounded-full flex items-center justify-center text-gray-300 dark:text-gray-600 hover:text-red-500 transition-colors shrink-0"><i class="fa-solid fa-xmark text-[10px]"></i></button>'
       + '</div>'
     ).join('') : '<div class="text-center text-xs text-gray-400 py-6">' + escHtml(t('tasks_empty')) + '</div>';
   }
@@ -3887,7 +3887,7 @@ function paintNewsFilters() {
     const btn = (key, label) => '<button type="button" data-newsfilter="' + escHtml(key) + '" class="px-3 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap transition-all '
       + (cur === key ? 'bg-[#212832] text-white dark:bg-white dark:text-[#212832]' : 'bg-gray-100 dark:bg-white/[0.06] text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-white/10') + '">'
       + escHtml(label) + '</button>';
-    wrap.innerHTML = btn('all', 'All') + feeds.map((f) => btn(f.url, newsFeedName(f))).join('');
+    wrap.innerHTML = btn('all', t('news_all')) + feeds.map((f) => btn(f.url, newsFeedName(f))).join('');
   }
   const mr = document.getElementById('newsMarkRead');
   if (mr) mr.classList.toggle('hidden', !newsAll.some((it) => !isNewsRead(it.link)));
@@ -4262,9 +4262,9 @@ function setSportsFav(id, name, logo) {
   repaintSports();
   refreshSportsHome();
 }
-function sportsFavBtnHTML(t) {
-  const on = isFavTeam(t.id);
-  return '<button type="button" data-favteam="' + escHtml(t.id || '') + '" data-favname="' + escHtml(t.name) + '" data-favlogo="' + escHtml(t.logo) + '" aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="Favorite ' + escHtml(t.name) + '" class="shrink-0 w-6 h-6 rounded-full flex items-center justify-center transition-all ' + (on ? 'text-amber-400' : 'text-gray-300 dark:text-gray-600 hover:text-amber-400') + '" title="Favorite team"><i class="fa-solid fa-star text-[10px]"></i></button>';
+function sportsFavBtnHTML(tm) {
+  const on = isFavTeam(tm.id);
+  return '<button type="button" data-favteam="' + escHtml(tm.id || '') + '" data-favname="' + escHtml(tm.name) + '" data-favlogo="' + escHtml(tm.logo) + '" aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + escHtml(t('fav_toggle').replace('{team}', tm.name || t('sports_fav_team'))) + '" class="shrink-0 w-6 h-6 rounded-full flex items-center justify-center transition-all ' + (on ? 'text-amber-400' : 'text-gray-300 dark:text-gray-600 hover:text-amber-400') + '" title="' + escHtml(t('sports_fav_team')) + '"><i class="fa-solid fa-star text-[10px]"></i></button>';
 }
 function paintSportsSettings() {
   const on = 'px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all border bg-[#212832] text-white border-[#212832] dark:bg-white dark:text-[#212832] dark:border-white';
@@ -4302,11 +4302,11 @@ function renderFavTab() {
   }
   box.innerHTML = groups.map((g) =>
     '<div class="px-1 pt-2 pb-0.5 text-[10px] font-bold uppercase tracking-wider text-gray-400">' + escHtml(g.lg.full) + '</div>'
-    + g.teams.map((t) =>
+    + g.teams.map((tm) =>
       '<div class="flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-gray-50 dark:bg-white/[0.04] hover:bg-gray-100 dark:hover:bg-white/[0.08] cursor-pointer transition-colors" data-favopen="' + g.lg.key + '">'
-      + (t.logo ? '<img src="' + escHtml(t.logo) + '" alt="" class="w-6 h-6 object-contain shrink-0">' : '<span class="w-6 h-6 rounded-full bg-gray-200 dark:bg-white/10 flex items-center justify-center text-[10px] font-bold text-gray-400 shrink-0">' + escHtml((t.name || '?').trim().charAt(0).toUpperCase()) + '</span>')
-      + '<span class="text-sm font-medium text-gray-700 dark:text-gray-200 truncate flex-1">' + escHtml(t.name || 'Team') + '</span>'
-      + '<button type="button" data-favdel="' + g.lg.key + ':' + escHtml(t.id) + '" aria-label="Remove ' + escHtml(t.name || 'team') + ' from favorites" class="shrink-0 w-6 h-6 rounded-full flex items-center justify-center text-gray-300 dark:text-gray-600 hover:text-red-500 transition-colors"><i class="fa-solid fa-xmark text-[10px]"></i></button>'
+      + (tm.logo ? '<img src="' + escHtml(tm.logo) + '" alt="" class="w-6 h-6 object-contain shrink-0">' : '<span class="w-6 h-6 rounded-full bg-gray-200 dark:bg-white/10 flex items-center justify-center text-[10px] font-bold text-gray-400 shrink-0">' + escHtml((tm.name || '?').trim().charAt(0).toUpperCase()) + '</span>')
+      + '<span class="text-sm font-medium text-gray-700 dark:text-gray-200 truncate flex-1">' + escHtml(tm.name || t('sports_fav_team')) + '</span>'
+      + '<button type="button" data-favdel="' + g.lg.key + ':' + escHtml(tm.id) + '" aria-label="' + escHtml(t('fav_remove').replace('{team}', tm.name || t('sports_fav_team'))) + '" class="shrink-0 w-6 h-6 rounded-full flex items-center justify-center text-gray-300 dark:text-gray-600 hover:text-red-500 transition-colors"><i class="fa-solid fa-xmark text-[10px]"></i></button>'
       + '</div>').join('')
   ).join('');
 }
@@ -4378,7 +4378,7 @@ function paintNewsSettings() {
         '<div class="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-gray-50 dark:bg-white/[0.06] border border-gray-100 dark:border-white/10">'
         + '<div class="min-w-0"><div class="text-xs font-semibold text-gray-700 dark:text-gray-200 truncate">' + escHtml(newsFeedName(f)) + '</div>'
         + '<div class="text-[10px] text-gray-400 truncate">' + escHtml(f.url) + '</div></div>'
-        + '<button type="button" data-delfeed="' + i + '" aria-label="Remove feed" class="w-6 h-6 rounded-full flex items-center justify-center text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 transition-all shrink-0"><i class="fa-solid fa-xmark text-[10px]"></i></button>'
+        + '<button type="button" data-delfeed="' + i + '" aria-label="' + escHtml(t('feed_remove')) + '" class="w-6 h-6 rounded-full flex items-center justify-center text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 transition-all shrink-0"><i class="fa-solid fa-xmark text-[10px]"></i></button>'
         + '</div>').join('');
     }
   }

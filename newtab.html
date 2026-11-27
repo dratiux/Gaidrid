@@ -302,7 +302,7 @@
     </aside>
 
     <!-- ADD NEW APPLICATION MODAL -->
-    <div id="addAppModal" role="dialog" aria-modal="true" aria-label="Add shortcut" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300">
+    <div id="addAppModal" role="dialog" aria-modal="true" data-i18n-aria="add_app_dialog" aria-label="Add shortcut" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300">
         <div class="bg-white dark:bg-[#232c38] rounded-2xl p-6 max-w-md w-full mx-4 shadow-2xl border border-gray-100 dark:border-gray-700">
             <div class="flex items-center justify-between mb-4">
                 <h3 id="addAppTitle" class="text-base font-semibold text-gray-800 dark:text-gray-100">Add shortcut</h3>
@@ -427,14 +427,14 @@
                         <div class="text-xs text-gray-400" data-i18n="accent_desc">Links, toggles and highlights</div>
                     </div>
                     <div id="accentSwatches" class="flex items-center gap-1.5 shrink-0">
-                        <button type="button" data-accent="blue" aria-label="Blue accent" class="w-5 h-5 rounded-full bg-[#1a73e8] border border-black/10 dark:border-white/20 transition-transform hover:scale-110"></button>
-                        <button type="button" data-accent="teal" aria-label="Teal accent" class="w-5 h-5 rounded-full bg-[#0d9488] border border-black/10 dark:border-white/20 transition-transform hover:scale-110"></button>
-                        <button type="button" data-accent="green" aria-label="Green accent" class="w-5 h-5 rounded-full bg-[#16a34a] border border-black/10 dark:border-white/20 transition-transform hover:scale-110"></button>
-                        <button type="button" data-accent="purple" aria-label="Purple accent" class="w-5 h-5 rounded-full bg-[#7c3aed] border border-black/10 dark:border-white/20 transition-transform hover:scale-110"></button>
-                        <button type="button" data-accent="pink" aria-label="Pink accent" class="w-5 h-5 rounded-full bg-[#db2777] border border-black/10 dark:border-white/20 transition-transform hover:scale-110"></button>
-                        <button type="button" data-accent="orange" aria-label="Orange accent" class="w-5 h-5 rounded-full bg-[#ea580c] border border-black/10 dark:border-white/20 transition-transform hover:scale-110"></button>
-                        <button type="button" data-accent="red" aria-label="Red accent" class="w-5 h-5 rounded-full bg-[#dc2626] border border-black/10 dark:border-white/20 transition-transform hover:scale-110"></button>
-                        <button type="button" data-accent="navy" aria-label="Navy accent" class="w-5 h-5 rounded-full bg-[#212832] border border-black/10 dark:border-white/20 transition-transform hover:scale-110"></button>
+                        <button type="button" data-accent="blue" data-i18n-aria="accent_blue" aria-label="Blue accent" class="w-5 h-5 rounded-full bg-[#1a73e8] border border-black/10 dark:border-white/20 transition-transform hover:scale-110"></button>
+                        <button type="button" data-accent="teal" data-i18n-aria="accent_teal" aria-label="Teal accent" class="w-5 h-5 rounded-full bg-[#0d9488] border border-black/10 dark:border-white/20 transition-transform hover:scale-110"></button>
+                        <button type="button" data-accent="green" data-i18n-aria="accent_green" aria-label="Green accent" class="w-5 h-5 rounded-full bg-[#16a34a] border border-black/10 dark:border-white/20 transition-transform hover:scale-110"></button>
+                        <button type="button" data-accent="purple" data-i18n-aria="accent_purple" aria-label="Purple accent" class="w-5 h-5 rounded-full bg-[#7c3aed] border border-black/10 dark:border-white/20 transition-transform hover:scale-110"></button>
+                        <button type="button" data-accent="pink" data-i18n-aria="accent_pink" aria-label="Pink accent" class="w-5 h-5 rounded-full bg-[#db2777] border border-black/10 dark:border-white/20 transition-transform hover:scale-110"></button>
+                        <button type="button" data-accent="orange" data-i18n-aria="accent_orange" aria-label="Orange accent" class="w-5 h-5 rounded-full bg-[#ea580c] border border-black/10 dark:border-white/20 transition-transform hover:scale-110"></button>
+                        <button type="button" data-accent="red" data-i18n-aria="accent_red" aria-label="Red accent" class="w-5 h-5 rounded-full bg-[#dc2626] border border-black/10 dark:border-white/20 transition-transform hover:scale-110"></button>
+                        <button type="button" data-accent="navy" data-i18n-aria="accent_navy" aria-label="Navy accent" class="w-5 h-5 rounded-full bg-[#212832] border border-black/10 dark:border-white/20 transition-transform hover:scale-110"></button>
                     </div>
                 </div>
 
@@ -748,7 +748,7 @@
     </div>
 
     <!-- ONBOARDING MODAL (first run only) -->
-    <div id="onboardModal" role="dialog" aria-modal="true" aria-label="Welcome to Gaidrid" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300">
+    <div id="onboardModal" role="dialog" aria-modal="true" data-i18n-aria="ob_welcome" aria-label="Welcome to Gaidrid" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300">
         <div class="bg-white dark:bg-[#232c38] rounded-2xl p-6 max-w-md w-full mx-4 shadow-2xl border border-gray-100 dark:border-white/10 text-center">
             <div class="flex justify-center mb-4">
                 <img src="assets/gaidrid-logotype.svg" alt="Gaidrid" class="brand-logo h-9 w-auto">
@@ -797,7 +797,7 @@
                     <i class="fa-solid fa-chevron-right text-xs"></i>
                 </button>
             </div>
-            <div id="sportsBody" class="space-y-2 max-h-[45vh] overflow-y-auto no-scrollbar min-h-[120px]"></div>
+            <div id="sportsBody" tabindex="0" class="space-y-2 max-h-[45vh] overflow-y-auto no-scrollbar min-h-[120px]"></div>
             <div class="mt-4 pt-3 border-t border-gray-100 dark:border-gray-700 flex items-center justify-between">
                 <span class="text-[11px] text-gray-400" data-i18n="sports_data_by">Data by ESPN</span>
                 <span id="sportsUpdated" class="text-[11px] text-gray-400"></span>
@@ -821,7 +821,7 @@
                     <button id="newsRefreshBtn" class="w-8 h-8 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-600 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-all" data-i18n-title="news_refresh" title="Refresh feeds">
                         <i class="fa-solid fa-rotate text-xs"></i>
                     </button>
-                    <button id="closeNewsBtn" class="w-8 h-8 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-600 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-all" aria-label="Close">
+                    <button id="closeNewsBtn" data-i18n-aria="news_close" class="w-8 h-8 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-600 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-all" aria-label="Close">
                         <i class="fa-solid fa-xmark"></i>
                     </button>
                 </div>
@@ -835,8 +835,8 @@
             </div>
             <div id="newsFilters" class="flex gap-1.5 flex-wrap mb-3"></div>
             <div id="newsProgressWrap" class="hidden h-1 rounded-full bg-gray-100 dark:bg-white/10 mb-2 overflow-hidden"><div id="newsProgress" class="h-full w-0 bg-google-blue rounded-full transition-[width] duration-150"></div></div>
-            <div id="newsList" class="space-y-2 max-h-[55vh] overflow-y-auto no-scrollbar min-h-[120px]"></div>
-            <article id="newsArticle" class="hidden max-h-[55vh] overflow-y-auto no-scrollbar pe-1"></article>
+            <div id="newsList" tabindex="0" class="space-y-2 max-h-[55vh] overflow-y-auto no-scrollbar min-h-[120px]"></div>
+            <article id="newsArticle" tabindex="0" class="hidden max-h-[55vh] overflow-y-auto no-scrollbar pe-1"></article>
             <div id="newsArticleFoot" class="hidden mt-4 pt-3 border-t border-gray-100 dark:border-gray-700 flex items-center justify-between gap-3">
                 <span id="newsArticleSource" class="text-[11px] text-gray-400 truncate"></span>
                 <a id="newsOpenTab" href="#" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-google-blue text-white hover:bg-blue-600 transition-all flex items-center gap-1.5 shrink-0"><span data-i18n="news_open_tab">Open in new tab</span><i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i></a>
@@ -845,7 +845,7 @@
     </div>
 
     <!-- POMODORO MODAL -->
-    <div id="pomoModal" role="dialog" aria-modal="true" aria-label="Focus timer" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300">
+    <div id="pomoModal" role="dialog" aria-modal="true" data-i18n-aria="pomo_title" aria-label="Focus timer" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300">
         <div class="bg-white dark:bg-[#232c38] rounded-2xl p-6 max-w-md w-full mx-4 shadow-2xl border border-gray-100 dark:border-white/10 text-center">
             <div class="flex items-center justify-between mb-1">
                 <h3 class="text-base font-semibold text-gray-800 dark:text-gray-100" data-i18n="pomo_title">Focus timer</h3>
@@ -902,7 +902,7 @@
     </div>
 
     <!-- COMMAND PALETTE MODAL -->
-    <div id="paletteModal" role="dialog" aria-modal="true" aria-label="Command palette" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-start justify-center opacity-0 pointer-events-none transition-opacity duration-300">
+    <div id="paletteModal" role="dialog" aria-modal="true" data-i18n-aria="pal_dialog" aria-label="Command palette" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-start justify-center opacity-0 pointer-events-none transition-opacity duration-300">
         <div class="bg-white dark:bg-[#232c38] rounded-2xl p-4 max-w-lg w-full mx-4 mt-24 shadow-2xl border border-gray-100 dark:border-white/10">
             <div class="relative">
                 <i class="fa-solid fa-terminal absolute start-3 top-1/2 -translate-y-1/2 text-xs text-gray-400"></i>

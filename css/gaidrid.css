@@ -310,6 +310,7 @@ html[data-wmoff] #bgWrap {
 }
 @media (prefers-reduced-motion: reduce) {
   .marquee { animation: none; }
+  .hint-up, .hint-down, .splash-logo { animation: none; }
 }
 
 /* Picker hint arrows: hard-centered on the icon.
@@ -323,15 +324,25 @@ html[data-wmoff] #bgWrap {
 }
 
 /* One keyboard focus ring for every control, instead of the UA default that
-   changes per platform. Inputs keep their own focus styling. */
+   changes per platform. Text inputs keep their own focus styling. */
 button:focus-visible,
-a:focus-visible {
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
   outline: 2px solid rgb(var(--accent-rgb));
   outline-offset: 2px;
 }
 .dark button:focus-visible,
-.dark a:focus-visible {
+.dark a:focus-visible,
+.dark input:focus-visible,
+.dark textarea:focus-visible,
+.dark [tabindex]:focus-visible {
   outline-color: color-mix(in srgb, rgb(var(--accent-rgb)) 60%, white);
+}
+/* #searchWrap already glows on focus-within; a second ring would double up. */
+#searchInput:focus-visible {
+  outline: none;
 }
 input[type='range'] {
   accent-color: rgb(var(--accent-rgb));
