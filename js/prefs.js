@@ -23,7 +23,7 @@ const SYNC_KEYS = ['use24Hour', 'showSeconds', 'showDate', 'showGreeting', 'show
   'history', 'showTopSites', 'themeMode', 'accent', 'autoNight', 'autoNightStart', 'autoNightEnd',
   'sportsLeague', 'sportsFav', 'sportsAuto', 'sportsShowFinished', 'pomoNotify',
   'newsFeeds', 'newsAuto', 'newsFilter', 'newsFontStep',
-  'lang', 'sectionOrder', 'showClock', 'showSearch', 'showQuote', 'showBookmarks',
+  'lang', 'sectionOrder', 'showClock', 'showSearch', 'showQuote', 'showBookmarks', 'showWorkspaces',
   'bgStyle', 'bgWatermark', 'bgOpacity',
   'tasks', 'activeTask', 'pomoStats', 'palettePerm',
   'searchEngine', 'searchMode', 'apps', 'dark'];
@@ -49,8 +49,9 @@ function collectPrefs(state, dark) {
     newsFeeds: state.newsFeeds, newsAuto: state.newsAuto,
     newsRead: state.newsRead, newsFilter: state.newsFilter, newsFontStep: state.newsFontStep,
     lang: state.lang,
-    sectionOrder: state.sectionOrder, showClock: state.showClock, showSearch: state.showSearch, showQuote: state.showQuote, showBookmarks: state.showBookmarks,
+    sectionOrder: state.sectionOrder, showClock: state.showClock, showSearch: state.showSearch, showQuote: state.showQuote, showBookmarks: state.showBookmarks, showWorkspaces: state.showWorkspaces,
     tasks: state.tasks, activeTask: state.activeTask, pomoStats: state.pomoStats,
+    workspaces: state.workspaces,
     palettePerm: state.palettePerm,
     searchEngine: state.searchEngine, searchMode: state.searchMode, apps: state.apps,
     dark: dark
@@ -72,6 +73,7 @@ function restorePrefs(state, prefs) {
   const live = {};
   LIVE_KEYS.forEach((k) => { live[k] = state[k]; });
   Object.assign(state, prefs, live);
+  if (typeof sanitizeWorkspaceList === 'function') state.workspaces = sanitizeWorkspaceList(state.workspaces);
   if (!state.themeMode && typeof prefs.dark === 'boolean') {
     state.themeMode = prefs.dark ? 'dark' : 'light';
   }

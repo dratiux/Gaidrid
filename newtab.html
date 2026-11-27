@@ -264,6 +264,21 @@
                     <i class="fa-regular fa-star text-[11px]"></i><span data-i18n="bkm_enable">Enable bookmarks</span>
                 </button>
             </div>
+
+            <!-- TAB WORKSPACES (local-only snapshots of browser tabs; optional "tabs" permission) -->
+            <div id="workspacesWrap" class="w-full max-w-2xl mx-auto mt-6 hidden">
+                <div class="w-full flex items-center justify-between gap-2 mb-2.5">
+                    <div class="text-[11px] font-semibold tracking-wider uppercase text-gray-400 dark:text-gray-500" data-i18n="ws_title">Tab workspaces</div>
+                    <button id="wsSaveBtn" class="flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-white/[0.06] border border-gray-200 dark:border-white/10 text-[11px] font-medium text-gray-600 dark:text-gray-300 hover:border-google-blue/40 dark:hover:border-white/20 hover:text-google-blue dark:hover:text-white transition-colors">
+                        <i class="fa-solid fa-folder-plus text-[10px]"></i><span data-i18n="ws_save">Save current tabs</span>
+                    </button>
+                </div>
+                <div id="wsList" class="space-y-1.5 max-h-44 overflow-y-auto pe-1 no-scrollbar"></div>
+                <div id="wsEmpty" class="hidden text-center text-xs text-gray-400 dark:text-gray-500 py-3" data-i18n="ws_empty">No workspaces yet</div>
+                <button id="wsEnable" class="hidden w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl border border-dashed border-gray-300 dark:border-white/15 text-xs font-medium text-gray-500 dark:text-gray-400 hover:border-google-blue hover:text-google-blue active:scale-[.99] transition-all">
+                    <i class="fa-regular fa-folder-open text-[11px]"></i><span data-i18n="ws_enable">Enable tab workspaces</span>
+                </button>
+            </div>
         </main>
 
         <!-- BOTTOM FOOTER (Weather & Information) -->
@@ -465,6 +480,17 @@
                     </div>
                     <button id="showBkmBtn" class="w-12 h-6 bg-google-blue rounded-full p-1 transition-colors relative shrink-0">
                         <div id="showBkmCircle" class="w-4 h-4 bg-white rounded-full shadow-md transform transition-transform translate-x-6"></div>
+                    </button>
+                </div>
+
+                <!-- Tab Workspaces Toggle -->
+                <div class="flex items-center justify-between">
+                    <div>
+                        <div class="text-sm font-medium text-gray-700 dark:text-gray-200" data-i18n="ws_sett_title">Tab workspaces</div>
+                        <div class="text-xs text-gray-400" data-i18n="ws_sett_desc">Save and restore groups of tabs (local only)</div>
+                    </div>
+                    <button id="showWsBtn" class="w-12 h-6 bg-google-blue rounded-full p-1 transition-colors relative shrink-0">
+                        <div id="showWsCircle" class="w-4 h-4 bg-white rounded-full shadow-md transform transition-transform translate-x-6"></div>
                     </button>
                 </div>
                 <!-- Appearance -->
@@ -1025,10 +1051,14 @@
     <script src="js/i18n.js"></script>
     <script src="js/search.js"></script>
     <script src="js/bookmarks.js"></script>
+    <script src="js/workspaces.js"></script>
     <script src="js/prefs.js"></script>
     <script src="js/news.js"></script>
     <script src="js/night-window.js"></script>
     <script src="js/theme.js"></script>
     <script src="js/app.js"></script>
+
+    <!-- Non-blocking status toast (workspace save/restore feedback) -->
+    <div id="wsToast" class="pointer-events-none fixed bottom-6 left-1/2 -translate-x-1/2 z-50 opacity-0 transition-opacity duration-200 px-4 py-2 rounded-full bg-gray-900/90 dark:bg-white/90 text-xs font-medium text-white dark:text-gray-900 shadow-lg max-w-[80vw] truncate"></div>
 </body>
 </html>

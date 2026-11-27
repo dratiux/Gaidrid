@@ -47,11 +47,13 @@ const state = {
             newsFilter: 'all',
             newsFontStep: 0,
             lang: 'auto',
-            sectionOrder: ['clock', 'search', 'topsites', 'bookmarks'],
+            sectionOrder: ['clock', 'search', 'topsites', 'bookmarks', 'workspaces'],
             showClock: true,
             showSearch: true,
             showQuote: true,
             showBookmarks: true,
+            showWorkspaces: true,
+            workspaces: [],
             tasks: [],
             activeTask: null,
             pomoStats: {},
@@ -1408,6 +1410,7 @@ const state = {
       if (typeof syncSettingsUI === 'function') syncSettingsUI();
       if (typeof renderTopSites === 'function') renderTopSites();
       if (typeof renderBookmarks === 'function') renderBookmarks();
+      if (typeof renderWorkspaces === 'function') renderWorkspaces();
       if (typeof fetchLiveWeather === 'function') fetchLiveWeather(state.weatherLocation || 'Cairo');
       refreshSportsHome();
       refreshNewsHome();
@@ -1496,6 +1499,8 @@ function syncSettingsUI() {
   if (stb) paintToggle(stb, document.getElementById('showTopCircle'), state.showTopSites !== false);
   const stkb = document.getElementById('showBkmBtn');
   if (stkb) paintToggle(stkb, document.getElementById('showBkmCircle'), state.showBookmarks !== false);
+  const stb2 = document.getElementById('showWsBtn');
+  if (stb2) paintToggle(stb2, document.getElementById('showWsCircle'), state.showWorkspaces !== false);
   const ww = document.getElementById('weatherWidget');
   if (ww) ww.classList.toggle('hidden', !state.showWeather);
   const wc = document.getElementById('weatherCondition');
@@ -2091,6 +2096,218 @@ function findBkmItem(id) {
     // <a href> navigation — no preventDefault needed there.
   }
 })();
+
+/* ---- Tab Workspaces (P2) ------------------------------------------------
+    Local-only snapshots of eligible tabs ({title, url} pairs). The
+    'tabs' permission (read tab titles/urls) is requested only on explicit
+    activation, mirroring the 'bookmarks' / 'topSites' patterns. Restoring
+    opens fresh tabs; invalid (non-http) snapshot URLs are skipped. */
+function wsList() { return Array.isArray(state.workspaces) ? state.workspaces : []; }
+function renderWorkspaces() {
+  const wrap = document.getElementById('workspacesWrap');
+  const list = document.getElementById('wsList');
+  const empty = document.getElementById('wsEmpty');
+  const en = document.getElementById('wsEnable');
+  if (!wrap) return;
+  if (state.showWorkspaces === false) {
+    if (list) list.classList.add('hidden');
+    if (empty) empty.classList.add('hidden');
+    if (en) en.classList.add('hidden');
+    wrap.classList.add('hidden');
+    return;
+  }
+  const paintState = (mode, workspaces) => {
+    wrap.classList.remove('hidden');
+    if (en) en.classList.toggle('hidden', mode !== 'prompt');
+    if (list) list.classList.toggle('hidden', mode !== 'list');
+    if (empty) empty.classList.toggle('hidden', mode !== 'empty');
+    if (list && mode === 'list') {
+      list.innerHTML = workspaces.map((ws) => wsRowCardHTML(ws)).join('');
+    }
+  };
+  try {
+    if (typeof chrome !== 'undefined' && chrome.permissions && chrome.permissions.contains) {
+      chrome.permissions.contains({ permissions: ['tabs'] }, (ok) => {
+        if (chrome.runtime && chrome.runtime.lastError) { paintState('hidden', []); wrap.classList.add('hidden'); return; }
+        if (!ok) return paintState('prompt', []);
+        const view = workspaceViewState({ show: true, perm: true, workspaces: sanitizeWorkspaceList(wsList()) });
+        paintState(view.mode, view.workspaces);
+      });
+      return;
+    }
+  } catch (e) {}
+  // No chrome API (preview): list sanitized local workspaces if any.
+  const view = workspaceViewState({ show: true, perm: true, workspaces: sanitizeWorkspaceList(wsList()) });
+  paintState(view.mode === 'prompt' ? 'empty' : view.mode, view.workspaces);
+}
+function wsRowCardHTML(ws) {
+  const n = ws.tabs.length;
+  return '<div class="group flex items-center gap-2 px-3 py-2 rounded-xl bg-gray-50 dark:bg-white/[0.06] border border-gray-100 dark:border-white/10">'
+    + '<span class="w-9 h-9 shrink-0 rounded-2xl bg-white dark:bg-white/[0.07] border border-gray-200/60 dark:border-white/10 shadow-xs flex items-center justify-center"><i class="fa-solid fa-folder text-[11px] text-gray-400"></i></span>'
+    + '<span class="flex-1 min-w-0">'
+    + '<span class="block text-xs font-medium text-gray-700 dark:text-gray-200 truncate">' + escHtml(ws.name) + '</span>'
+    + '<span class="block text-[10px] text-gray-400 truncate">' + n + ' &middot; ' + escHtml(ws.tabs.map((tb) => tb.title || tb.url).join(', ')) + '</span>'
+    + '</span>'
+    + '<span class="hidden group-hover:flex items-center gap-0.5 bg-white/95 dark:bg-[#232c38]/95 rounded-full border border-gray-200/60 dark:border-white/10 shadow-md ps-1 pe-0.5 shrink-0">'
+    + '<button type="button" data-wstile="' + escHtml(ws.name) + ':restore" data-i18n-aria="ws_restore" aria-label="' + escHtml(t('ws_restore')) + '" class="w-6 h-6 rounded-full flex items-center justify-center text-gray-400 hover:text-google-blue transition-colors"><i class="fa-solid fa-expand text-[9px]"></i></button>'
+    + '<button type="button" data-wstile="' + escHtml(ws.name) + ':rename" data-i18n-aria="ws_rename" aria-label="' + escHtml(t('ws_rename')) + '" class="w-6 h-6 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"><i class="fa-solid fa-pen text-[9px]"></i></button>'
+    + '<button type="button" data-wstile="' + escHtml(ws.name) + ':del" data-i18n-aria="delete" aria-label="' + escHtml(t('delete')) + '" class="w-6 h-6 rounded-full flex items-center justify-center text-gray-400 hover:text-red-500 transition-colors"><i class="fa-solid fa-trash-can text-[9px]"></i></button>'
+    + '</span>'
+    + '</div>';
+}
+function saveCurrentTabs(name) {
+  const doSave = (name) => {
+    try {
+      const tabs = window.__gaidridPendingTabs || [];
+      if (!tabs.length) { openConfirmModal(t('ws_saved_empty'), t('ok'), () => {}); renderWorkspaces(); return; }
+      const ws = sanitizeWorkspace({ id: String(Date.now()), name: name, tabs: tabs, savedAt: Date.now() });
+      if (!ws) return;
+      const list = sanitizeWorkspaceList(wsList());
+      list.unshift(ws);
+      state.workspaces = sanitizeWorkspaceList(list);
+      renderWorkspaces();
+      if (window.GaidridSave) window.GaidridSave();
+      wsNotify(t('ws_saved').replace('{name}', ws.name));
+    } catch (e) { renderWorkspaces(); }
+  };
+  openPromptModal({ title: t('ws_save'), placeholder: t('ws_save_ph'), value: name ? name : '' }, (v) => {
+    if (!workspaceName(v)) { wsNotify(t('ws_name_required')); return; }
+    doSave(v);
+  });
+}
+function openWorkspaceTabs(ws) {
+  const plan = workspaceRestorePlan(ws);
+  const open = () => {
+    let opened = 0;
+    plan.valid.forEach((u) => {
+      try {
+        if (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.create) chrome.tabs.create({ url: u.url, active: false });
+        else { window.open(u.url, '_blank', 'noopener'); }
+        opened++;
+      } catch (e) {}
+    });
+    const msg = plan.skipped.length
+      ? t('ws_restore_skipped').replace('{name}', ws.name).replace('{m}', String(plan.skipped.length))
+      : t('ws_restore_done').replace('{name}', ws.name);
+    wsNotify(opened ? msg : t('ws_restore_none').replace('{name}', ws.name));
+  };
+  if (restoresNeedConfirm(plan.valid.length)) {
+    openConfirmModal(t('ws_restore_confirm').replace('{name}', ws.name), t('ws_restore'), open);
+  } else open();
+}
+function findWsByName(name) {
+  const list = sanitizeWorkspaceList(wsList());
+  for (const w of list) if (w.name === name) return w;
+  return null;
+}
+/* Small non-blocking toast for workspace feedback (reuses the marquee-free path). */
+function wsNotify(msg) {
+  let el = document.getElementById('wsToast');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.remove('opacity-0', 'pointer-events-none');
+  if (el.__wsT) clearTimeout(el.__wsT);
+  el.__wsT = setTimeout(() => el.classList.add('opacity-0', 'pointer-events-none'), 2400);
+}
+(function gaidridWorkspaces() {
+  const wrap = document.getElementById('workspacesWrap');
+  const list = document.getElementById('wsList');
+  // Settings toggle: explicit activation asks for the 'tabs' permission.
+  const tog = document.getElementById('showWsBtn');
+  if (tog) tog.addEventListener('click', () => {
+    const turnOn = state.showWorkspaces === false;
+    const apply = (on) => {
+      state.showWorkspaces = on;
+      paintToggle(tog, document.getElementById('showWsCircle'), state.showWorkspaces !== false);
+      if (typeof syncSettingsUI === 'function') syncSettingsUI();
+      if (on) renderWorkspaces(); else document.getElementById('workspacesWrap').classList.add('hidden');
+      if (window.GaidridSave) window.GaidridSave();
+    };
+    try {
+      if (turnOn && typeof chrome !== 'undefined' && chrome.permissions && chrome.permissions.request) {
+        chrome.permissions.request({ permissions: ['tabs'] }, (granted) => {
+          if (chrome.runtime && chrome.runtime.lastError) granted = false;
+          apply(!!granted);
+        });
+        return;
+      }
+    } catch (e) {}
+    apply(turnOn);
+  });
+  // In-view enable prompt.
+  const en = document.getElementById('wsEnable');
+  if (en) en.addEventListener('click', () => {
+    try {
+      chrome.permissions.request({ permissions: ['tabs'] }, () => {
+        void (chrome.runtime && chrome.runtime.lastError);
+        state.showWorkspaces = true;
+        renderWorkspaces();
+        if (window.GaidridSave) window.GaidridSave();
+      });
+    } catch (e) { renderWorkspaces(); }
+  });
+  // Save current tabs (capture happens at click time, with the permission now granted).
+  const sb = document.getElementById('wsSaveBtn');
+  if (sb) sb.addEventListener('click', () => {
+    const capture = (cb) => {
+      try {
+        if (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.query) {
+          chrome.tabs.query({}, (tabs) => {
+            void (chrome.runtime && chrome.runtime.lastError);
+            const snap = [];
+            (tabs || []).forEach((b) => {
+              const u = b && typeof b.url === 'string' ? b.url : '';
+              if (validTabUrl(u)) snap.push({ title: (typeof b.title === 'string' && b.title.trim()) ? b.title.trim() : '', url: u });
+            });
+            cb(snap);
+          });
+          return;
+        }
+      } catch (e) {}
+      cb([]);
+    };
+    capture((snap) => { window.__gaidridPendingTabs = snap; saveCurrentTabs(''); });
+  });
+  // Row actions: restore / rename / delete (delegated, survives re-renders).
+  if (list) {
+    list.addEventListener('click', (e) => {
+      const el = e.target && e.target.closest ? e.target.closest('[data-wstile]') : null;
+      if (!el) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const parts = (el.getAttribute('data-wstile') || '').split(':');
+      const name = parts.slice(0, -1).join(':');
+      const act = parts[parts.length - 1];
+      const ws = findWsByName(name);
+      if (!ws) return;
+      if (act === 'restore') {
+        openWorkspaceTabs(ws);
+      } else if (act === 'rename') {
+        openPromptModal(
+          { title: t('ws_rename'), value: ws.name, placeholder: t('ws_save_ph') },
+          (v) => {
+            const nm = workspaceName(v);
+            if (!nm || nm === ws.name) return;
+            const list2 = sanitizeWorkspaceList(wsList()).map((w) => (w.name === ws.name ? sanitizeWorkspace({ id: w.id, name: nm, tabs: w.tabs, savedAt: w.savedAt }) : w)).filter(Boolean);
+            state.workspaces = sanitizeWorkspaceList(list2);
+            renderWorkspaces();
+            if (window.GaidridSave) window.GaidridSave();
+          }
+        );
+      } else if (act === 'del') {
+        openConfirmModal(
+          t('ws_del_confirm').replace('{name}', ws.name),
+          t('delete'),
+          () => {
+            state.workspaces = sanitizeWorkspaceList(wsList()).filter((w) => w.name !== ws.name);
+            renderWorkspaces();
+            if (window.GaidridSave) window.GaidridSave();
+          }
+        );
+      }
+    });
+  }
+})();
 function closeNotes() { const m = document.getElementById('notesModal'); if (m) m.classList.add('opacity-0', 'pointer-events-none'); }
 function syncNotesArea() {
   const na = document.getElementById('notesArea');
@@ -2605,23 +2822,25 @@ function escHtml(s) {
 }
 function paintSections() {
   const order = Array.isArray(state.sectionOrder) ? state.sectionOrder : ['clock', 'search', 'topsites'];
-  const map = { clock: document.getElementById('clockBlock'), search: document.getElementById('searchWrap'), topsites: document.getElementById('topSitesWrap'), bookmarks: document.getElementById('bookmarksWrap') };
+  const map = { clock: document.getElementById('clockBlock'), search: document.getElementById('searchWrap'), topsites: document.getElementById('topSitesWrap'), bookmarks: document.getElementById('bookmarksWrap'), workspaces: document.getElementById('workspacesWrap') };
   order.forEach((id, i) => { const el = map[id]; if (el) el.style.order = i; });
   if (map.clock) map.clock.classList.toggle('hidden', state.showClock === false);
   if (map.search) map.search.classList.toggle('hidden', state.showSearch === false);
   if (map.bookmarks && state.showBookmarks === false) map.bookmarks.classList.add('hidden');
+  if (map.workspaces && state.showWorkspaces === false) map.workspaces.classList.add('hidden');
   const q = document.getElementById('quoteText');
   if (q) q.classList.toggle('hidden', state.showQuote === false);
 }
 function renderSectionRows() {
   const box = document.getElementById('sectionRows');
   if (!box) { paintSections(); return; }
-  let order = Array.isArray(state.sectionOrder) ? state.sectionOrder.filter((id) => id === 'clock' || id === 'search' || id === 'topsites' || id === 'bookmarks') : [];
-  ['clock', 'search', 'topsites', 'bookmarks'].forEach((id) => { if (order.indexOf(id) === -1) order.push(id); });
+  const allow = ['clock', 'search', 'topsites', 'bookmarks', 'workspaces'];
+  let order = Array.isArray(state.sectionOrder) ? state.sectionOrder.filter((id) => allow.indexOf(id) !== -1) : [];
+  allow.forEach((id) => { if (order.indexOf(id) === -1) order.push(id); });
   state.sectionOrder = order;
-  const names = { clock: t('clock_show'), search: t('hs_search'), topsites: t('topsites_show'), bookmarks: t('bkm_sett_title') };
+  const names = { clock: t('clock_show'), search: t('hs_search'), topsites: t('topsites_show'), bookmarks: t('bkm_sett_title'), workspaces: t('ws_sett_title') };
   const eyeOf = (id) => {
-    const on = id === 'clock' ? state.showClock !== false : id === 'search' ? state.showSearch !== false : id === 'bookmarks' ? state.showBookmarks !== false : state.showTopSites !== false;
+    const on = id === 'clock' ? state.showClock !== false : id === 'search' ? state.showSearch !== false : id === 'bookmarks' ? state.showBookmarks !== false : id === 'workspaces' ? state.showWorkspaces !== false : state.showTopSites !== false;
     return '<button type="button" data-seceye="' + id + '" aria-label="' + escHtml(t(on ? 'hide_section' : 'show_section')) + '" class="w-6 h-6 rounded-full flex items-center justify-center transition-colors ' + (on ? 'text-google-blue' : 'text-gray-300 dark:text-gray-600 hover:text-gray-500') + '"><i class="fa-solid fa-eye' + (on ? '' : '-slash') + ' text-[10px]"></i></button>';
   };
   box.innerHTML = order.map((id) =>
@@ -2636,9 +2855,9 @@ function renderSectionRows() {
 }
 /* One-tap workspace presets. Pure map + thin applier (tested in logic-check). */
 const TEMPLATES = {
-  full: { themeMode: 'auto', accent: 'blue', showSeconds: true, showTopSites: true, showQuote: true, showClock: true, showSearch: true, showBookmarks: true, sectionOrder: ['clock', 'search', 'topsites', 'bookmarks'] },
-  minimal: { themeMode: 'auto', accent: 'navy', showSeconds: false, showTopSites: false, showQuote: false, showClock: true, showSearch: true, showBookmarks: false, sectionOrder: ['clock', 'search', 'bookmarks'] },
-  focus: { themeMode: 'dark', accent: 'teal', showSeconds: false, showTopSites: false, showQuote: false, showClock: true, showSearch: false, showBookmarks: false, sectionOrder: ['clock', 'bookmarks'] }
+  full: { themeMode: 'auto', accent: 'blue', showSeconds: true, showTopSites: true, showQuote: true, showClock: true, showSearch: true, showBookmarks: true, showWorkspaces: true, sectionOrder: ['clock', 'search', 'topsites', 'bookmarks', 'workspaces'] },
+  minimal: { themeMode: 'auto', accent: 'navy', showSeconds: false, showTopSites: false, showQuote: false, showClock: true, showSearch: true, showBookmarks: false, showWorkspaces: false, sectionOrder: ['clock', 'search'] },
+  focus: { themeMode: 'dark', accent: 'teal', showSeconds: false, showTopSites: false, showQuote: false, showClock: true, showSearch: false, showBookmarks: false, showWorkspaces: false, sectionOrder: ['clock'] }
 };
 function applyTemplate(name) {
   const tpl = TEMPLATES[name];
@@ -2648,6 +2867,8 @@ function applyTemplate(name) {
   if (typeof paintThemeSeg === 'function') paintThemeSeg();
   if (typeof syncSettingsUI === 'function') syncSettingsUI();
   if (typeof renderTopSites === 'function') renderTopSites();
+  if (typeof renderBookmarks === 'function') renderBookmarks();
+  if (typeof renderWorkspaces === 'function') renderWorkspaces();
   if (window.GaidridSave) window.GaidridSave();
   return true;
 }
@@ -2675,9 +2896,11 @@ function applyTemplate(name) {
       else if (id === 'search') state.showSearch = !state.showSearch;
       else if (id === 'topsites') state.showTopSites = !state.showTopSites;
       else if (id === 'bookmarks') state.showBookmarks = !state.showBookmarks;
+      else if (id === 'workspaces') state.showWorkspaces = !state.showWorkspaces;
       if (typeof syncSettingsUI === 'function') syncSettingsUI();
       if (id === 'topsites' && typeof renderTopSites === 'function') renderTopSites();
       else if (id === 'bookmarks' && typeof renderBookmarks === 'function') renderBookmarks();
+      else if (id === 'workspaces' && typeof renderWorkspaces === 'function') renderWorkspaces();
       if (window.GaidridSave) window.GaidridSave();
     }
   });
@@ -3236,6 +3459,7 @@ function collectExport() {
 function applyImportedPrefs(prefs) {
   const live = { tempC: state.tempC, weatherCode: state.weatherCode, isDay: state.isDay };
   Object.assign(state, prefs, live);
+  if (typeof sanitizeWorkspaceList === 'function') state.workspaces = sanitizeWorkspaceList(state.workspaces);
   migrateSportsFavs();
   if (!state.themeMode && typeof prefs.dark === 'boolean') state.themeMode = prefs.dark ? 'dark' : 'light';
   applyTheme();
