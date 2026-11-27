@@ -1375,9 +1375,17 @@ const state = {
   function persistNow() { mem.set({ [KEY]: collect() }).catch(() => {}); }
   // ponytail: interval snapshot instead of patching every handler; per-action save if measurable loss
   setInterval(() => { try { persistNow(); } catch (e) {} }, 5000);
-  window.addEventListener('beforeunload', persistNow);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) persistNow(); });
-  window.GaidridSave = function queueSave() { persistNow(); };
+  // Per-action saves coalesce with a trailing flush (a slider drag fires an
+  // 'input' per pixel; the 5s snapshot and the flushes below bound the loss).
+  let saveTimer = null;
+  function flushSave() { if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; } try { persistNow(); } catch (e) {} }
+  window.addEventListener('beforeunload', flushSave);
+  window.addEventListener('pagehide', flushSave);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flushSave(); });
+  window.GaidridSave = function queueSave() {
+    if (saveTimer) return;
+    saveTimer = setTimeout(flushSave, 400);
+  };
   window.GaidridCollect = collect;
 
   mem.get(KEY).then((p) => {
@@ -2313,8 +2321,11 @@ function setLang(v) {
     const v = parseFloat(bgor.value);
     state.bgOpacity = isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.08;
     applyBgStyle();
-    if (typeof syncSettingsUI === 'function') syncSettingsUI();
     if (window.GaidridSave) window.GaidridSave();
+    // The settings repaint is trailing-debounced: a drag fires an 'input' per
+    // pixel, and syncSettingsUI re-paints the whole settings panel.
+    clearTimeout(bgor._syncT);
+    bgor._syncT = setTimeout(() => { if (typeof syncSettingsUI === 'function') syncSettingsUI(); }, 150);
   });
 })();
 
@@ -4055,7 +4066,13 @@ function applyNewsFont() {
     renderNewsList();
   });
   const si = document.getElementById('newsSearchInput');
-  if (si) si.addEventListener('input', renderNewsList);
+  if (si) {
+    let newsSearchT = null;
+    si.addEventListener('input', () => {
+      clearTimeout(newsSearchT);
+      newsSearchT = setTimeout(renderNewsList, 150);
+    });
+  }
   const mr = document.getElementById('newsMarkRead');
   if (mr) mr.addEventListener('click', () => {
     const links = newsAll.map((it) => it.link).filter(Boolean);
