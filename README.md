@@ -7,6 +7,8 @@
 
 > Privacy-first MV3 new-tab page: multi-engine search, shortcuts, weather, sports, RSS news, and extras — offline-first, no accounts or trackers.
 
+Current version: **2.2.0**.
+
 ## Features
 
 - **Multi-engine search** — Google, YouTube, Bing, DuckDuckGo, Brave, Yahoo,
@@ -22,6 +24,18 @@
   search (Iconify), custom tile art.
 - **Frequently visited** — optional top-sites row (permission requested
   only when enabled).
+- **Visual bookmarks** — live tiles from your browser bookmarks (never copied
+  into Gaidrid), folder filter groups, letter tiles instead of remote favicons,
+  and inline open/rename/delete. Optional `bookmarks` permission, requested
+  only when you enable the section. RTL/LTR and both themes supported.
+- **Tab workspaces** — save the current web tabs as a named local snapshot and
+  restore them later; invalid links are skipped, large restores ask first, and
+  rename/delete stay inline. Optional `tabs` permission, requested only when
+  you enable the section. Workspace data is local-only (not synced).
+- **Daily dashboard** — an opt-in "Today" summary built only from data already
+  stored on the device (focus sessions, tasks, news read, saved workspaces);
+  it performs no new network requests and is controlled from section
+  customization.
 - **Sports** — optional scores, live status and standings for 10 leagues
   (UCL, EPL, La Liga, Serie A, Bundesliga, Ligue 1, NBA, NFL, MLB, NHL) from
   ESPN's public endpoints (no key, no account). Day navigation ±7 days,
@@ -43,9 +57,11 @@
 - **Side panel** — open the same workspace in the browser's side panel;
   search and shortcuts there open results in a new tab. Keyboard shortcut
   `Ctrl+Shift+K` (`Cmd+Shift+K` on Mac).
-- **Command palette** — `Ctrl+K` searches open tabs, bookmarks, actions and
-  history in grouped results with match highlighting, plus a web search
-  fallback (tabs/bookmarks permission optional).
+- **Command palette** — `Ctrl+K` searches actions and local history in grouped
+  results with match highlighting, plus a web search fallback. Open tabs and
+  bookmarks appear as extra groups only after you explicitly enable them in
+  Settings; opening the palette never requests a permission and only reads
+  browser data when that permission is already granted.
 - **Tasks + focus stats** — tiny todo list linked to the focus timer, with
   daily/weekly counts and streaks, all local.
 - **Your language, your layout** — English or Arabic interface (RTL),
@@ -58,10 +74,11 @@
 
 ```
 ./
-├── manifest.json      # MV3: newtab override, storage + optional topSites
+├── manifest.json      # MV3: newtab override, storage + optional permissions
 ├── newtab.html        # New-tab page (no inline code)
 ├── css/               # tokens, fonts, base, brand layer
-├── js/                # config, app, theme pre-paint
+├── js/                # app, config, theme pre-paint, and pure helpers
+│                      # (bookmarks, workspaces, dashboard, palette, search)
 ├── assets/            # icons, engine marks, logotypes, Albert Sans (+OFL)
 └── vendor/            # FontAwesome + Readability (local, no CDN)
 ```
@@ -83,12 +100,10 @@
 
 ## Validate
 
-Run manifest/reference checks with Node 18+:
-
-```sh
-node --check js/app.js
-node -e "JSON.parse(require('fs').readFileSync('manifest.json'))"
-```
+With Node 18+, `npm run validate` runs the full local gate: syntax checks,
+manifest/version consistency, logic checks, pure-helper unit tests, a static
+HTML/JS/ID audit, and zip packing. `tests/` is local tooling and is not
+shipped in the extension bundle.
 
 ## Publishing
 
