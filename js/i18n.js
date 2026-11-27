@@ -138,6 +138,14 @@ en: {
   updated_stamp: 'Updated ',
   drawer_title: 'Shortcuts',
   cancel: 'Cancel',
+  delete: 'Delete', prompt_default: 'Edit',
+  cf_danger_title: 'Are you sure?', cf_danger_ok: 'Delete',
+  bkm_title: 'Bookmarks', bkm_all: 'All bookmarks', bkm_empty: 'No bookmarks here yet',
+  bkm_enable: 'Enable bookmarks',
+  bkm_sett_title: 'Bookmarks', bkm_sett_desc: 'Show your saved bookmarks under top sites',
+  bkm_act_open: 'Open in new tab', bkm_act_rename: 'Rename bookmark', bkm_act_delete: 'Remove bookmark',
+  bkm_rename: 'Rename "{name}"', bkm_rename_ph: 'New name',
+  bkm_del_confirm: 'Remove "{name}" from your bookmarks? This cannot be undone.',
 },
 ar: {
   nav_settings: 'الإعدادات', nav_sports: 'الرياضة', nav_news: 'الأخبار',
@@ -276,6 +284,14 @@ ar: {
   updated_stamp: 'آخر تحديث ',
   drawer_title: 'الاختصارات',
   cancel: 'إلغاء',
+  delete: 'حذف', prompt_default: 'تعديل',
+  cf_danger_title: 'هل أنت متأكد؟', cf_danger_ok: 'حذف',
+  bkm_title: 'العلامات', bkm_all: 'كل العلامات', bkm_empty: 'لا توجد علامات هنا بعد',
+  bkm_enable: 'تفعيل العلامات',
+  bkm_sett_title: 'العلامات', bkm_sett_desc: 'إظهار العلامات المحفوظة أسفل الأكثر زيارة',
+  bkm_act_open: 'فتح في تبويب جديد', bkm_act_rename: 'إعادة تسمية العلامة', bkm_act_delete: 'إزالة العلامة',
+  bkm_rename: 'إعادة تسمية "{name}"', bkm_rename_ph: 'الاسم الجديد',
+  bkm_del_confirm: 'إزالة "{name}" من علامتك؟ لا يمكن التراجع عن هذا.',
 }};
 
 function gaidridLang() {

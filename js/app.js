@@ -47,10 +47,11 @@ const state = {
             newsFilter: 'all',
             newsFontStep: 0,
             lang: 'auto',
-            sectionOrder: ['clock', 'search', 'topsites'],
+            sectionOrder: ['clock', 'search', 'topsites', 'bookmarks'],
             showClock: true,
             showSearch: true,
             showQuote: true,
+            showBookmarks: true,
             tasks: [],
             activeTask: null,
             pomoStats: {},
@@ -1406,6 +1407,7 @@ const state = {
       if (wl && state.weatherLocation) wl.value = state.weatherLocation;
       if (typeof syncSettingsUI === 'function') syncSettingsUI();
       if (typeof renderTopSites === 'function') renderTopSites();
+      if (typeof renderBookmarks === 'function') renderBookmarks();
       if (typeof fetchLiveWeather === 'function') fetchLiveWeather(state.weatherLocation || 'Cairo');
       refreshSportsHome();
       refreshNewsHome();
@@ -1492,6 +1494,8 @@ function syncSettingsUI() {
   if (geoBtn) paintToggle(geoBtn, document.getElementById('geoToggleCircle'), !!state.useGeolocation);
   const stb = document.getElementById('showTopBtn');
   if (stb) paintToggle(stb, document.getElementById('showTopCircle'), state.showTopSites !== false);
+  const stkb = document.getElementById('showBkmBtn');
+  if (stkb) paintToggle(stkb, document.getElementById('showBkmCircle'), state.showBookmarks !== false);
   const ww = document.getElementById('weatherWidget');
   if (ww) ww.classList.toggle('hidden', !state.showWeather);
   const wc = document.getElementById('weatherCondition');
@@ -1615,6 +1619,8 @@ function fetchGeoWeather(userInitiated) {
     closeDrawer(); closeSettings(); closeAddAppModal(); closeVoiceModal(); closeAbout(); closeNotes(); hideOnboarding(); closePomo(); closeSports(); closeNews(); closeCardMenus();
     if (typeof closeTasks === 'function') closeTasks();
     if (typeof closePalette === 'function') closePalette();
+    if (typeof closePromptModal === 'function') closePromptModal();
+    if (typeof closeConfirmModal === 'function') closeConfirmModal();
     if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
   });
 
@@ -1823,7 +1829,268 @@ function renderTopSitesGranted() {
   } catch (e) { wrap.classList.add('hidden'); }
 }
 
-function openNotes() { const m = document.getElementById('notesModal'); if (m) m.classList.remove('opacity-0', 'pointer-events-none'); }
+/* ---- Generic prompt / confirm modals (shared by bookmarks, workspaces,
+      any destructive or value-entry flow). Lightweight in-page confirms:
+      RTL-safe, i18n-aware, no blocking window.confirm. ---- */
+function modalShow(m) { const el = document.getElementById(m); if (el) el.classList.remove('opacity-0', 'pointer-events-none'); }
+function modalHide(m) { const el = document.getElementById(m); if (el) el.classList.add('opacity-0', 'pointer-events-none'); }
+let gaidridPromptFn = null;    // pending on-ok for the prompt modal
+let gaidridConfirmFn = null;   // pending on-ok for the confirm modal
+function openPromptModal(opts, onOk) {
+  try {
+    const o = opts || {};
+    const title = document.getElementById('promptTitle');
+    const input = document.getElementById('promptInput');
+    if (title) title.textContent = o.title || t('prompt_default');
+    if (input) {
+      input.value = o.value != null ? o.value : '';
+      input.placeholder = o.placeholder || '';
+    }
+    gaidridPromptFn = typeof onOk === 'function' ? onOk : null;
+    modalShow('promptModal');
+    if (input) { input.focus(); if (typeof input.select === 'function') input.select(); }
+  } catch (e) {}
+}
+function closePromptModal() { gaidridPromptFn = null; modalHide('promptModal'); }
+function openConfirmModal(message, okLabel, onOk) {
+  try {
+    const el = document.getElementById('confirmText');
+    if (el) el.textContent = message || '';
+    const ok = document.getElementById('confirmOkBtn');
+    if (ok) ok.textContent = okLabel && okLabel !== '' ? okLabel : t('cf_danger_ok');
+    gaidridConfirmFn = typeof onOk === 'function' ? onOk : null;
+    modalShow('confirmModal');
+  } catch (e) {}
+}
+function closeConfirmModal() { gaidridConfirmFn = null; modalHide('confirmModal'); }
+(function gaidridGenericModals() {
+  const $ = (id) => document.getElementById(id);
+  const closeP = $('closePromptBtn');
+  if (closeP) closeP.addEventListener('click', closePromptModal);
+  const cancelP = $('promptCancelBtn');
+  if (cancelP) cancelP.addEventListener('click', closePromptModal);
+  const submitP = $('promptSubmitBtn');
+  if (submitP) submitP.addEventListener('click', () => {
+    const input = $('promptInput');
+    const v = input ? input.value.trim() : '';
+    const fn = gaidridPromptFn;
+    closePromptModal();
+    if (typeof fn === 'function') fn(v);
+  });
+  const inp = $('promptInput');
+  if (inp) inp.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); if (submitP) submitP.click(); }
+  });
+  const cancelC = $('confirmCancelBtn');
+  if (cancelC) cancelC.addEventListener('click', closeConfirmModal);
+  const okC = $('confirmOkBtn');
+  if (okC) okC.addEventListener('click', () => {
+    const fn = gaidridConfirmFn;
+    closeConfirmModal();
+    if (typeof fn === 'function') fn();
+  });
+})();
+
+/* ---- Visual Bookmarks (P2) ---------------------------------------------
+   Live from chrome.bookmarks — the extension never stores a copy of
+   browser bookmark data. Folders double as the "groups" (filter only).
+   Optional 'bookmarks' permission, requested only on explicit activation. */
+function bkmTree() { return window.__bkmTree || { items: [], folders: [] }; }
+function renderBookmarks() {
+  const wrap = document.getElementById('bookmarksWrap');
+  const grid = document.getElementById('bkmGrid');
+  const empty = document.getElementById('bkmEmpty');
+  const en = document.getElementById('bkmEnable');
+  const sel = document.getElementById('bkmFolderSelect');
+  if (!wrap) return;
+  if (state.showBookmarks === false) {
+    if (grid) grid.classList.add('hidden');
+    if (empty) empty.classList.add('hidden');
+    if (en) en.classList.add('hidden');
+    wrap.classList.add('hidden');
+    return;
+  }
+  const paintState = (mode, items) => {
+    wrap.classList.remove('hidden');
+    if (en) en.classList.toggle('hidden', mode !== 'prompt');
+    if (grid) { grid.classList.toggle('hidden', mode !== 'grid'); }
+    if (empty) empty.classList.toggle('hidden', mode !== 'empty');
+    if (sel) sel.classList.toggle('hidden', mode !== 'grid');
+    if (grid && mode === 'grid') {
+      grid.innerHTML = items.map((it, i) => bkmTileHTML(it, i)).join('');
+      requestAnimationFrame(() => { if (typeof paintMarquee === 'function') paintMarquee(); });
+    }
+  };
+  try {
+    if (typeof chrome !== 'undefined' && chrome.permissions && chrome.permissions.contains) {
+      chrome.permissions.contains({ permissions: ['bookmarks'] }, (ok) => {
+        if (chrome.runtime && chrome.runtime.lastError) { paintState('hidden', []); wrap.classList.add('hidden'); return; }
+        if (!ok) return paintState('prompt', []);
+        loadBkmTree((mode, items) => paintState(mode, items));
+      });
+      return;
+    }
+  } catch (e) {}
+  // No chrome API (preview): render an empty prompt-less state.
+  paintState(bkmTree().items.length ? 'grid' : 'empty', bkmTree().items);
+}
+function loadBkmTree(cb) {
+  const apply = (mode, items) => { try { cb(mode, items); } catch (e) {} };
+  const modeOf = (list) => bookmarkViewState({ show: true, perm: true, items: list || [] }).mode;
+  try {
+    if (typeof chrome === 'undefined' || !chrome.bookmarks || !chrome.bookmarks.getTree) {
+      apply(modeOf(bkmTree().items), bkmTree().items); return;
+    }
+    // Trust the full tree; getRecent is only a fallback when getTree is
+    // unavailable (non-Chromium builds).
+    chrome.bookmarks.getTree((tree) => {
+      if (chrome.runtime && chrome.runtime.lastError) tree = null;
+      const norm = normalizeBookmarkTree(tree);
+      if (!norm.items.length && tree == null) {
+        try {
+          chrome.bookmarks.getRecent((recent) => {
+            window.__bkmTree = normalizeBookmarkTree({ children: (recent || []).filter((n) => n && n.url) });
+            paintBkmFolders();
+            const selEl = document.getElementById('bkmFolderSelect');
+            apply(modeOf(bkmTree().items), bookmarkItemsFiltered(bkmTree().items, selEl ? selEl.value : ''));
+          });
+        } catch (err) {
+          apply(modeOf(bkmTree().items), bkmTree().items);
+        }
+        return;
+      }
+      window.__bkmTree = norm;
+      paintBkmFolders();
+      const selEl = document.getElementById('bkmFolderSelect');
+      apply(modeOf(bkmTree().items), bookmarkItemsFiltered(bkmTree().items, selEl ? selEl.value : ''));
+    });
+  } catch (e) {
+    apply(modeOf(bkmTree().items), bkmTree().items);
+  }
+}
+function paintBkmFolders() {
+  const sel = document.getElementById('bkmFolderSelect');
+  if (!sel) return;
+  const cur = sel.value || '';
+  const folders = bookmarkFilterFolders(bkmTree().folders);
+  sel.innerHTML = folders.map((f) =>
+    '<option value="' + escHtml(f.id) + '">' + escHtml(f.id ? (f.title || f.id) : t('bkm_all')) + '</option>'
+  ).join('');
+  if (cur) sel.value = cur;
+}
+function bkmTileHTML(it, idx) {
+  const letter = (typeof tileLetter === 'function') ? tileLetter(it.title) : '\u2022';
+  const iconBox = '<span class="relative w-9 h-9 rounded-2xl bg-white dark:bg-white/[0.07] border border-gray-200/60 dark:border-white/10 shadow-xs flex items-center justify-center overflow-hidden shrink-0"><span class="text-sm font-bold text-gray-500 dark:text-gray-300">' + escHtml(letter) + '</span></span>';
+  const actions =
+    '<span class="absolute top-0.5 end-0 hidden group-hover:flex items-center gap-0.5 bg-white/95 dark:bg-[#232c38]/95 rounded-full border border-gray-200/60 dark:border-white/10 shadow-md ps-1 pe-0.5">'
+    + '<button type="button" data-bkmtile="' + escHtml(it.id) + ':open" data-i18n-aria="bkm_act_open" aria-label="' + escHtml(t('bkm_act_open')) + '" class="w-6 h-6 rounded-full flex items-center justify-center text-gray-400 hover:text-google-blue transition-colors"><i class="fa-solid fa-up-right-from-square text-[9px]"></i></button>'
+    + '<button type="button" data-bkmtile="' + escHtml(it.id) + ':rename" data-i18n-aria="bkm_act_rename" aria-label="' + escHtml(t('bkm_act_rename')) + '" class="w-6 h-6 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"><i class="fa-solid fa-pen text-[9px]"></i></button>'
+    + '<button type="button" data-bkmtile="' + escHtml(it.id) + ':del" data-i18n-aria="bkm_act_delete" aria-label="' + escHtml(t('bkm_act_delete')) + '" class="w-6 h-6 rounded-full flex items-center justify-center text-gray-400 hover:text-red-500 transition-colors"><i class="fa-solid fa-trash-can text-[9px]"></i></button>'
+    + '</span>';
+  return '<a href="' + escHtml(it.url) + '" class="group relative flex flex-col items-center gap-1.5 w-16 py-2 rounded-xl hover:bg-gray-100 dark:hover:bg-white/10 transition-all">'
+    + '<span class="absolute top-1 end-1.5 text-[9px] font-bold text-gray-300 dark:text-gray-600">' + (idx + 1) + '</span>'
+    + iconBox
+    + '<span class="text-[11px] text-gray-500 dark:text-gray-400 truncate w-full text-center"><span class="marq">' + escHtml(it.title) + '</span></span>'
+    + actions + '</a>';
+}
+function findBkmItem(id) {
+  const list = bkmTree().items || [];
+  for (const it of list) if (it.id === id) return it;
+  return null;
+}
+(function gaidridBookmarks() {
+  const wrap = document.getElementById('bookmarksWrap');
+  // Settings toggle: explicit activation asks for the 'bookmarks' permission.
+  const tog = document.getElementById('showBkmBtn');
+  if (tog) tog.addEventListener('click', () => {
+    const turnOn = state.showBookmarks === false;
+    const apply = (on) => {
+      state.showBookmarks = on;
+      paintToggle(tog, document.getElementById('showBkmCircle'), state.showBookmarks !== false);
+      if (typeof syncSettingsUI === 'function') syncSettingsUI();
+      if (on) renderBookmarks(); else document.getElementById('bookmarksWrap').classList.add('hidden');
+      if (window.GaidridSave) window.GaidridSave();
+    };
+    try {
+      if (turnOn && typeof chrome !== 'undefined' && chrome.permissions && chrome.permissions.request) {
+        chrome.permissions.request({ permissions: ['bookmarks'] }, (granted) => {
+          if (chrome.runtime && chrome.runtime.lastError) granted = false;
+          apply(!!granted);
+        });
+        return;
+      }
+    } catch (e) {}
+    apply(turnOn);
+  });
+  // In-view enable prompt.
+  const en = document.getElementById('bkmEnable');
+  if (en) en.addEventListener('click', () => {
+    try {
+      chrome.permissions.request({ permissions: ['bookmarks'] }, () => {
+        void (chrome.runtime && chrome.runtime.lastError);
+        state.showBookmarks = true;
+        renderBookmarks();
+        if (window.GaidridSave) window.GaidridSave();
+      });
+    } catch (e) { renderBookmarks(); }
+  });
+  // Folder filter (groups = browser bookmark folders).
+  const sel = document.getElementById('bkmFolderSelect');
+  if (sel && wrap) sel.addEventListener('change', () => {
+    const mode = bookmarkViewState({ show: state.showBookmarks !== false, perm: true, items: bookmarkItemsFiltered(bkmTree().items, sel.value) });
+    if (mode.mode === 'grid') {
+      document.getElementById('bkmGrid').classList.remove('hidden');
+      document.getElementById('bkmEmpty').classList.add('hidden');
+      document.getElementById('bkmGrid').innerHTML = mode.items.map((it, i) => bkmTileHTML(it, i)).join('');
+      requestAnimationFrame(() => { if (typeof paintMarquee === 'function') paintMarquee(); });
+    } else if (mode.mode === 'empty') {
+      document.getElementById('bkmGrid').classList.add('hidden');
+      document.getElementById('bkmEmpty').classList.remove('hidden');
+    } else {
+      renderBookmarks();
+    }
+  });
+  // Tile actions: open / rename / delete (delegated, survives re-renders).
+  const grid = document.getElementById('bkmGrid');
+  if (grid) {
+    grid.addEventListener('click', (e) => {
+      const el = e.target && e.target.closest ? e.target.closest('[data-bkmtile]') : null;
+      if (!el) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const parts = (el.getAttribute('data-bkmtile') || '').split(':');
+      const it = findBkmItem(parts[0]);
+      if (!it) return;
+      if (parts[1] === 'open') {
+        try { chrome.tabs && chrome.tabs.create({ url: it.url }); } catch (err) { window.open(it.url, '_blank', 'noopener'); }
+      } else if (parts[1] === 'rename') {
+        openPromptModal(
+          { title: t('bkm_rename').replace('{name}', it.title), value: it.title, placeholder: t('bkm_rename_ph') },
+          (v) => {
+            if (!v) return;
+            try { chrome.bookmarks.update(it.id, { title: v }, () => void (chrome.runtime && chrome.runtime.lastError)); } catch (err) {}
+            loadBkmTree((mode, items) => {
+              const el2 = document.getElementById('bkmGrid');
+              if (el2 && mode === 'grid') { el2.innerHTML = items.map((it2, i) => bkmTileHTML(it2, i)).join(''); requestAnimationFrame(() => { if (typeof paintMarquee === 'function') paintMarquee(); }); }
+            });
+          }
+        );
+      } else if (parts[1] === 'del') {
+        openConfirmModal(
+          t('bkm_del_confirm').replace('{name}', it.title),
+          t('delete'),
+          () => {
+            try { chrome.bookmarks.remove(it.id, () => void (chrome.runtime && chrome.runtime.lastError)); } catch (err) {}
+            loadBkmTree();
+            renderBookmarks();
+          }
+        );
+      }
+    });
+    // Tile clicks outside the action buttons fall through to the native
+    // <a href> navigation — no preventDefault needed there.
+  }
+})();
 function closeNotes() { const m = document.getElementById('notesModal'); if (m) m.classList.add('opacity-0', 'pointer-events-none'); }
 function syncNotesArea() {
   const na = document.getElementById('notesArea');
@@ -2338,22 +2605,23 @@ function escHtml(s) {
 }
 function paintSections() {
   const order = Array.isArray(state.sectionOrder) ? state.sectionOrder : ['clock', 'search', 'topsites'];
-  const map = { clock: document.getElementById('clockBlock'), search: document.getElementById('searchWrap'), topsites: document.getElementById('topSitesWrap') };
+  const map = { clock: document.getElementById('clockBlock'), search: document.getElementById('searchWrap'), topsites: document.getElementById('topSitesWrap'), bookmarks: document.getElementById('bookmarksWrap') };
   order.forEach((id, i) => { const el = map[id]; if (el) el.style.order = i; });
   if (map.clock) map.clock.classList.toggle('hidden', state.showClock === false);
   if (map.search) map.search.classList.toggle('hidden', state.showSearch === false);
+  if (map.bookmarks && state.showBookmarks === false) map.bookmarks.classList.add('hidden');
   const q = document.getElementById('quoteText');
   if (q) q.classList.toggle('hidden', state.showQuote === false);
 }
 function renderSectionRows() {
   const box = document.getElementById('sectionRows');
   if (!box) { paintSections(); return; }
-  let order = Array.isArray(state.sectionOrder) ? state.sectionOrder.filter((id) => id === 'clock' || id === 'search' || id === 'topsites') : [];
-  ['clock', 'search', 'topsites'].forEach((id) => { if (order.indexOf(id) === -1) order.push(id); });
+  let order = Array.isArray(state.sectionOrder) ? state.sectionOrder.filter((id) => id === 'clock' || id === 'search' || id === 'topsites' || id === 'bookmarks') : [];
+  ['clock', 'search', 'topsites', 'bookmarks'].forEach((id) => { if (order.indexOf(id) === -1) order.push(id); });
   state.sectionOrder = order;
-  const names = { clock: t('clock_show'), search: t('hs_search'), topsites: t('topsites_show') };
+  const names = { clock: t('clock_show'), search: t('hs_search'), topsites: t('topsites_show'), bookmarks: t('bkm_sett_title') };
   const eyeOf = (id) => {
-    const on = id === 'clock' ? state.showClock !== false : id === 'search' ? state.showSearch !== false : state.showTopSites !== false;
+    const on = id === 'clock' ? state.showClock !== false : id === 'search' ? state.showSearch !== false : id === 'bookmarks' ? state.showBookmarks !== false : state.showTopSites !== false;
     return '<button type="button" data-seceye="' + id + '" aria-label="' + escHtml(t(on ? 'hide_section' : 'show_section')) + '" class="w-6 h-6 rounded-full flex items-center justify-center transition-colors ' + (on ? 'text-google-blue' : 'text-gray-300 dark:text-gray-600 hover:text-gray-500') + '"><i class="fa-solid fa-eye' + (on ? '' : '-slash') + ' text-[10px]"></i></button>';
   };
   box.innerHTML = order.map((id) =>
@@ -2368,9 +2636,9 @@ function renderSectionRows() {
 }
 /* One-tap workspace presets. Pure map + thin applier (tested in logic-check). */
 const TEMPLATES = {
-  full: { themeMode: 'auto', accent: 'blue', showSeconds: true, showTopSites: true, showQuote: true, showClock: true, showSearch: true, sectionOrder: ['clock', 'search', 'topsites'] },
-  minimal: { themeMode: 'auto', accent: 'navy', showSeconds: false, showTopSites: false, showQuote: false, showClock: true, showSearch: true, sectionOrder: ['clock', 'search', 'topsites'] },
-  focus: { themeMode: 'dark', accent: 'teal', showSeconds: false, showTopSites: false, showQuote: false, showClock: true, showSearch: false, sectionOrder: ['clock', 'search', 'topsites'] }
+  full: { themeMode: 'auto', accent: 'blue', showSeconds: true, showTopSites: true, showQuote: true, showClock: true, showSearch: true, showBookmarks: true, sectionOrder: ['clock', 'search', 'topsites', 'bookmarks'] },
+  minimal: { themeMode: 'auto', accent: 'navy', showSeconds: false, showTopSites: false, showQuote: false, showClock: true, showSearch: true, showBookmarks: false, sectionOrder: ['clock', 'search', 'bookmarks'] },
+  focus: { themeMode: 'dark', accent: 'teal', showSeconds: false, showTopSites: false, showQuote: false, showClock: true, showSearch: false, showBookmarks: false, sectionOrder: ['clock', 'bookmarks'] }
 };
 function applyTemplate(name) {
   const tpl = TEMPLATES[name];
@@ -2406,8 +2674,10 @@ function applyTemplate(name) {
       if (id === 'clock') state.showClock = !state.showClock;
       else if (id === 'search') state.showSearch = !state.showSearch;
       else if (id === 'topsites') state.showTopSites = !state.showTopSites;
+      else if (id === 'bookmarks') state.showBookmarks = !state.showBookmarks;
       if (typeof syncSettingsUI === 'function') syncSettingsUI();
       if (id === 'topsites' && typeof renderTopSites === 'function') renderTopSites();
+      else if (id === 'bookmarks' && typeof renderBookmarks === 'function') renderBookmarks();
       if (window.GaidridSave) window.GaidridSave();
     }
   });
@@ -2940,7 +3210,9 @@ function closePomo() { const m = document.getElementById('pomoModal'); if (m) m.
     ['newsModal', closeNews],
     ['tasksModal', closeTasks],
     ['paletteModal', closePalette],
-    ['aboutModal', closeAbout]
+    ['aboutModal', closeAbout],
+    ['promptModal', closePromptModal],
+    ['confirmModal', closeConfirmModal]
   ];
   pairs.forEach(([id, fn]) => {
     const m = document.getElementById(id);
@@ -3087,8 +3359,10 @@ function favImg(url) {
 /* ---- Top-site tile: clip-box title, fitted favicon, letter fallback ---- */
 function topTileHTML(s, idx) {
   const label = s.title || s.url;
-  const m = (label || '').trim().match(/[A-Za-z0-9\u00C0-\u024F\u0600-\u06FF]/);
-  const letter = m ? m[0].toUpperCase() : '•';
+  // Shared letter fallback (js/bookmarks.js, loaded first); fall back to the
+  // same regex if that module is unavailable (standalone evals).
+  const letter = (typeof tileLetter === 'function') ? tileLetter(label)
+    : (((label || '').trim().match(/[A-Za-z0-9\u00C0-\u024F\u0600-\u06FF]/) || ['•'])[0].toUpperCase());
   const fav = favImg(s.url);
   const letterSpan = '<span data-letter class="text-sm font-bold text-gray-500 dark:text-gray-300' + (fav ? ' hidden' : '') + '">' + escHtml(letter) + '</span>';
   const iconBox = '<span class="relative w-9 h-9 rounded-2xl bg-white dark:bg-white/[0.07] border border-gray-200/60 dark:border-white/10 shadow-xs flex items-center justify-center overflow-hidden">' + letterSpan + fav + '</span>';
@@ -3133,7 +3407,7 @@ function gaidridTyping() {
   return !!ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.isContentEditable);
 }
 function gaidridModalOpen() {
-  const ids = ['settingsModal', 'addAppModal', 'voiceModal', 'notesModal', 'pomoModal', 'aboutModal', 'onboardModal', 'tasksModal', 'paletteModal', 'sportsModal', 'newsModal'];
+  const ids = ['settingsModal', 'addAppModal', 'voiceModal', 'notesModal', 'pomoModal', 'aboutModal', 'onboardModal', 'tasksModal', 'paletteModal', 'sportsModal', 'newsModal', 'promptModal', 'confirmModal'];
   for (const id of ids) {
     const m = document.getElementById(id);
     if (m && !m.classList.contains('opacity-0')) return true;
