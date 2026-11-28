@@ -21,3 +21,11 @@ function resolveThemeDark(mode, autoNight, start, end, offline, dinoMoon, media,
   const night = !!(autoNight && typeof now === 'function' && now(start, end));
   return sys || night;
 }
+
+// Tab favicon for the resolved page theme. Both SVGs carry identical path
+// geometry — only the fill changes (navy for light chrome, soft white for
+// dark chrome) — so swapping the href cannot clip or distort the glyph.
+// Pure and side-effect free so the mapping is unit-testable.
+function faviconForDark(dark) {
+  return dark ? 'assets/icons/gaidrid-logo-inverse.svg' : 'assets/icons/gaidrid-logo.svg';
+}

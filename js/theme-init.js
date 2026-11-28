@@ -11,6 +11,13 @@
     var a = t(s), b = t(e);
     return a <= b ? (cur >= a && cur < b) : (cur >= a || cur < b);
   }
+  // Pre-paint favicon: the SVG files share identical geometry, so only the
+  // fill flips. Kept local because this script is parser-blocking and cannot
+  // import js/theme.js (which loads much later with app.js).
+  function setFavicon(dark) {
+    var link = document.querySelector('link[rel="icon"]');
+    if (link) link.setAttribute('href', dark ? 'assets/icons/gaidrid-logo-inverse.svg' : 'assets/icons/gaidrid-logo.svg');
+  }
   try {
     var raw = localStorage.getItem('gaidrid-prefs-v1');
     var p = raw ? JSON.parse(raw) : null;
@@ -37,7 +44,9 @@
     } catch (e2) {}
     if (!p) {
       // First run: follow the system preference instead of the hardcoded markup default.
-      if (window.matchMedia) document.documentElement.classList.toggle('dark', window.matchMedia('(prefers-color-scheme: dark)').matches);
+      var sysDark = !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.classList.toggle('dark', sysDark);
+      setFavicon(sysDark);
       return;
     }
     if (p && typeof p.dark === 'boolean' && !p.themeMode) p.themeMode = p.dark ? 'dark' : 'light';
@@ -52,5 +61,6 @@
       dark = !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
     }
     document.documentElement.classList.toggle('dark', !!dark);
+    setFavicon(!!dark);
   } catch (e) { /* static default theme stands */ }
 })();

@@ -453,3 +453,124 @@ html.theme-swap body * {
   color: #fff;
   font-weight: 600;
 }
+
+/* ---- Accent recolor transition -----------------------------------------
+    Switching html[data-accent] changes --accent-rgb, and accent surfaces
+    re-tint via rgb(var(--accent-rgb) / a). Custom properties don't
+    interpolate, so the fade is declared on the concrete, already-animatable
+    properties these surfaces use, with one coordinated timing everywhere:
+    cubic-bezier(0.22, 1, 0.36, 1) at 300 ms. This is a deliberate
+    departure from the 150 ms Tailwind default: an accent change recolors
+    the whole chrome at once, so it gets one slower, coordinated settle.
+    All paint-only — no layout, no flicker.
+
+    The trailing `all 0.15s` matters: a `transition` shorthand replaces the
+    element's whole transition list, and these class selectors tie with (or
+    beat) Tailwind's `transition-*` utilities. Without the tail, any transform
+    or opacity animation on the same element would snap. The accent properties
+    are listed first, so the first-match rule keeps them at 300 ms while
+    everything else keeps Tailwind's exact 150 ms timing.
+
+    Grouped declaration covers surfaces whose accent lives in
+    color / background-color / border-color / box-shadow. Selector
+    discipline:
+    - class-level, never ID-level. An ID rule would beat the element's own
+      Tailwind `transition-*` utility and kill its hover timing — which is
+      why the accent swatches and app-color tiles stay OUT of this list:
+      their fills are fixed brand/app colors (not accent), their hover
+      scale must survive, and their selection ring already fades in the
+      outline-color block below.
+    - State-scoped where possible: .sugg-active keeps the rows' own 150 ms
+      hover timing intact, and .time-pick-on only fades the selected
+      value.
+    - #searchWrap is absent: its max-width grow must stay ease-timed; a
+      shorthand here would wipe it. */
+@media (prefers-reduced-motion: no-preference) {
+  .bg-google-blue,
+  .text-google-blue,
+  a,
+  mark,
+  .suggestion-item.sugg-active,
+  .time-pick-col button.time-pick-on {
+    transition:
+      color 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+      all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+}
+
+/* Native form controls expose their accent only through `accent-color`
+   (the watermark slider is the only one in this page). No Tailwind utility
+   animates that property, so give it the same coordinated fade. */
+@media (prefers-reduced-motion: no-preference) {
+  input[type='range'] {
+    transition: accent-color 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+/* Focus/selection rings: the ring COLOR is accent-driven (outline-color),
+   the ring GEOMETRY (width/offset) is not, so only the color fades. This
+   is a second, property-scoped declaration — it deliberately does not
+   touch outline-width or outline-offset, so it can never fight the base
+   `outline` shorthand rules above. The `all` tail again preserves the
+   drag-lift transform on cards that carry `is-dragging`/`is-drop-target`
+   and the shadow fade on selected background-style buttons. */
+@media (prefers-reduced-motion: no-preference) {
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  [tabindex]:focus-visible,
+  .is-selected,
+  .is-dragging,
+  .is-drop-target {
+    transition:
+      outline-color 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+      all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+}
+
+/* ---- Suggestion dropdown scroll -----------------------------------------
+    The layout (overflow-y, max-height, py-2 padding) is carried by the
+    Tailwind utilities on the element, like every other scroller in this
+    repo. Only the scrollbar itself is styled here: scrollbar-gutter:
+    stable reserves the bar's width up front in every state, so rows never
+    reflow when the bar appears — item widths and alignment cannot shift
+    mid-navigation. */
+#suggestionsBox {
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: #94a3b8 transparent;
+}
+.dark #suggestionsBox {
+  scrollbar-color: rgba(255, 255, 255, 0.35) transparent;
+}
+#suggestionsBox::-webkit-scrollbar {
+  width: 10px;
+}
+#suggestionsBox::-webkit-scrollbar-track {
+  background: transparent;
+}
+#suggestionsBox::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+#suggestionsBox::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+  background-clip: padding-box;
+  border: 3px solid transparent;
+}
+.dark #suggestionsBox::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.25);
+  background-clip: padding-box;
+  border: 3px solid transparent;
+}
+.dark #suggestionsBox::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.4);
+  background-clip: padding-box;
+  border: 3px solid transparent;
+}

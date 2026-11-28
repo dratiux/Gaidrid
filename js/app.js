@@ -810,7 +810,12 @@ const state = {
 
         function paintSuggActive() {
             document.querySelectorAll('.suggestion-item').forEach(function (el, i) {
-                el.classList.toggle('sugg-active', i === suggActive);
+                const on = i === suggActive;
+                el.classList.toggle('sugg-active', on);
+                // Keep the keyboard cursor visible while the dropdown scrolls;
+                // mouse hover also moves suggActive, so only scroll when the
+                // row is genuinely offscreen.
+                if (on && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
             });
         }
 
@@ -1178,8 +1183,30 @@ const state = {
             return '<i class="' + ic + '"></i>';
         }
 
+        /* Inline validation lives in a reserved slot under each input, so a
+           message never overlaps the row below or clips at narrow widths.
+           Native bubbles are disabled on the form (novalidate) for the same
+           reason — they are viewport overlays, not part of the modal flow. */
+        function setAppFieldError(id, msg) {
+            const slot = document.querySelector('[data-error-for="' + id + '"]');
+            if (slot) slot.textContent = msg || '';
+            const input = document.getElementById(id);
+            if (input) input.setAttribute('aria-invalid', msg ? 'true' : 'false');
+        }
+        function validAppUrl(raw) {
+            try {
+                const u = new URL(raw);
+                return u.protocol === 'http:' || u.protocol === 'https:';
+            } catch (e) { return false; }
+        }
+        function clearAppErrors() {
+            setAppFieldError('appTitleInput', '');
+            setAppFieldError('appUrlInput', '');
+        }
+
         function openAddAppModal(app) {
             editingAppId = (app && app.id) || null;
+            clearAppErrors();
             const titleEl = document.getElementById('addAppTitle');
             const subEl = document.getElementById('addAppSubmit');
             if (titleEl) titleEl.textContent = editingAppId ? t('edit_shortcut') : t('add_shortcut');
@@ -1203,16 +1230,26 @@ const state = {
             editingAppId = null;
             addAppModal.classList.add('opacity-0', 'pointer-events-none');
             addAppForm.reset();
+            clearAppErrors();
         }
 
         openAddAppBtn.addEventListener('click', () => openAddAppModal(null));
         closeAddAppBtn.addEventListener('click', closeAddAppModal);
         cancelAddAppBtn.addEventListener('click', closeAddAppModal);
 
+        [appTitleInput, appUrlInput].forEach((input) => {
+            input.addEventListener('input', () => setAppFieldError(input.id, ''));
+        });
+
         addAppForm.addEventListener('submit', (e) => {
             e.preventDefault();
             const title = appTitleInput.value.trim();
             const url = appUrlInput.value.trim();
+            const titleBad = !title;
+            const urlBad = !validAppUrl(url);
+            setAppFieldError('appTitleInput', titleBad ? t('app_title_required') : '');
+            setAppFieldError('appUrlInput', urlBad ? t('app_url_invalid') : '');
+            if (titleBad || urlBad) return;
             const icon = appIconInput.value.trim() || 'fa-solid fa-globe';
             const colorEl = document.getElementById('appColorInput');
             const color = (colorEl ? colorEl.value : '').trim() || 'bg-blue-50 text-[#1a73e8] dark:bg-blue-950/40';
@@ -2327,7 +2364,10 @@ function renderDashboard() {
   }, pomoDayStr(new Date()));
   const cell = (label, value) =>
     '<div class="px-3 py-2 rounded-xl bg-gray-50 dark:bg-white/[0.06] border border-gray-100 dark:border-white/10">'
-    + '<div class="text-[10px] text-gray-400 truncate">' + escHtml(label) + '</div>'
+    /* min-w-0: grid columns default to a 1fr min-content floor, which lets a
+       long label push the whole card past the column (and the 2-col grid
+       off the 375px viewport). */
+    + '<div class="text-[10px] text-gray-400 truncate min-w-0">' + escHtml(label) + '</div>'
     + '<div class="text-sm font-semibold text-gray-700 dark:text-gray-200 tabular-nums">' + value + '</div>'
     + '</div>';
   box.innerHTML = [
@@ -2611,6 +2651,17 @@ function dayPeriod(h) {
   if (typeof gaidridLang === 'function' && gaidridLang() === 'ar') return h < 12 ? t('day_am') : t('day_pm');
   return h < 12 ? 'AM' : 'PM';
 }
+// Tab favicon follows the resolved page theme. Every theme change flows
+// through applyTheme() — manual toggles, Auto + prefers-color-scheme changes,
+// the night window and the offline/dino override — so a single swap keeps the
+// icon legible on both light and dark tab bars. The two SVGs have identical
+// geometry, so nothing clips or distorts.
+function syncFavicon(dark) {
+  const link = document.querySelector('link[rel="icon"]');
+  if (!link || typeof faviconForDark !== 'function') return;
+  const href = faviconForDark(dark);
+  if (link.getAttribute('href') !== href) link.setAttribute('href', href);
+}
 // nightNow(s, e) now lives in js/night-window.js; the dark decision itself
 // is the pure resolveThemeDark() in js/theme.js (unit-tested).
 function applyTheme() {
@@ -2624,6 +2675,7 @@ function applyTheme() {
   );
   const root = document.documentElement;
   root.setAttribute('data-accent', state.accent || 'blue');
+  syncFavicon(dark);
   const changed = root.classList.toggle('dark', dark);
   if (changed && !root.classList.contains('theme-swap')) {
     root.classList.add('theme-swap');
@@ -3663,8 +3715,12 @@ function topTileHTML(s, idx) {
   const fav = favImg(s.url);
   const letterSpan = '<span data-letter class="text-sm font-bold text-gray-500 dark:text-gray-300' + (fav ? ' hidden' : '') + '">' + escHtml(letter) + '</span>';
   const iconBox = '<span class="relative w-9 h-9 rounded-2xl bg-white dark:bg-white/[0.07] border border-gray-200/60 dark:border-white/10 shadow-xs flex items-center justify-center overflow-hidden">' + letterSpan + fav + '</span>';
-  const titleBox = '<span class="text-[11px] text-gray-500 dark:text-gray-400 truncate w-full text-center"><span class="marq">' + escHtml(label) + '</span></span>';
-  return '<a href="' + escHtml(s.url) + '" class="group relative flex flex-col items-center gap-1.5 w-16 py-2 rounded-xl hover:bg-gray-100 dark:hover:bg-white/10 transition-all">'
+  /* `block` is essential: truncate/min-w-0/width have no effect on an inline
+     span, so without it long labels escape the 64px tile and touch the next
+     one. The inner marquee span is a block of the same width, so the clip box
+     and the animated text share one geometry at every viewport width. */
+  const titleBox = '<span class="block text-[11px] text-gray-500 dark:text-gray-400 truncate w-full min-w-0 text-center"><span class="marq block w-full">' + escHtml(label) + '</span></span>';
+  return '<a href="' + escHtml(s.url) + '" class="group relative flex flex-col items-center gap-1.5 w-16 py-2 rounded-xl shrink-0 min-w-0 hover:bg-gray-100 dark:hover:bg-white/10 transition-all">'
     + '<span class="absolute top-1 end-1.5 text-[9px] font-bold text-gray-300 dark:text-gray-600">' + (idx + 1) + '</span>'
     + iconBox + titleBox + '</a>';
 }

@@ -28,10 +28,14 @@
         <img id="bgWatermark" src="assets/engines/google.svg" alt="" class="w-[850px] h-[850px] max-w-[90vw] max-h-[90vh] object-contain transition-all duration-500">
     </div>
 
-    <!-- MAIN WRAPPER CONTAINER -->
+    <!-- MAIN WRAPPER CONTAINER. No overflow of its own: body already clips the
+         viewport, and the only scrollable region is <main> below (plus the
+         suggestions dropdown / modal bodies). An overflow-x utility here would
+         compute overflow-y to auto and make this whole wrapper a scroller,
+         letting content ride over the fixed side dock on narrow screens. -->
     <div class="flex flex-col h-screen justify-between p-6 relative z-10">
         <!-- TOP NAVIGATION HEADER -->
-        <header class="flex items-center justify-end w-full relative z-20">
+        <header class="flex items-center justify-end w-full relative z-20 shrink-0">
             <div class="flex items-center gap-3">
                 <!-- Apps Grid Drawer Button -->
                 <button id="appsDrawerBtn" data-i18n-aria="drawer_title" data-i18n-title="drawer_title" class="w-9 h-9 flex items-center justify-center text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white rounded-full hover:bg-gray-200/60 dark:hover:bg-gray-800 transition-all" title="Shortcuts">
@@ -65,8 +69,12 @@
             </button>
         </div>
 
-        <!-- MAIN CENTER HERO SECTION -->
-        <main class="flex-1 flex flex-col items-center justify-center w-full max-w-4xl mx-auto my-auto relative z-10 px-4">
+        <!-- MAIN CENTER HERO SECTION. This is the page's only scroll region:
+             min-h-0 lets it shrink inside the flex column, while the inner
+             wrapper centers its content when it fits and starts at the top
+             (fully scrollable) when it does not. -->
+        <main class="flex-1 min-h-0 w-full max-w-4xl mx-auto relative z-10 px-4 overflow-y-auto no-scrollbar">
+         <div class="w-full min-h-full flex flex-col items-center justify-center py-6">
 
             <!-- LIVE CLOCK & DATE DISPLAY -->
             <div id="clockBlock" class="text-center mb-6">
@@ -223,8 +231,8 @@
                     </div>
 
                     <!-- AUTOCOMPLETE / SUGGESTIONS DROPDOWN -->
-                    <div id="suggestionsBox" class="hidden absolute start-0 end-0 top-full mt-2 bg-white/95 dark:bg-[#232c38]/95 border border-gray-100 dark:border-white/10 rounded-2xl shadow-2xl backdrop-blur-xl overflow-hidden z-30 transition-all">
-                        <div class="py-2" id="suggestionsList">
+                    <div id="suggestionsBox" class="hidden absolute start-0 end-0 top-full mt-2 bg-white/95 dark:bg-[#232c38]/95 border border-gray-100 dark:border-white/10 rounded-2xl shadow-2xl backdrop-blur-xl py-2 overflow-y-auto max-h-[min(50vh,22rem)] z-30">
+                        <div id="suggestionsList">
                             <!-- Dynamic items injected here -->
                         </div>
                     </div>
@@ -246,7 +254,7 @@
             <!-- FREQUENTLY VISITED -->
             <div id="topSitesWrap" class="w-full max-w-2xl mx-auto mt-6 hidden">
                 <div class="text-[11px] font-semibold tracking-wider uppercase text-gray-400 dark:text-gray-500 text-center mb-2.5" data-i18n="top_sites">Frequently visited</div>
-                <div id="topSitesGrid" class="flex items-start justify-center gap-1.5 flex-wrap"></div>
+                <div id="topSitesGrid" class="flex items-start justify-center gap-x-2.5 gap-y-2 flex-wrap"></div>
                 <button id="topSitesEnable" data-i18n="top_sites_enable" class="hidden w-full py-3.5 rounded-2xl border border-dashed border-gray-300 dark:border-white/15 text-xs font-medium text-gray-500 dark:text-gray-400 hover:border-google-blue hover:text-google-blue active:scale-[.99] transition-all">Enable frequently visited</button>
             </div>
 
@@ -285,10 +293,11 @@
                 <div class="text-[11px] font-semibold tracking-wider uppercase text-gray-400 dark:text-gray-500 mb-2" data-i18n="dash_title">Today</div>
                 <div id="dashboardRows" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
             </div>
+         </div>
         </main>
 
         <!-- BOTTOM FOOTER (Weather & Information) -->
-        <footer class="flex items-center justify-between w-full relative z-10 text-xs">
+        <footer class="flex items-center justify-between w-full relative z-10 text-xs shrink-0">
             <!-- Bottom Left Weather Widget -->
             <div id="weatherWidget" class="flex items-center gap-2.5 bg-white/70 dark:bg-white/[0.07] border border-gray-200/50 dark:border-white/10 px-3.5 py-2 rounded-full shadow-sm backdrop-blur-md cursor-pointer hover:bg-white dark:hover:bg-white/10 transition-all" data-i18n-title="weather_refresh" title="Click to refresh weather">
                 <!-- Dynamic Weather Icon -->
@@ -339,21 +348,26 @@
 
     <!-- ADD NEW APPLICATION MODAL -->
     <div id="addAppModal" role="dialog" aria-modal="true" data-i18n-aria="add_app_dialog" aria-label="Add shortcut" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300">
-        <div class="bg-white dark:bg-[#232c38] rounded-2xl p-6 max-w-md w-full mx-4 shadow-2xl border border-gray-100 dark:border-gray-700">
+        <div class="bg-white dark:bg-[#232c38] rounded-2xl p-6 max-w-md w-full mx-4 max-h-[85vh] overflow-y-auto no-scrollbar shadow-2xl border border-gray-100 dark:border-gray-700">
             <div class="flex items-center justify-between mb-4">
                 <h3 id="addAppTitle" class="text-base font-semibold text-gray-800 dark:text-gray-100">Add shortcut</h3>
                 <button id="closeAddAppBtn" class="w-8 h-8 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-600 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-all">
                     <i class="fa-solid fa-xmark"></i>
                 </button>
             </div>
-            <form id="addAppForm" class="space-y-4">
-                <div>
+            <!-- Native validation bubbles are overlays: on a short modal they
+                 cover the next row. Reserve an inline slot per required field
+                 instead, so an error has its own space and rows never overlap. -->
+            <form id="addAppForm" class="space-y-4" novalidate>
+                <div class="min-w-0">
                     <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1" data-i18n="app_title_l">Title</label>
                     <input type="text" id="appTitleInput" required data-i18n-ph="app_title_ph" placeholder="e.g. GitHub" class="w-full bg-gray-100 dark:bg-white/[0.06] border border-gray-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs text-gray-800 dark:text-gray-100 outline-none transition-all">
+                    <p data-error-for="appTitleInput" class="mt-1 min-h-4 text-[11px] leading-4 text-google-red" aria-live="polite"></p>
                 </div>
-                <div>
+                <div class="min-w-0">
                     <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1" data-i18n="app_url_l">URL</label>
                     <input type="url" id="appUrlInput" required data-i18n-ph="app_url_ph" placeholder="https://github.com" class="w-full bg-gray-100 dark:bg-white/[0.06] border border-gray-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs text-gray-800 dark:text-gray-100 outline-none transition-all">
+                    <p data-error-for="appUrlInput" class="mt-1 min-h-4 text-[11px] leading-4 text-google-red" aria-live="polite"></p>
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1" data-i18n="app_icon_l">Icon</label>
@@ -433,7 +447,7 @@
 
     <!-- SETTINGS MODAL -->
     <div id="settingsModal" role="dialog" aria-modal="true" data-i18n-aria="sett_title" aria-label="Settings" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300">
-        <div class="bg-white dark:bg-[#232c38] rounded-2xl p-6 max-w-md w-full mx-4 shadow-2xl border border-gray-100 dark:border-gray-700">
+        <div class="bg-white dark:bg-[#232c38] rounded-2xl p-6 max-w-md w-full mx-4 max-h-[85vh] overflow-y-auto no-scrollbar shadow-2xl border border-gray-100 dark:border-gray-700">
             <div class="flex items-center justify-between mb-4">
                 <h3 class="text-base font-semibold text-gray-800 dark:text-gray-100" data-i18n="sett_title">
                     New Tab Preferences
@@ -443,7 +457,10 @@
                 </button>
             </div>
 
-            <div class="space-y-4 max-h-[65vh] overflow-y-auto pe-1 no-scrollbar scroll-safe scroll-body">
+            <!-- One scroller only: the panel above. A nested 65vh scroller
+                 double-scrolled the content and its .scroll-safe margins ate
+                 the panel's padding, so headings and swatches sat on the edge. -->
+            <div class="space-y-4">
                 <!-- General Section Header -->
                 <div>
                     <h4 class="text-xs font-bold text-google-blue dark:text-google-blue uppercase tracking-wider mb-3" data-i18n="sec_general">General</h4>
@@ -1051,8 +1068,8 @@
             <div class="flex justify-center mb-4 pt-2">
                 <img src="assets/gaidrid-logotype.svg" alt="Gaidrid" class="brand-logo h-9 w-auto">
             </div>
-            <p id="aboutVersion" data-ver="2.2.0" class="text-xs text-gray-400 mt-0.5 mb-3">Version 2.2.0</p>
-            <p class="text-sm text-gray-600 dark:text-gray-300 leading-relaxed">One Tab. Everything.</p>
+            <p id="aboutVersion" data-ver="2.3.0" class="text-xs text-gray-400 mt-0.5 mb-3">Version 2.3.0</p>
+            <p class="text-sm text-gray-600 dark:text-gray-300 leading-relaxed" data-i18n="ob_tag">One Tab. Everything.</p>
             <div class="mt-4 flex items-center justify-center gap-2">
                 <a href="https://facebook.com/gaidrid" target="_blank" rel="noopener" aria-label="Facebook" class="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center bg-gray-100 dark:bg-white/[0.06] text-gray-500 dark:text-gray-300 border border-gray-200 dark:border-white/10 hover:text-[#1877F2] hover:border-[#1877F2]/40 transition-all">
                     <i class="fa-brands fa-facebook-f text-sm"></i>
