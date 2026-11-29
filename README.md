@@ -87,13 +87,18 @@ The weather panel, workspace cards and engine/mode reels were redesigned too.
 
 ```
 ./
-├── manifest.json      # MV3: newtab override, storage + optional permissions
-├── newtab.html        # New-tab page (no inline code)
-├── css/               # tokens, fonts, base, brand layer
-├── js/                # app, config, theme pre-paint, and pure helpers
-│                      # (bookmarks, workspaces, dashboard, palette, search)
-├── assets/            # icons, engine marks, logotypes, Albert Sans (+OFL)
-└── vendor/            # FontAwesome + Readability (local, no CDN)
+├── manifest.json           # MV3: newtab override, side panel, storage + optional permissions
+├── newtab.html             # New-tab page (no inline code; fixed script order)
+├── sidepanel.html          # iframe of newtab.html?sidepanel=1
+├── offline-game.html       # Offline dino-game page
+├── js/                     # config, app, i18n (en/ar), theme pre-paint, pure helpers
+├── css/                    # tokens, fonts, base, brand layer (+ built Tailwind output)
+├── assets/                 # icons, engine marks, logotypes, Albert Sans (+OFL)
+├── vendor/                 # FontAwesome + Readability (local, no CDN)
+├── dino-scripts/           # Vendored Chromium T-Rex runner (BSD, see NOTICE)
+├── build/                  # Store zip (positive ship inventory) + Tailwind input
+├── tests/                  # Dev tooling + 237 unit tests (never shipped)
+└── docs/                   # GitHub Pages landing site
 ```
 
 ## Install (developer mode)

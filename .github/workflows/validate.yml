@@ -16,11 +16,10 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
-      - run: node --check js/app.js
-      - run: node --check js/i18n.js
-      - run: node --check js/theme-init.js
-      - run: node --check js/background.js
-      - run: node --check js/config.js
+      # Full local suite: syntax over all of js/, shipped-boundary validation,
+      # logic checks, and the 237 unit tests.
+      - run: npm run test
+      - run: npm run check:audit
       - run: npm run build
       - uses: actions/upload-artifact@v4
         with:

@@ -21,7 +21,14 @@ This product bundles third-party components. Their licenses are as follows:
    Apache License 2.0
    Location: vendor/Readability.js
 
-5. Search engine marks (Google, YouTube, Bing, DuckDuckGo, Brave, Yahoo, Ecosia)
+5. Chromium offline dinosaur game (T-Rex runner, chrome://dino)
+   BSD-style license, Copyright 2013 The Chromium Authors
+   License text: https://chromium.googlesource.com/chromium/src/+/main/LICENSE
+   Vendored in dino-scripts/s1.js-s8.js for the offline game page;
+   theme.js is the only Gaidrid-authored file in that directory.
+   Location: dino-scripts/
+
+6. Search engine marks (Google, YouTube, Bing, DuckDuckGo, Brave, Yahoo, Ecosia)
    Trademarks of their respective owners, used to identify the selectable
    search engines. Location: assets/engines/
 

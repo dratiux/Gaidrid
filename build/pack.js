@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
+const { SHIP_ROOT, SHIP_DIRS, REQUIRED } = require('./files.js');
 
 const ext = path.resolve(__dirname, '..');
 const dist = path.join(ext, 'dist');
@@ -9,11 +10,21 @@ fs.mkdirSync(dist, { recursive: true });
 const zipPath = path.join(dist, `gaidrid-${manifest.version}.zip`);
 fs.rmSync(zipPath, { force: true });
 
+// Ship inventory (positive allowlist, defined in build/files.js). Everything
+// NOT under a SHIP_DIR at the repo root, and not in SHIP_ROOT, is excluded.
+// This makes the store boundary honest: adding a dev file (agent config,
+// notes, review reports) at the root can never leak into a zip.
+
+// Exclude every repo-root entry that is not allowed to ship (derived from the
+// filesystem, so new dev files are covered automatically).
+const rootEntries = new Set(fs.readdirSync(ext));
+const excluded = [...rootEntries].filter((name) => !SHIP_DIRS.includes(name) && !SHIP_ROOT.includes(name));
+const excludes = excluded.map((name) => `--exclude=${name}`).join(' ');
+
 // GNU tar ignores `-a` for .zip and writes a TAR archive with a .zip name —
 // store validators reject it ("not a valid ZIP"). Windows tar.exe is bsdtar,
 // which does write real ZIPs; use bsdtar explicitly everywhere else.
 const archiveTool = process.platform === 'win32' ? 'tar' : 'bsdtar';
-const excludes = '--exclude=.git --exclude=.github --exclude=.opencode --exclude=dist --exclude=node_modules --exclude=_config.yml --exclude=build --exclude=tailwind.config.cjs --exclude=package.json --exclude=package-lock.json --exclude=tests --exclude=docs';
 execSync(`${archiveTool} -a -c -f "${zipPath}" -C "${ext}" ${excludes} .`, { stdio: 'inherit' });
 
 // Fail loudly instead of shipping a mislabeled TAR to the store.
@@ -24,11 +35,21 @@ if (head !== 'PK') {
 
 const raw = execSync(`${archiveTool} -tf "${zipPath}"`).toString().split(/\r?\n/).filter(Boolean);
 const entry = raw.map((e) => e.replace(/\\/g, '/').replace(/^\.\//, ''));
-const bad = entry.filter((e) => /(^|\/)(dist|\.git|\.github|\.opencode|node_modules|tests|docs)(\/|$)/.test(e) || /package(-lock)?\.json$|tailwind\.config\.cjs$|^_config\.yml$/.test(e));
+
+// 1. Excluded dirs must not appear at all (defense in depth against bad flags).
+const bad = entry.filter((e) => /(^|\/)(dist|\.git|\.github|node_modules|tests|docs|\.opencode|build)(\/|$)/.test(e));
 if (bad.length) throw new Error('zip contains excluded paths: ' + bad.join(', '));
-for (const req of ['manifest.json', 'newtab.html', 'sidepanel.html', 'js/app.js', 'js/background.js', 'PRIVACY.md', 'NOTICE', 'offline-game.html', 'dino-scripts/s8.js', 'css/app.css', 'css/sidepanel.css']) {
+
+// 2. Positive inventory: every real entry must be a SHIP_ROOT file or sit under
+//    a SHIP_DIR. ('' is the archive's root dir entry './', always present.)
+const notShipped = entry.filter((e) => e !== '' && e !== '.' && !SHIP_ROOT.includes(e) && !e.split('/').some((p, i, arr) => i < arr.length && SHIP_DIRS.includes(p)));
+if (notShipped.length) throw new Error('zip contains files outside the ship inventory: ' + notShipped.join(', '));
+
+// 3. Required entries must be present.
+for (const req of REQUIRED) {
   if (!entry.includes(req)) throw new Error('zip missing ' + req);
 }
+
 const size = Math.round(fs.statSync(zipPath).size / 1024);
-console.log(`packed ${zipPath}  (${size} KB, ${entry.length} entries)`);
+console.log(`packed ${zipPath}  (${size} KB, ${entry.length} entries; excluded ${excluded.length} root entries: ${excluded.join(', ')})`);
 console.log('CHECK OK');

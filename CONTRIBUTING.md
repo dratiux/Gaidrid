@@ -16,25 +16,56 @@
 
 ## Where things live
 
-- `manifest.json` — MV3: newtab override, side panel + shortcut command, storage + optional topSites/notifications/tabs/bookmarks.
-- `newtab.html` — new-tab page (no inline code; scripts reference `js/` files).
-- `css/` — tokens, fonts, base, brand layer (built from `build/input.css` via Tailwind).
-- `js/` — config, app, i18n dictionary (en/ar), background worker, theme pre-paint.
-- `assets/` — icons, engine marks, logotypes, fonts.
-- `vendor/` — FontAwesome + Readability (local, no CDN).
+```
+/                          extension root (= the store zip root, loaded unpacked)
+├── manifest.json          MV3: newtab override, side panel + shortcut, storage + optional perms
+├── newtab.html            New-tab page (no inline code; fixed <script> order — see Load order below)
+├── sidepanel.html         14-line iframe of newtab.html?sidepanel=1
+├── offline-game.html      Offline dino-game page (iframe, opened from js/app.js in offline mode)
+├── js/                    25 plain scripts (no ES modules, no bundler): config.js first,
+│                          helpers (i18n, backup, prefs, …), app.js last (holds state + features)
+├── css/                   tokens, fonts, base, brand layer + committed Tailwind output app.css
+├── assets/                icons, engine marks, logotypes, Albert Sans fonts (+OFL)
+├── vendor/                Font Awesome + Readability (local, no CDN)
+├── dino-scripts/          Vendored Chromium T-Rex runner (theme.js is the only Gaidrid file)
+├── build/                 pack.js (store zip, positive ship inventory) + Tailwind input
+├── tests/                 Git-tracked dev tooling (syntax/validate/logic/audit/smoke + 237
+│                          unit tests). Never shipped; CI runs most of it on every push/PR.
+└── docs/                  GitHub Pages landing site (docs/assets/ is generated from assets/)
+```
 
 No-code customization: `js/config.js` (defaults, cities, engine/icon overrides), `assets/engines/*.svg` (same-name reskin), `css/tokens.css` (brand tokens).
+
+### Load order (do not reorder without reading this)
+
+All `js/` files share the global scope; nothing is a module, so the 24 body
+`<script>` tags in `newtab.html` load them in a fixed order:
+
+- `js/config.js` **first** — every consumer reads `GaidridConfig` at script-eval time.
+- `js/theme-init.js` (+ `js/night-window.js`) in `<head>` **before** the body — they run at first paint, before the DOM exists.
+- `js/app.js` **last** — it holds the shared `state` and the startup sequence; it must see every helper defined.
+
+A misplaced tag is not a load error — it is a silent runtime bug.
+
+### The store zip boundary
+
+`build/pack.js` ships a **positive inventory**: the root files
+(`manifest.json`, `newtab.html`, `sidepanel.html`, `offline-game.html`,
+`PRIVACY.md`, `NOTICE`) plus the `js/ css/ assets/ vendor/ dino-scripts/`
+directories — anything else at the repo root is excluded automatically. Every
+vendored third-party component must carry a NOTICE entry (validate-local
+asserts this for Readability and the Chromium dino game).
 
 ## Before pushing
 
 ```sh
-node --check js/app.js js/i18n.js js/theme-init.js js/background.js js/config.js
-npm run build
+npm test        # syntax over all js/, shipped-boundary checks, logic, 237 unit tests
+npm run build   # regenerate css/app.css + rebuild dist/gaidrid-X.Y.Z.zip
 ```
 
-(`tests/` holds a maintainer-local suite and is gitignored — not required for contributions.)
+(`tests/` is tracked in git and needs no install for the node suite; only the browser-based checks in `tests/responsive-ui.js` need `cd tests && npm install`.)
 
-Then reload the unpacked extension (🔄 on the extension card) and refresh the tab. The CI runs the same checks on every push/PR.
+Then reload the unpacked extension (🔄 on the extension card) and refresh the tab. CI runs the same checks (minus the browser ones) on every push/PR.
 
 ## Pull Requests
 

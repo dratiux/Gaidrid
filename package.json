@@ -15,7 +15,9 @@
     "test:unit": "node --test \"tests/unit/*.test.js\"",
     "test:responsive": "node tests/responsive-ui.js",
     "test:onboarding": "node tests/onboarding-persistence.js",
-    "test": "npm run check:syntax && npm run check:validate && npm run check:logic && npm run test:unit",
+    "docs:assets": "node build/docs-assets.js",
+    "docs:assets:check": "node build/docs-assets.js --check",
+    "test": "npm run check:syntax && npm run check:validate && npm run check:logic && npm run test:unit && npm run docs:assets:check",
     "validate": "npm run test && npm run check:audit && npm run pack"
   },
   "devDependencies": {

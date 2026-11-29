@@ -18,6 +18,14 @@ if (!/^https:\/\//.test(m.homepage_url || '')) fail('homepage_url missing');
 const refs = [...JSON.stringify(m).matchAll(/"(assets|css|js|vendor)\/[^"]+"/g)].map((x) => x[0].slice(1, -1));
 for (const r of new Set(refs)) if (!fs.existsSync(R + r)) fail('missing ref ' + r);
 
+// Ship inventory (build/files.js) must not drift from the tree: every
+// listed root file, directory, and required zip entry must exist.
+const inv = require(path.resolve(__dirname, '..', 'build', 'files.js'));
+for (const f of [...inv.SHIP_ROOT, ...inv.SHIP_DIRS, ...inv.REQUIRED]) {
+  if (!fs.existsSync(R + f)) fail('ship inventory references missing path: ' + f);
+}
+for (const d of inv.SHIP_DIRS) if (!fs.statSync(R + d).isDirectory()) fail('ship inventory dir is not a directory: ' + d);
+
 const html = fs.readFileSync(R + 'newtab.html', 'utf8');
 const aboutV = (html.match(/Version (\d+\.\d+\.\d+)/) || [])[1];
 if (aboutV !== m.version) fail('manifest ' + m.version + ' != About ' + aboutV);
@@ -53,7 +61,9 @@ if (pk !== 'gaidrid-prefs-v1' || mk !== 'gaidrid-prefs-v1') fail('prefs storage 
   if (!syncKeys.includes("'" + k + "'")) fail(k + ' must sync across devices');
 });
 
-if (!fs.existsSync(R + 'NOTICE')) fail('NOTICE missing');
-if (!fs.existsSync(R + 'NOTICE') || !fs.readFileSync(R + 'NOTICE', 'utf8').includes('Readability')) fail('NOTICE missing Readability entry');
+const notice = fs.existsSync(R + 'NOTICE') ? fs.readFileSync(R + 'NOTICE', 'utf8') : '';
+if (!notice) fail('NOTICE missing');
+if (!notice.includes('Readability')) fail('NOTICE missing Readability entry');
+if (!notice.includes('dino-scripts')) fail('NOTICE missing dino-scripts (Chromium) entry');
 
 console.log(process.exitCode ? 'validate: FAILED' : `validate: OK v${m.version}, desc ${m.description.length} chars, ${new Set(refs).size} local refs`);

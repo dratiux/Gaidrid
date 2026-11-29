@@ -59,11 +59,22 @@ Current version: **2.5.0** — the "Open Field" redesign.
 ./
 ├── manifest.json      # MV3: newtab override, storage + optional topSites
 ├── newtab.html        # New-tab page (no inline code)
-├── css/               # tokens, fonts, base, brand layer
-├── js/                # config, app, theme pre-paint
+├── sidepanel.html     # side-panel iframe
+├── offline-game.html  # offline dino game page
+├── css/               # tokens, fonts, base, brand layer (+ built Tailwind output)
+├── js/                # config, app, i18n (en/ar), theme pre-paint, pure helpers
 ├── assets/            # icons, engine marks, logotypes, Albert Sans (+OFL)
-└── vendor/            # FontAwesome + Readability (local, no CDN)
+├── vendor/            # FontAwesome + Readability (local, no CDN)
+├── dino-scripts/      # vendored Chromium T-Rex runner (BSD, see NOTICE)
+├── build/             # store zip (positive ship inventory) + CSS/docs generators
+├── tests/             # dev tooling + unit tests (never shipped)
+└── docs/              # this GitHub Pages site
 ```
+
+`docs/assets/` is a **generated copy** of selected `assets/` files
+(GitHub Pages cannot reference `../assets/`, so the duplication is forced).
+Regenerate with `npm run docs:assets`; `npm test` fails if the two copies
+drift.
 
 ## Install (developer mode)
 
@@ -82,11 +93,10 @@ Current version: **2.5.0** — the "Open Field" redesign.
 
 ## Validate
 
-Run manifest/reference checks with Node 18+:
+With Node 18+, no install needed for the local suite:
 
 ```sh
-node --check js/app.js
-node -e "JSON.parse(require('fs').readFileSync('manifest.json'))"
+npm test     # syntax over all js/, shipped-boundary checks, logic, unit tests
 ```
 
 ## Publishing
