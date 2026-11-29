@@ -7,6 +7,9 @@ dist/
 *.crx
 *.pem
 
+# One-off review plans (structure review 2026-11)
+structure_review_*.md
+
 # OS / editor noise
 .DS_Store
 Thumbs.db

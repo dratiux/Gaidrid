@@ -50,6 +50,14 @@ for (const req of REQUIRED) {
   if (!entry.includes(req)) throw new Error('zip missing ' + req);
 }
 
+// Prune dist/ to the three newest zips so stale local packs don't accumulate
+// (the CI artifact references the zip this run just built, never an old one).
+const KEEP = 3;
+const zips = fs.readdirSync(dist).filter((n) => /^gaidrid-[\w.+-]+\.zip$/.test(n)).sort();
+for (const old of zips.slice(0, Math.max(0, zips.length - KEEP + 1))) {
+  fs.rmSync(path.join(dist, old));
+}
+
 const size = Math.round(fs.statSync(zipPath).size / 1024);
 console.log(`packed ${zipPath}  (${size} KB, ${entry.length} entries; excluded ${excluded.length} root entries: ${excluded.join(', ')})`);
 console.log('CHECK OK');

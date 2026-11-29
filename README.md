@@ -1,9 +1,5 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/gaidrid-logotype-light.svg">
-    <source media="(prefers-color-scheme: light)" srcset="assets/gaidrid-logotype.svg">
-    <img src="assets/gaidrid-logotype.svg" alt="Gaidrid" width="320" height="74">
-  </picture>
+  <img src="assets/gaidrid-logotype.svg" alt="Gaidrid" width="320" height="74">
 </p>
 
 <p align="center">

@@ -23,7 +23,6 @@ const MAPPING = [
   ['assets/fonts/AlbertSans-Bold.ttf', 'docs/assets/fonts/AlbertSans-Bold.ttf'],
   ['assets/fonts/OFL.txt', 'docs/assets/fonts/OFL.txt'],
   ['assets/gaidrid-logotype.svg', 'docs/assets/gaidrid-logotype.svg'],
-  ['assets/gaidrid-logotype-light.svg', 'docs/assets/gaidrid-logotype-light.svg'],
   ['assets/icons/icon128.png', 'docs/assets/icon128.png'],
   ['assets/engines/google.svg', 'docs/assets/google.svg'],
 ];
