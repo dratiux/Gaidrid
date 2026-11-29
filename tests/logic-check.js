@@ -52,7 +52,7 @@ for (const file of ['js/app.js', 'js/theme-init.js']) {
 }
 
 check('sports per-sport card identity', () => {
-  const src = fs.readFileSync(R + 'js/app.js', 'utf8');
+  const src = fs.readFileSync(R + 'js/sports.js', 'utf8'); // sports UI split out of app.js
   const CARD = eval('(' + src.match(/const SPORTS_CARD = (\{[\s\S]*?\n\});/)[1] + ')');
   assert.strictEqual(CARD.soccer.final, 'FT', 'soccer says FT');
   ['basketball', 'football', 'baseball', 'hockey'].forEach((s) => {
@@ -63,7 +63,7 @@ check('sports per-sport card identity', () => {
 });
 
 check('sports status wording + postponed guard', () => {
-  const src = fs.readFileSync(R + 'js/app.js', 'utf8');
+  const src = fs.readFileSync(R + 'js/sports.js', 'utf8'); // sports UI split out of app.js
   const fn = extractFn(src, 'function sportsStatusHTML(m)');
   const run = (final, m) => eval('(function(){ const sportsCard = () => ({ final: ' + JSON.stringify(final) + ' }); const escHtml = (s) => String(s); const sportsLocalWhen = () => "WHEN"; return (' + fn + ')(' + JSON.stringify(m) + '); })()');
   assert.strictEqual(run('FT', { state: 'post', detail: 'FT' }), '<span class="text-[11px] font-semibold text-gray-400">FT</span>', 'no FT · FT duplication');
@@ -75,7 +75,7 @@ check('sports status wording + postponed guard', () => {
 });
 
 check('sports table GD mapping (verified ESPN stat name)', () => {
-  const src = fs.readFileSync(R + 'js/app.js', 'utf8');
+  const src = fs.readFileSync(R + 'js/sports.js', 'utf8'); // sports UI split out of app.js
   const cells = eval('(' + extractFn(src, 'function sportsRowCells(sm)') + ')');
   assert.strictEqual(cells({ pointdifferential: '+5', wins: '1' }).gd, '+5', 'pointDifferential → GD');
   assert.strictEqual(cells({}).gd, '–', 'missing GD falls back');
@@ -84,7 +84,7 @@ check('sports table GD mapping (verified ESPN stat name)', () => {
 });
 
 check('sports table rows carry every column (regression: undefined cells)', () => {
-  const src = fs.readFileSync(R + 'js/app.js', 'utf8');
+  const src = fs.readFileSync(R + 'js/sports.js', 'utf8'); // sports UI split out of app.js
   const cols = eval('(' + src.match(/const SPORTS_COLS = (\{[\s\S]*?\n\});/)[1] + ')');
   const keys = Array.from(new Set([].concat(...Object.values(cols).map((cs) => cs.map((c) => c[1])))));
   const ret = (src.match(/return \{ tid: tid \|\| '', name: meta\.name, logo: meta\.logo, ([^}]+)\};/) || [])[1];
@@ -103,7 +103,7 @@ check('sports home refresh runs after state restore (regression: badge never sho
 });
 
 check('sports favorites migrate to arrays + accept many per league', () => {
-  const src = fs.readFileSync(R + 'js/app.js', 'utf8');
+  const src = fs.readFileSync(R + 'js/sports.js', 'utf8'); // sports UI split out of app.js
   const run = (s) => eval('(function(){ let state = ' + JSON.stringify(s) + '; ' + extractFn(src, 'function migrateSportsFavs()') + ' migrateSportsFavs(); return state; })()');
   const out = run({ sportsFav: { ucl: { id: '1', name: 'A', logo: 'x' }, epl: null, nba: [{ id: '2', name: 'B' }, { id: null }, { id: '3', name: 'C', logo: 'y' }], junk: 5 } });
   assert.deepStrictEqual(out.sportsFav.ucl, [{ id: '1', name: 'A', logo: 'x' }], 'single object wraps');
@@ -113,7 +113,7 @@ check('sports favorites migrate to arrays + accept many per league', () => {
 });
 
 check('sports favorite-only live count + next match', () => {
-  const src = fs.readFileSync(R + 'js/app.js', 'utf8');
+  const src = fs.readFileSync(R + 'js/sports.js', 'utf8'); // sports UI split out of app.js
   const live = eval('(' + extractFn(src, 'function favLiveCount(list, favIds)') + ')');
   const next = eval('(' + extractFn(src, 'function nextFavMatch(list, favIds, now)') + ')');
   const now = Date.now();
@@ -135,7 +135,7 @@ check('sports favorite-only live count + next match', () => {
 });
 
 check('sports event context (week / round note, never invented)', () => {
-  const src = fs.readFileSync(R + 'js/app.js', 'utf8');
+  const src = fs.readFileSync(R + 'js/sports.js', 'utf8'); // sports UI split out of app.js
   const fn = extractFn(src, 'function sportsEventContext(ev, comp, sport)');
   const run = (sport, ev, comp) => eval('(function(){ const sportsLeague = () => ({ sport: ' + JSON.stringify(sport) + ' }); const t = (k) => (k === "week_label" ? "Week {n}" : k); return (' + fn + ')(' + JSON.stringify(ev) + ', ' + JSON.stringify(comp) + '); })()');
   assert.strictEqual(run('football', { week: { number: 5 } }, {}), 'Week 5', 'NFL week number');
