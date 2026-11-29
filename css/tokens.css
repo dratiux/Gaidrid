@@ -5,6 +5,27 @@
   --gaidrid-soft-white: #eeeeee;
   --gaidrid-font: 'Albert Sans', 'Inter', system-ui, sans-serif;
 
+  /* New Tab foundation. One surface ladder, one border token, one motion
+     vocabulary. Theme overrides live at the bottom of this file. */
+  --nt-surface: #f7f8f9;
+  --nt-border: #d5d9df;
+  --nt-text-muted: #5b6470;
+  --nt-text-faint: #8a929c;
+  --nt-radius-control: 14px;
+  --nt-radius-overlay: 20px;
+  --nt-duration: 200ms;
+  --nt-ease: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Open Field — the mark holds the centre, the interface holds the edge.
+     The mark's resting opacity remains the user's --bgw-op; --of-mark-dim is
+     only a relative multiplier applied to the image on search focus. */
+  --of-mark-max: 760px;
+  --of-mark-dim: 0.72;
+  --of-field-alpha: 0.045;
+  --of-duration: 220ms;
+  /* One height shared by a reel and its items, so items are never clipped. */
+  --of-reel-h: 48px;
+
   /* Accent color (rgb triplet so Tailwind alpha modifiers keep working).
      Overridden by html[data-accent="..."] below; default = blue. */
   --accent-rgb: 26 115 232;
@@ -44,3 +65,12 @@ html[data-accent="navy"] { --accent-rgb: 33 40 50; }
    same hue family, readable everywhere. Other accents are mid-tones and
    already legible in both modes. */
 html.dark[data-accent="navy"] { --accent-rgb: 139 155 180; }
+
+/* Dark theme counterparts for the New Tab foundation. */
+html.dark {
+  --nt-surface: #28313d;
+  --nt-border: rgba(255, 255, 255, 0.11);
+  --nt-text-muted: rgba(238, 238, 238, 0.66);
+  --nt-text-faint: rgba(238, 238, 238, 0.46);
+  --of-field-alpha: 0.06;
+}

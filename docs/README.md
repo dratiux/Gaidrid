@@ -7,6 +7,8 @@
 
 > Privacy-first MV3 new-tab page: multi-engine search, shortcuts, weather, sports, RSS news, and extras — offline-first, no accounts or trackers.
 
+Current version: **2.5.0** — the "Open Field" redesign.
+
 ## Features
 
 - **Multi-engine search** — Google, YouTube, Bing, DuckDuckGo, Brave, Yahoo,

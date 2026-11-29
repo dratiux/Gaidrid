@@ -19,6 +19,12 @@ const state = {
             tempC: 28,
             weatherCode: 0,
             isDay: 1, // 1 for day, 0 for night
+            // Live weather details. Not in collectPrefs/SYNC_KEYS: they are
+            // derived from the provider on every fetch, never persisted.
+            wxStatus: 'loading', // loading | ready | unavailable | error
+            wxFeelsC: null, wxHumidity: null, wxHighC: null, wxLowC: null,
+            wxWindKmh: null, wxWindDeg: null, wxPrecip: null,
+            wxDisplayLocation: '',
             searchEngine: 'google',
             searchMode: 'all',
             userName: '',
@@ -71,6 +77,14 @@ const state = {
             ]
         };
 
+        // Command Center permissions are installation-local: re-derived from
+        // permissions.contains on load and never saved into portable prefs.
+        // permSync records confirmed contains() observations and derives the
+        // deprecated combined state.palettePerm from them; the imported legacy
+        // value is never an authority. Generations prevent stale async results.
+        const palPerms = { tabs: 'unknown', bookmarks: 'unknown' };
+        const permSync = createPermSync();
+
         // Engine table, modes and bangs live in js/search.js (loaded first).
         let visibleModes = modesList;
 
@@ -119,7 +133,6 @@ const state = {
         const appsDrawer = document.getElementById('appsDrawer');
         const appsOverlay = document.getElementById('appsOverlay');
         const appsGrid = document.getElementById('appsGrid');
-        const addAppModal = document.getElementById('addAppModal');
         const addAppForm = document.getElementById('addAppForm');
         const appTitleInput = document.getElementById('appTitleInput');
         const appUrlInput = document.getElementById('appUrlInput');
@@ -127,12 +140,10 @@ const state = {
         const openAddAppBtn = document.getElementById('openAddAppBtn');
         const closeAddAppBtn = document.getElementById('closeAddAppBtn');
         const cancelAddAppBtn = document.getElementById('cancelAddAppBtn');
-        const voiceModal = document.getElementById('voiceModal');
         const closeVoiceBtn = document.getElementById('closeVoiceBtn');
         const voiceStatusText = document.getElementById('voiceStatusText');
         const settingsBtn = document.getElementById('settingsBtn');
         const infoBtn = document.getElementById('infoBtn');
-        const settingsModal = document.getElementById('settingsModal');
         const closeSettingsBtn = document.getElementById('closeSettingsBtn');
         const showWeatherBtn = document.getElementById('showWeatherBtn');
         const weatherToggleCircle = document.getElementById('weatherToggleCircle');
@@ -170,79 +181,96 @@ const state = {
             99: { day: { label: 'Heavy Thunderstorm', icon: 'fa-bolt-lightning', color: 'text-red-500' }, night: { label: 'Heavy Thunderstorm', icon: 'fa-bolt-lightning', color: 'text-red-500' } }
         };
 
+        // One provider, one request shape, one place that applies the response.
+        // The panel never fetches on open: it renders this latest live state.
+        function setWeatherStatus(status) {
+            state.wxStatus = status;
+            updateWeatherUI();
+        }
+
+        function applyWeatherData(data, locationText) {
+            const fields = wxExtract(data);
+            if (fields.tempC === null || fields.weatherCode === null) return false;
+            state.tempC = fields.tempC;
+            state.weatherCode = fields.weatherCode;
+            state.isDay = fields.isDay;
+            state.wxFeelsC = fields.feelsLike;
+            state.wxHumidity = fields.humidity;
+            state.wxHighC = fields.highC;
+            state.wxLowC = fields.lowC;
+            state.wxWindKmh = fields.windKmh;
+            state.wxWindDeg = fields.windDeg;
+            state.wxPrecip = fields.precipitation;
+            if (locationText) {
+                state.wxDisplayLocation = locationText;
+                const el = document.getElementById('weatherLocation');
+                if (el) { el.textContent = locationText; el.classList.remove('hidden'); }
+            }
+            setWeatherStatus('ready');
+            return true;
+        }
+
         async function fetchLiveWeather(city, fromGeo) {
             if (state.useGeolocation && !fromGeo && typeof navigator !== 'undefined' && navigator.geolocation) {
                 fetchGeoWeather(false);
                 return;
             }
             if (!city) return;
-            const weatherCondition = document.getElementById('weatherCondition');
-            const weatherLocation = document.getElementById('weatherLocation');
-            
+            setWeatherStatus('loading');
             try {
-                // 1. Geocoding API to get precise lat/lon for specified city/country
+                // 1. Geocoding API to get precise lat/lon for the city
                 const geoUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=en&format=json`;
                 const geoRes = await fetch(geoUrl);
                 const geoData = await geoRes.json();
 
                 if (!geoData.results || geoData.results.length === 0) {
-                    if (weatherCondition) weatherCondition.textContent = t('weather_no_city');
+                    setWeatherStatus('unavailable');
                     return;
                 }
 
                 const { latitude, longitude, name, country } = geoData.results[0];
                 const displayLocation = country ? `${name}, ${country}` : name;
                 state.weatherLocation = name;
-                
-                if (weatherLocation) {
-                    weatherLocation.textContent = `${displayLocation} •`;
-                    weatherLocation.classList.remove('hidden');
-                }
 
-                // 2. Weather Forecast API (Includes current weather and is_day indicator)
-                const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current_weather=true`;
-                const weatherRes = await fetch(weatherUrl);
+                // 2. Forecast API: current conditions + today's range in one call
+                const weatherRes = await fetch(wxApiUrl(latitude, longitude));
                 const weatherData = await weatherRes.json();
-
-                if (weatherData && weatherData.current_weather) {
-                    const current = weatherData.current_weather;
-                    state.tempC = Math.round(current.temperature);
-                    state.weatherCode = current.weathercode;
-                    state.isDay = typeof current.is_day !== 'undefined' ? current.is_day : 1;
-
-                    // Update UI Display immediately
-                    updateWeatherUI();
-                }
+                if (!applyWeatherData(weatherData, displayLocation)) setWeatherStatus('unavailable');
             } catch (err) {
                 console.error('Failed to fetch weather:', err);
-                if (weatherCondition) weatherCondition.textContent = 'Offline,';
+                setWeatherStatus('error');
             }
         }
 
         function updateWeatherUI() {
+            const ready = state.wxStatus === 'ready';
             const entry = weatherCodeMap[state.weatherCode] || weatherCodeMap[0];
             const isDaytime = state.isDay === 1;
-            const info = entry[isDaytime ? 'day' : 'night'] || entry.day || { label: 'Clear', icon: 'fa-sun', color: 'text-google-yellow' };
-            
-            const weatherIcon = document.getElementById('weatherIcon');
-            const weatherCondition = document.getElementById('weatherCondition');
-            const weatherTemp = document.getElementById('weatherTemp');
+            const info = entry[isDaytime ? 'day' : 'night'] || entry.day || { label: 'Clear', icon: 'fa-sun', color: 'text-amber-400' };
+            // Never show a condition icon when data is absent, loading or failed.
+            const neutral = state.wxStatus === 'loading'
+                ? { icon: 'fa-circle-notch animate-spin', color: 'text-gray-400' }
+                : { icon: 'fa-cloud', color: 'text-gray-400' };
+            const view = ready ? info : neutral;
+            const label = ready ? wxLabel(info.label) : '';
+            const temp = ready ? wxFormatTemp(state.tempC, state.isCelsius) : '—';
 
-            if (weatherIcon) {
-                weatherIcon.className = `fa-solid ${info.icon} ${info.color} text-lg transition-all duration-300`;
-            }
+            const conditionEl = document.getElementById('weatherCondition');
+            if (conditionEl) conditionEl.textContent = label;
 
-            if (weatherCondition) {
-                weatherCondition.textContent = `${wxLabel(info.label)},`;
-            }
-
-            if (weatherTemp) {
-                if (state.isCelsius) {
-                    weatherTemp.textContent = `${state.tempC}°C`;
-                } else {
-                    const tempF = Math.round((state.tempC * 9/5) + 32);
-                    weatherTemp.textContent = `${tempF}°F`;
-                }
+            if (typeof GaidridWeatherPanel !== 'undefined') {
+                GaidridWeatherPanel.render({
+                    status: state.wxStatus,
+                    icon: `${view.icon} ${view.color}`,
+                    condition: label,
+                    temp: temp,
+                    location: state.wxDisplayLocation || state.weatherLocation || '',
+                    details: wxDetailValues({
+                        feelsLike: state.wxFeelsC, humidity: state.wxHumidity,
+                        highC: state.wxHighC, lowC: state.wxLowC,
+                        windKmh: state.wxWindKmh, windDeg: state.wxWindDeg
+                    }, state.isCelsius)
+                });
             }
         }
 
@@ -272,13 +300,15 @@ const state = {
             weatherLocationInput.addEventListener('input', (e) => {
                 const loc = e.target.value.trim();
                 state.weatherLocation = loc;
-                if (weatherLocation) {
-                    if (loc) {
-                        weatherLocation.textContent = `${loc} •`;
+                if (loc) {
+                    state.wxDisplayLocation = loc;
+                    if (weatherLocation) {
+                        weatherLocation.textContent = loc;
                         weatherLocation.classList.remove('hidden');
-                    } else {
-                        weatherLocation.classList.add('hidden');
                     }
+                } else {
+                    state.wxDisplayLocation = '';
+                    if (weatherLocation) weatherLocation.classList.add('hidden');
                 }
                 clearTimeout(weatherFetchTimeout);
                 if (loc) {
@@ -296,14 +326,14 @@ const state = {
             });
         }
 
-        // Refresh weather manually when clicking weather widget (Optional quick refresh)
-        const weatherWidget = document.getElementById('weatherWidget');
-        if (weatherWidget) {
-            weatherWidget.addEventListener('click', () => {
-                if (state.useGeolocation) fetchGeoWeather(true);
-                else fetchLiveWeather(state.weatherLocation || 'Cairo');
-            });
+        // The compact icon opens the details panel (wired in weather-panel.js).
+        // Manual refresh now lives inside that panel and uses the same fetch
+        // path, so no refresh behaviour is lost when the widget was relocated.
+        function refreshWeather() {
+            if (state.useGeolocation) fetchGeoWeather(true);
+            else fetchLiveWeather(state.weatherLocation || 'Cairo', true);
         }
+        document.addEventListener('gaidrid:weather-refresh', refreshWeather);
 
         // Initialize Live Weather on Load
         fetchLiveWeather(state.weatherLocation);
@@ -449,6 +479,14 @@ const state = {
         // Engine Reel Lists
         const enginesList = ['google', 'youtube', 'bing', 'duckduckgo', 'brave', 'yahoo', 'ecosia'];
 
+        // One detent is exactly one item. Derive it from the rendered item so
+        // mobile's shorter reels step correctly instead of using 48px blindly.
+        function reelStep(el) {
+            const item = el && el.firstElementChild;
+            const h = item ? item.getBoundingClientRect().height : 0;
+            return h > 0 ? h : 48;
+        }
+
         function updateEngineReelArrows() {
             if (!engineArrowUp || !engineArrowDown) return;
             const currentIndex = enginesList.indexOf(state.searchEngine);
@@ -514,7 +552,7 @@ const state = {
                 const targetIdx = enginesList.indexOf(engineKey);
                 if (targetIdx !== -1) {
                     engineReel.scrollTo({
-                        top: targetIdx * 48,
+                        top: targetIdx * reelStep(engineReel),
                         behavior: 'smooth'
                     });
                 }
@@ -535,8 +573,9 @@ const state = {
         let engineWheelLast = 0;
         function engineStep(dir) {
             const max = enginesList.length - 1;
-            const next = Math.min(Math.max(Math.round(engineReel.scrollTop / 48) + dir, 0), max);
-            engineReel.scrollTo({ top: next * 48, behavior: 'smooth' });
+            const step = reelStep(engineReel);
+            const next = Math.min(Math.max(Math.round(engineReel.scrollTop / step) + dir, 0), max);
+            engineReel.scrollTo({ top: next * step, behavior: 'smooth' });
         }
 
         if (engineReel) {
@@ -566,7 +605,7 @@ const state = {
             engineReel.addEventListener('scroll', () => {
                 clearTimeout(engineSettleTimeout);
                 engineSettleTimeout = setTimeout(() => {
-                    const index = Math.round(engineReel.scrollTop / 48);
+                    const index = Math.round(engineReel.scrollTop / reelStep(engineReel));
                     const activeEngine = enginesList[Math.min(Math.max(index, 0), enginesList.length - 1)];
                     if (activeEngine && activeEngine !== state.searchEngine) {
                         setSearchEngine(activeEngine, false);
@@ -598,7 +637,8 @@ const state = {
             engineReel.addEventListener('mouseleave', () => isEngineDragging = false);
             engineReel.addEventListener('mouseup', () => {
                 isEngineDragging = false;
-                engineReel.scrollTo({ top: Math.round(engineReel.scrollTop / 48) * 48, behavior: 'smooth' });
+                const step = reelStep(engineReel);
+                engineReel.scrollTo({ top: Math.round(engineReel.scrollTop / step) * step, behavior: 'smooth' });
             });
 
             engineReel.addEventListener('mousemove', (e) => {
@@ -636,14 +676,12 @@ const state = {
             // Update Placeholder
             updateInputPlaceholder();
 
-            // Update Badge
-            if (mode === 'all') {
-                activeModeBadge.classList.add('hidden');
-            } else {
-                activeModeBadge.textContent = modeName(mode);
-                activeModeBadge.className = `text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full me-1 transition-all ${modeColors[mode].bg} ${modeColors[mode].text}`;
-                activeModeBadge.classList.remove('hidden');
-            }
+            // Update Badge — every mode gets a tag, including the search icon
+            // ("Search"), so the label vocabulary matches Maps / Videos / News.
+            const badgeColors = modeColors[mode] || modeColors.all;
+            activeModeBadge.textContent = modeName(mode);
+            activeModeBadge.className = `text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full me-1 transition-all ${badgeColors.bg} ${badgeColors.text}`;
+            activeModeBadge.classList.remove('hidden');
 
             // Update arrow limits
             updateReelArrows();
@@ -653,7 +691,7 @@ const state = {
                 const targetIdx = visibleModes.indexOf(mode);
                 if (targetIdx !== -1) {
                     modeReel.scrollTo({
-                        top: targetIdx * 48,
+                        top: targetIdx * reelStep(modeReel),
                         behavior: 'smooth'
                     });
                 }
@@ -670,8 +708,9 @@ const state = {
         let modeWheelLast = 0;
         function modeStep(dir) {
             const max = visibleModes.length - 1;
-            const next = Math.min(Math.max(Math.round(modeReel.scrollTop / 48) + dir, 0), max);
-            modeReel.scrollTo({ top: next * 48, behavior: 'smooth' });
+            const step = reelStep(modeReel);
+            const next = Math.min(Math.max(Math.round(modeReel.scrollTop / step) + dir, 0), max);
+            modeReel.scrollTo({ top: next * step, behavior: 'smooth' });
         }
 
         
@@ -700,7 +739,7 @@ const state = {
         modeReel.addEventListener('scroll', () => {
             clearTimeout(modeSettleTimeout);
             modeSettleTimeout = setTimeout(() => {
-                const index = Math.round(modeReel.scrollTop / 48);
+                const index = Math.round(modeReel.scrollTop / reelStep(modeReel));
                 const activeMode = visibleModes[Math.min(Math.max(index, 0), visibleModes.length - 1)];
                 if (activeMode && activeMode !== state.searchMode) {
                     setSearchMode(activeMode, false);
@@ -731,7 +770,8 @@ const state = {
         modeReel.addEventListener('mouseleave', () => isDragging = false);
         modeReel.addEventListener('mouseup', () => {
             isDragging = false;
-            modeReel.scrollTo({ top: Math.round(modeReel.scrollTop / 48) * 48, behavior: 'smooth' });
+            const step = reelStep(modeReel);
+            modeReel.scrollTo({ top: Math.round(modeReel.scrollTop / step) * step, behavior: 'smooth' });
         });
 
         modeReel.addEventListener('mousemove', (e) => {
@@ -1050,53 +1090,29 @@ const state = {
 
         function renderApps() {
             if (!appsGrid) return;
-            appsGrid.innerHTML = '';
+            appsGrid.replaceChildren();
 
             state.apps.forEach((app, index) => {
-                const appCard = document.createElement('div');
-                appCard.className = 'group relative flex flex-col items-center p-2 rounded-xl hover:bg-gray-100/70 dark:hover:bg-white/10 transition-all cursor-grab active:cursor-grabbing border border-transparent hover:border-gray-200 dark:hover:border-white/10';
-                appCard.setAttribute('draggable', 'true');
-                appCard.setAttribute('data-index', index);
-
-                appCard.innerHTML = `
-                    <div class="absolute top-1 end-1 z-10 opacity-0 group-hover:opacity-100 transition-all">
-                        <button class="card-menu-btn w-6 h-6 rounded-full bg-white/95 dark:bg-[#232c38]/95 border border-gray-200/70 dark:border-white/10 shadow-md flex items-center justify-center text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white transition-all" title="Options">
-                            <i class="fa-solid fa-ellipsis-vertical text-[10px]"></i>
-                        </button>
-                        <div class="card-menu hidden absolute end-0 top-7 w-28 bg-white/95 dark:bg-[#232c38]/95 border border-gray-200/70 dark:border-white/10 rounded-xl shadow-float overflow-hidden py-1">
-                            <button data-act="edit" class="w-full flex items-center gap-2 px-3 py-1.5 text-xs font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/10 transition-colors">
-                                <i class="fa-solid fa-pen text-[9px] text-google-blue"></i>Edit
-                            </button>
-                            <button data-act="del" class="w-full flex items-center gap-2 px-3 py-1.5 text-xs font-medium text-red-500 hover:bg-red-50 dark:hover:bg-white/10 transition-colors">
-                                <i class="fa-solid fa-xmark text-[10px]"></i>Delete
-                            </button>
-                        </div>
-                    </div>
-                    <div class="app-link flex flex-col items-center w-full cursor-pointer" tabindex="0" role="link" title="${app.title}">
-                        <div class="w-12 h-12 rounded-2xl ${app.color} flex items-center justify-center text-xl mb-1.5 group-hover:scale-105 transition-transform shadow-xs">
-                            ${appIconHTML(app)}
-                        </div>
-                        <span class="text-xs font-medium text-gray-700 dark:text-gray-300 truncate w-full px-1 text-center"><span class="marq">${app.title}</span></span>
-                    </div>
-                `;
-
-
+                // DOM building lives in js/shortcut-ui.js; `vm` holds the
+                // validated values that the event handlers below must use.
+                const vm = shortcutViewModel(app);
+                const appCard = appendShortcutCard(appsGrid, app, document, index);
 
                 // Shortcut open (div-based: no native link drag, same gestures)
                 const linkEl = appCard.querySelector('.app-link');
                 linkEl.addEventListener('click', () => {
-                    window.open(app.url, '_blank', 'noopener');
+                    if (vm.url) window.open(vm.url, '_blank', 'noopener');
                 });
                 linkEl.addEventListener('auxclick', (e) => {
                     if (e.button === 1) {
                         e.preventDefault();
-                        window.open(app.url, '_blank', 'noopener');
+                        if (vm.url) window.open(vm.url, '_blank', 'noopener');
                     }
                 });
                 linkEl.addEventListener('keydown', (e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
-                        window.open(app.url, '_blank', 'noopener');
+                        if (vm.url) window.open(vm.url, '_blank', 'noopener');
                     }
                 });
 
@@ -1146,8 +1162,6 @@ const state = {
                         renderApps();
                     }
                 });
-
-                appsGrid.appendChild(appCard);
             });
             requestAnimationFrame(() => { if (typeof paintMarquee === 'function') paintMarquee(); });
         }
@@ -1157,30 +1171,14 @@ const state = {
         // Add / Edit Shortcut Modal
         let editingAppId = null;
 
-        const PREVIEW_BASE = 'w-9 h-9 rounded-xl border border-gray-200 dark:border-white/10 flex items-center justify-center text-lg overflow-hidden shrink-0 ';
         function paintIconPreview() {
             const prev = document.getElementById('appIconPreview');
+            if (!prev) return;
             const hidden = document.getElementById('appIconInput');
             const colorHidden = document.getElementById('appColorInput');
             const val = (hidden ? hidden.value : '').trim() || 'fa-solid fa-globe';
             const color = (colorHidden ? colorHidden.value : '').trim() || 'bg-blue-50 text-[#1a73e8] dark:bg-blue-950/40';
-            if (!prev) return;
-            prev.className = PREVIEW_BASE + color;
-            if (val.indexOf('iconify:') === 0) {
-                const parts = val.split(':');
-                prev.innerHTML = '<img src="https://api.iconify.design/' + parts[1] + '/' + parts.slice(2).join(':') + '.svg" alt="" class="w-5 h-5 object-contain dark:invert">';
-            } else {
-                prev.innerHTML = '<i class="' + val + '"></i>';
-            }
-        }
-
-        function appIconHTML(app) {
-            const ic = (app && app.icon ? app.icon : 'fa-solid fa-globe').trim();
-            if (ic.indexOf('iconify:') === 0) {
-                const parts = ic.split(':');
-                return '<img src="https://api.iconify.design/' + parts[1] + '/' + parts.slice(2).join(':') + '.svg" alt="" class="w-6 h-6 object-contain dark:invert">';
-            }
-            return '<i class="' + ic + '"></i>';
+            paintShortcutPreview(prev, val, color, document);
         }
 
         /* Inline validation lives in a reserved slot under each input, so a
@@ -1223,12 +1221,12 @@ const state = {
             if (hc) hc.value = (app && app.color) ? app.color : 'bg-blue-50 text-[#1a73e8] dark:bg-blue-950/40';
             paintColorRow();
             paintIconPreview();
-            addAppModal.classList.remove('opacity-0', 'pointer-events-none');
+            modalShow('addAppModal');
         }
 
         function closeAddAppModal() {
             editingAppId = null;
-            addAppModal.classList.add('opacity-0', 'pointer-events-none');
+            modalHide('addAppModal');
             addAppForm.reset();
             clearAppErrors();
         }
@@ -1279,7 +1277,7 @@ const state = {
             voiceRecog = null;
         }
         function openVoiceModal() {
-            voiceModal.classList.remove('opacity-0', 'pointer-events-none');
+            modalShow('voiceModal');
             voiceStatusText.textContent = t('voice_listening');
 
             // Simulate Web Speech Recognition
@@ -1309,19 +1307,19 @@ const state = {
 
         function closeVoiceModal() {
             stopVoiceRecog();
-            voiceModal.classList.add('opacity-0', 'pointer-events-none');
+            modalHide('voiceModal');
         }
 
         voiceSearchBtn.addEventListener('click', openVoiceModal);
         closeVoiceBtn.addEventListener('click', closeVoiceModal);
 
         function openSettings() {
-            if (settingsModal) settingsModal.classList.remove('opacity-0', 'pointer-events-none');
+            modalShow('settingsModal');
         }
 
         function closeSettings() {
             closeTimePicker();
-            if (settingsModal) settingsModal.classList.add('opacity-0', 'pointer-events-none');
+            modalHide('settingsModal');
         }
 
         if (settingsBtn) settingsBtn.addEventListener('click', openSettings);
@@ -1333,15 +1331,14 @@ const state = {
         function setTemperatureUnit(isC) {
             state.isCelsius = isC;
             if (isC) {
-                weatherTemp.textContent = `${state.tempC}°C`;
                 unitC.className = "px-2.5 py-1 rounded-md bg-white dark:bg-white/10 text-gray-800 dark:text-white shadow-xs font-semibold";
                 unitF.className = "px-2.5 py-1 text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-white";
             } else {
-                const tempF = Math.round((state.tempC * 9/5) + 32);
-                weatherTemp.textContent = `${tempF}°F`;
                 unitF.className = "px-2.5 py-1 rounded-md bg-white dark:bg-white/10 text-gray-800 dark:text-white shadow-xs font-semibold";
                 unitC.className = "px-2.5 py-1 text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-white";
             }
+            // One formatter for the trigger, the panel and every detail value.
+            updateWeatherUI();
         }
 
         unitC.addEventListener('click', () => setTemperatureUnit(true));
@@ -1374,38 +1371,38 @@ const state = {
   const KEY = PREFS_KEY; // js/prefs.js — must stay in sync with the localStorage mirror
   const hasChromeStorage = typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local;
   const syncStore = (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.sync) || null;
-  // SYNC_KEYS lives in js/prefs.js (sync-store key filter; validate-local.js checks it there).
+  // Sync subset and Local/Sync precedence live in js/prefs.js helpers.
   const mem = {
     get: (k) => new Promise((res) => {
       const fromLocal = (cb) => {
         if (hasChromeStorage) chrome.storage.local.get(k, (r) => cb(r && r[k]));
         else { try { cb(JSON.parse(localStorage.getItem(k) || 'null')); } catch (e) { cb(null); } }
       };
+      const fromSync = (syncValue) => fromLocal((localValue) => {
+        res(mergePrefsSnapshots(localValue, syncValue));
+      });
       if (syncStore) {
         try { syncStore.get(k, (r) => {
-          if (chrome.runtime && chrome.runtime.lastError) fromLocal((v) => res(v));
-          else fromLocal((v) => {
-            const merged = Object.assign({}, v || {}, (r && r[k]) || {});
-            res(Object.keys(merged).length ? merged : null);
-          });
-        }); } catch (e) { fromLocal((v) => res(v)); }
-      } else fromLocal((v) => res(v));
+          if (chrome.runtime && chrome.runtime.lastError) fromSync(null);
+          else fromSync(r && r[k]);
+        }); } catch (e) { fromSync(null); }
+      } else fromSync(null);
     }),
     set: (obj) => new Promise((res) => {
       try { for (const k of Object.keys(obj)) { try { localStorage.setItem(k, JSON.stringify(obj[k])); } catch (e) {} } } catch (e) {}
-      const toLocal = () => {
+      const writeLocal = () => {
         if (hasChromeStorage) chrome.storage.local.set(obj, () => res());
         else { try { for (const k of Object.keys(obj)) localStorage.setItem(k, JSON.stringify(obj[k])); } catch (e) {} res(); }
       };
       if (syncStore) {
-        const sub = {};
-        SYNC_KEYS.forEach((k) => { if (obj[k] !== undefined) sub[k] = obj[k]; });
-        try { syncStore.set(sub, () => {
-          if (chrome.runtime && chrome.runtime.lastError) toLocal();
-          else if (hasChromeStorage) chrome.storage.local.set(obj, () => res());
-          else res();
-        }); } catch (e) { toLocal(); }
-      } else toLocal();
+        const subset = pickSyncPrefs(obj[KEY]);
+        if (subset && Object.keys(subset).length) {
+          try { syncStore.set({ [KEY]: subset }, () => {
+            void (chrome.runtime && chrome.runtime.lastError);
+            writeLocal();
+          }); } catch (e) { writeLocal(); }
+        } else writeLocal();
+      } else writeLocal();
     })
   };
   // Serialization core is collectPrefs() in js/prefs.js (unit-tested); the
@@ -1414,23 +1411,81 @@ const state = {
     return collectPrefs(state, document.documentElement.classList.contains('dark'));
   }
   function persistNow() { mem.set({ [KEY]: collect() }).catch(() => {}); }
-  // ponytail: interval snapshot instead of patching every handler; per-action save if measurable loss
-  setInterval(() => { try { persistNow(); } catch (e) {} }, 5000);
-  // Per-action saves coalesce with a trailing flush (a slider drag fires an
-  // 'input' per pixel; the 5s snapshot and the flushes below bound the loss).
-  let saveTimer = null;
-  function flushSave() { if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; } try { persistNow(); } catch (e) {} }
-  window.addEventListener('beforeunload', flushSave);
-  window.addEventListener('pagehide', flushSave);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) flushSave(); });
-  window.GaidridSave = function queueSave() {
-    if (saveTimer) return;
-    saveTimer = setTimeout(flushSave, 400);
-  };
+  // Save readiness gate (js/persist.js): no prefs write — including the 5s
+  // snapshot — until onboarding initialization has resolved. Requests made
+  // before then are buffered into one pending flag and flushed at start().
+  const saveGate = createSaveGate(persistNow);
+  function startPersistence() { saveGate.start(); }
+  window.addEventListener('beforeunload', saveGate.flush);
+  window.addEventListener('pagehide', saveGate.flush);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) saveGate.flush(); });
+  window.GaidridSave = saveGate.queue;
   window.GaidridCollect = collect;
 
-  mem.get(KEY).then((p) => {
-    if (!p) { if (typeof applyTheme === 'function') applyTheme(); if (typeof applyBgStyle === 'function') applyBgStyle(); if (typeof showOnboarding === 'function') showOnboarding(); if (typeof applyI18n === 'function') applyI18n(); return; }
+  /* ---- Installation-local onboarding state -----------------------------
+     chrome.storage.local is the single source of truth. localStorage is only
+     a fallback for non-extension contexts, with deterministic precedence:
+     a valid local value wins; a valid fallback migrates to local once and is
+     then deleted. This key is NEVER written into the portable prefs object. */
+  let onboardRuntimeState = null;
+  function readOnboardFallback() {
+    try { return JSON.parse(localStorage.getItem(ONBOARD_KEY) || 'null'); } catch (e) { return null; }
+  }
+  function clearOnboardFallback() {
+    try { localStorage.removeItem(ONBOARD_KEY); } catch (e) {}
+  }
+  // `strict` is used only by the completion path: a failed completion write
+  // must reject so the caller can keep the dialog open. Startup and fallback
+  // migration keep the established best-effort behavior (and log the error).
+  function writeOnboardLocal(st, strict) {
+    return new Promise((resolve, reject) => {
+      const fail = (err) => {
+        if (strict) { reject(err); return; }
+        console.warn('[Gaidrid] onboarding local write failed:', err);
+        resolve();
+      };
+      if (hasChromeStorage) {
+        try {
+          chrome.storage.local.set({ [ONBOARD_KEY]: st }, () => {
+            const err = chrome.runtime && chrome.runtime.lastError;
+            if (err) { fail(new Error(err.message || String(err))); return; }
+            resolve();
+          });
+        } catch (e) { fail(e); }
+      } else {
+        try {
+          localStorage.setItem(ONBOARD_KEY, JSON.stringify(st));
+          resolve();
+        } catch (e) { fail(e); }
+      }
+    });
+  }
+  function onboardingStorageLoad() {
+    return new Promise((resolve) => {
+      const from = (local) => {
+        const r = resolveOnboardState(local, readOnboardFallback());
+        if (r.dropFallback) clearOnboardFallback();
+        if (!r.writeLocal || !hasChromeStorage) { resolve(r.state); return; }
+        writeOnboardLocal(r.state).then(() => resolve(r.state));
+      };
+      if (hasChromeStorage) {
+        try {
+          chrome.storage.local.get(ONBOARD_KEY, (res) => {
+            void (chrome.runtime && chrome.runtime.lastError);
+            from((res && res[ONBOARD_KEY]) || null);
+          });
+        } catch (e) { from(null); }
+      } else from(null);
+    });
+  }
+
+  function applyRestoredState(p) {
+    if (!p) {
+      if (typeof applyTheme === 'function') applyTheme();
+      if (typeof applyBgStyle === 'function') applyBgStyle();
+      if (typeof applyI18n === 'function') applyI18n();
+      return;
+    }
     try {
       // Restore merge (live keys win, dark→themeMode legacy seed) is the pure
       // restorePrefs() in js/prefs.js (unit-tested); corrupt non-object values
@@ -1455,7 +1510,59 @@ const state = {
       refreshNewsHome();
       if (typeof applyI18n === 'function') applyI18n();
     } catch (e) { console.warn('Gaidrid restore failed:', e); }
-  });
+  }
+
+  // Onboarding initialization runs BEFORE persistence starts. A fresh install
+  // gets { completed:false, step:'welcome' } written to local storage before
+  // the autosave can create portable prefs; a reload resumes onboarding even
+  // though prefs now exist. Existing users are marked completed, never shown.
+  let startupDone = false;
+  function finishStartup(localState, prefs) {
+    if (startupDone) return;
+    startupDone = true;
+    let decision;
+    try { decision = onboardInit(localState, !!sanitizePrefs(prefs)); }
+    catch (e) {
+      console.warn('Gaidrid onboarding decision failed:', e);
+      decision = { state: freshOnboardState(), write: true, show: !sanitizePrefs(prefs) };
+    }
+    writeOnboardLocal(decision.state).then(() => {
+      onboardRuntimeState = decision.state;
+      if (decision.show && typeof showOnboarding === 'function') showOnboarding();
+      startPersistence();
+      applyRestoredState(prefs);
+      // Clear any stale 2.3.x 'granted' before observing permissions, so the
+      // legacy field can never claim access that has since been revoked.
+      if (typeof syncLegacyPalettePerm === 'function') syncLegacyPalettePerm();
+      // Read-only; never requests a permission. The two Settings toggles are
+      // the only place a Command Center permission is requested.
+      if (typeof checkPalettePerm === 'function') checkPalettePerm();
+    });
+  }
+  // One idempotent completion operation for every dismissal path. The promise
+  // is cached while pending/settled, so repeated clicks never queue competing
+  // writes. A failed write clears the cache so the user can retry.
+  let completionPromise = null;
+  function completeOnboarding() {
+    if (completionPromise) return completionPromise;
+    const next = (typeof completedOnboardState === 'function')
+      ? completedOnboardState()
+      : onboardWithStep(onboardRuntimeState, 'complete');
+    if (!next) return Promise.reject(new Error('onboarding state unavailable'));
+    completionPromise = writeOnboardLocal(next, true).then(() => {
+      onboardRuntimeState = next;
+      return next;
+    }).catch((err) => {
+      completionPromise = null;
+      throw err;
+    });
+    return completionPromise;
+  }
+  window.GaidridOnboarding = Object.freeze({ complete: completeOnboarding });
+
+  Promise.all([onboardingStorageLoad(), mem.get(KEY)])
+    .then((v) => finishStartup(v[0], v[1]))
+    .catch((e) => { console.warn('Gaidrid startup init failed:', e); finishStartup(null, null); });
 })();
 
 /* ---- Gaidrid P0/P1: settings sync, keyboard, geo weather, locale wiring ---- */
@@ -1539,10 +1646,13 @@ function syncSettingsUI() {
   if (stb2) paintToggle(stb2, document.getElementById('showWsCircle'), state.showWorkspaces !== false);
   const std = document.getElementById('showDashBtn');
   if (std) paintToggle(std, document.getElementById('showDashCircle'), state.showDashboard === true);
-  const pab = document.getElementById('palPermBtn');
-  if (pab) paintToggle(pab, document.getElementById('palPermCircle'), state.palettePerm === 'granted');
-  const ww = document.getElementById('weatherWidget');
-  if (ww) ww.classList.toggle('hidden', !state.showWeather);
+  const ptb = document.getElementById('palTabsBtn');
+  if (ptb) paintToggle(ptb, document.getElementById('palTabsCircle'), palPerms.tabs === 'granted');
+  const pbb = document.getElementById('palBookmarksBtn');
+  if (pbb) paintToggle(pbb, document.getElementById('palBookmarksCircle'), palPerms.bookmarks === 'granted');
+  if (typeof GaidridWeatherPanel !== 'undefined') {
+    GaidridWeatherPanel.setEnabled(state.showWeather !== false);
+  }
   const wc = document.getElementById('weatherCondition');
   if (wc) wc.classList.toggle('hidden', !state.showCondition);
   const un = document.getElementById('userNameInput');
@@ -1570,23 +1680,17 @@ function syncSettingsUI() {
 }
 
 function fetchByCoords(latitude, longitude) {
-  fetch('https://api.open-meteo.com/v1/forecast?latitude=' + latitude + '&longitude=' + longitude + '&current_weather=true')
+  const label = (typeof t === 'function' ? t('weather_cur_loc') : 'Current location');
+  setWeatherStatus('loading');
+  fetch(wxApiUrl(latitude, longitude))
     .then((weatherRes) => weatherRes.json())
     .then((weatherData) => {
-      if (weatherData && weatherData.current_weather) {
-        const current = weatherData.current_weather;
-        state.tempC = Math.round(current.temperature);
-        state.weatherCode = current.weathercode;
-        state.isDay = typeof current.is_day !== 'undefined' ? current.is_day : 1;
-        const wLoc = document.getElementById('weatherLocation');
-        if (wLoc) {
-          wLoc.textContent = t('weather_cur_loc');
-          wLoc.classList.remove('hidden');
-        }
-        updateWeatherUI();
-      }
+      if (!applyWeatherData(weatherData, label)) setWeatherStatus('unavailable');
     })
-    .catch((err) => { console.error('Failed to fetch weather:', err); });
+    .catch((err) => {
+      console.error('Failed to fetch weather:', err);
+      setWeatherStatus('error');
+    });
 }
 
 function fetchGeoWeather(userInitiated) {
@@ -1649,6 +1753,12 @@ function fetchGeoWeather(userInitiated) {
   // Global Escape: closes drawer, modals, suggestions
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
+    if (onboardingIsOpen()) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      finishOnboarding();
+      return;
+    }
     suggestionsBox.classList.add('hidden');
     if (typeof citySuggestionsBox !== 'undefined' && citySuggestionsBox) citySuggestionsBox.classList.add('hidden');
     suggActive = -1;
@@ -1661,11 +1771,8 @@ function fetchGeoWeather(userInitiated) {
       if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
       return;
     }
-    closeDrawer(); closeSettings(); closeAddAppModal(); closeVoiceModal(); closeAbout(); closeNotes(); hideOnboarding(); closePomo(); closeSports(); closeNews(); closeCardMenus();
-    if (typeof closeTasks === 'function') closeTasks();
-    if (typeof closePalette === 'function') closePalette();
-    if (typeof closePromptModal === 'function') closePromptModal();
-    if (typeof closeConfirmModal === 'function') closeConfirmModal();
+    if (typeof GaidridModals !== 'undefined' && GaidridModals.closeTop()) return;
+    closeDrawer(); closeCardMenus();
     if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
   });
 
@@ -1793,14 +1900,8 @@ window.addEventListener('online', () => applyOfflineMode(false));
 applyOfflineMode(!navigator.onLine);
 
 /* ---- About modal (logo-first) ---- */
-function openAbout() {
-  const m = document.getElementById('aboutModal');
-  if (m) m.classList.remove('opacity-0', 'pointer-events-none');
-}
-function closeAbout() {
-  const m = document.getElementById('aboutModal');
-  if (m) m.classList.add('opacity-0', 'pointer-events-none');
-}
+function openAbout() { modalShow('aboutModal'); }
+function closeAbout() { modalHide('aboutModal'); }
 (function gaidridAbout() {
   const c = document.getElementById('closeAboutBtn');
   if (c) c.addEventListener('click', closeAbout);
@@ -1877,8 +1978,18 @@ function renderTopSitesGranted() {
 /* ---- Generic prompt / confirm modals (shared by bookmarks, workspaces,
       any destructive or value-entry flow). Lightweight in-page confirms:
       RTL-safe, i18n-aware, no blocking window.confirm. ---- */
-function modalShow(m) { const el = document.getElementById(m); if (el) el.classList.remove('opacity-0', 'pointer-events-none'); }
-function modalHide(m) { const el = document.getElementById(m); if (el) el.classList.add('opacity-0', 'pointer-events-none'); }
+function modalShow(m) {
+  const el = document.getElementById(m);
+  if (!el) return;
+  if (typeof GaidridModals !== 'undefined' && GaidridModals.open(m)) return;
+  el.classList.remove('opacity-0', 'pointer-events-none');
+}
+function modalHide(m) {
+  const el = document.getElementById(m);
+  if (!el) return;
+  if (typeof GaidridModals !== 'undefined' && GaidridModals.close(m)) return;
+  el.classList.add('opacity-0', 'pointer-events-none');
+}
 let gaidridPromptFn = null;    // pending on-ok for the prompt modal
 let gaidridConfirmFn = null;   // pending on-ok for the confirm modal
 function openPromptModal(opts, onOk) {
@@ -1893,7 +2004,7 @@ function openPromptModal(opts, onOk) {
     }
     gaidridPromptFn = typeof onOk === 'function' ? onOk : null;
     modalShow('promptModal');
-    if (input) { input.focus(); if (typeof input.select === 'function') input.select(); }
+    if (input && typeof input.select === 'function') input.select();
   } catch (e) {}
 }
 function closePromptModal() { gaidridPromptFn = null; modalHide('promptModal'); }
@@ -2183,14 +2294,13 @@ function renderWorkspaces() {
 }
 function wsRowCardHTML(ws) {
   const n = ws.tabs.length;
-  return '<div class="group flex items-center gap-2 px-3 py-2 rounded-xl bg-gray-50 dark:bg-white/[0.06] border border-gray-100 dark:border-white/10">'
+  return '<div data-ws-name="' + escHtml(ws.name) + '" role="button" tabindex="0" aria-label="' + escHtml(t('ws_restore')) + ': ' + escHtml(ws.name) + '" class="group flex items-center gap-2 px-3 py-2 rounded-xl bg-gray-50 dark:bg-white/[0.06] border border-gray-100 dark:border-white/10 cursor-pointer">'
     + '<span class="w-9 h-9 shrink-0 rounded-2xl bg-white dark:bg-white/[0.07] border border-gray-200/60 dark:border-white/10 shadow-xs flex items-center justify-center"><i class="fa-solid fa-folder text-[11px] text-gray-400"></i></span>'
     + '<span class="flex-1 min-w-0">'
     + '<span class="block text-xs font-medium text-gray-700 dark:text-gray-200 truncate">' + escHtml(ws.name) + '</span>'
     + '<span class="block text-[10px] text-gray-400 truncate">' + n + ' &middot; ' + escHtml(ws.tabs.map((tb) => tb.title || tb.url).join(', ')) + '</span>'
     + '</span>'
     + '<span class="hidden group-hover:flex items-center gap-0.5 bg-white/95 dark:bg-[#232c38]/95 rounded-full border border-gray-200/60 dark:border-white/10 shadow-md ps-1 pe-0.5 shrink-0">'
-    + '<button type="button" data-wstile="' + escHtml(ws.name) + ':restore" data-i18n-aria="ws_restore" aria-label="' + escHtml(t('ws_restore')) + '" class="w-6 h-6 rounded-full flex items-center justify-center text-gray-400 hover:text-google-blue transition-colors"><i class="fa-solid fa-expand text-[9px]"></i></button>'
     + '<button type="button" data-wstile="' + escHtml(ws.name) + ':rename" data-i18n-aria="ws_rename" aria-label="' + escHtml(t('ws_rename')) + '" class="w-6 h-6 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"><i class="fa-solid fa-pen text-[9px]"></i></button>'
     + '<button type="button" data-wstile="' + escHtml(ws.name) + ':del" data-i18n-aria="delete" aria-label="' + escHtml(t('delete')) + '" class="w-6 h-6 rounded-full flex items-center justify-center text-gray-400 hover:text-red-500 transition-colors"><i class="fa-solid fa-trash-can text-[9px]"></i></button>'
     + '</span>'
@@ -2309,45 +2419,353 @@ function wsNotify(msg) {
     };
     capture((snap) => { window.__gaidridPendingTabs = snap; saveCurrentTabs(''); });
   });
-  // Row actions: restore / rename / delete (delegated, survives re-renders).
+  // Row actions: rename / delete stay on their buttons; clicking the card
+  // itself restores its tabs. Both are delegated so re-renders keep working.
   if (list) {
     list.addEventListener('click', (e) => {
-      const el = e.target && e.target.closest ? e.target.closest('[data-wstile]') : null;
-      if (!el) return;
-      e.preventDefault();
-      e.stopPropagation();
-      const parts = (el.getAttribute('data-wstile') || '').split(':');
-      const name = parts.slice(0, -1).join(':');
-      const act = parts[parts.length - 1];
-      const ws = findWsByName(name);
-      if (!ws) return;
-      if (act === 'restore') {
-        openWorkspaceTabs(ws);
-      } else if (act === 'rename') {
-        openPromptModal(
-          { title: t('ws_rename'), value: ws.name, placeholder: t('ws_save_ph') },
-          (v) => {
-            const nm = workspaceName(v);
-            if (!nm || nm === ws.name) return;
-            const list2 = sanitizeWorkspaceList(wsList()).map((w) => (w.name === ws.name ? sanitizeWorkspace({ id: w.id, name: nm, tabs: w.tabs, savedAt: w.savedAt }) : w)).filter(Boolean);
-            state.workspaces = sanitizeWorkspaceList(list2);
-            renderWorkspaces();
-            if (window.GaidridSave) window.GaidridSave();
-          }
-        );
-      } else if (act === 'del') {
-        openConfirmModal(
-          t('ws_del_confirm').replace('{name}', ws.name),
-          t('delete'),
-          () => {
-            state.workspaces = sanitizeWorkspaceList(wsList()).filter((w) => w.name !== ws.name);
-            renderWorkspaces();
-            if (window.GaidridSave) window.GaidridSave();
-          }
-        );
+      const action = e.target && e.target.closest ? e.target.closest('[data-wstile]') : null;
+      if (action) {
+        e.preventDefault();
+        e.stopPropagation();
+        const parts = (action.getAttribute('data-wstile') || '').split(':');
+        const name = parts.slice(0, -1).join(':');
+        const act = parts[parts.length - 1];
+        const ws = findWsByName(name);
+        if (!ws) return;
+        if (act === 'rename') {
+          openPromptModal(
+            { title: t('ws_rename'), value: ws.name, placeholder: t('ws_save_ph') },
+            (v) => {
+              const nm = workspaceName(v);
+              if (!nm || nm === ws.name) return;
+              const list2 = sanitizeWorkspaceList(wsList()).map((w) => (w.name === ws.name ? sanitizeWorkspace({ id: w.id, name: nm, tabs: w.tabs, savedAt: w.savedAt }) : w)).filter(Boolean);
+              state.workspaces = sanitizeWorkspaceList(list2);
+              renderWorkspaces();
+              if (window.GaidridSave) window.GaidridSave();
+            }
+          );
+        } else if (act === 'del') {
+          openConfirmModal(
+            t('ws_del_confirm').replace('{name}', ws.name),
+            t('delete'),
+            () => {
+              state.workspaces = sanitizeWorkspaceList(wsList()).filter((w) => w.name !== ws.name);
+              renderWorkspaces();
+              if (window.GaidridSave) window.GaidridSave();
+            }
+          );
+        }
+        return;
       }
+      const card = e.target && e.target.closest ? e.target.closest('[data-ws-name]') : null;
+      if (!card) return;
+      const targetWs = findWsByName(card.getAttribute('data-ws-name'));
+      if (targetWs) openWorkspaceTabs(targetWs);
+    });
+    list.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const card = e.target && e.target.closest ? e.target.closest('[data-ws-name]') : null;
+      if (!card || e.target !== card) return;
+      e.preventDefault();
+      const targetWs = findWsByName(card.getAttribute('data-ws-name'));
+      if (targetWs) openWorkspaceTabs(targetWs);
     });
   }
+})();
+
+/* ---- Smart Tab Manager (Phase 2) -----------------------------------------
+   Pure decisions live in js/tab-manager.js; this controller owns the browser
+   side effects. chrome.tabs is touched ONLY after the existing 'tabs'
+   permission is confirmed by contains(); no permission is ever requested here
+   (the Settings toggle remains the sole opt-in). Workspace writes go through
+   the frozen window.Gaidrid bridge — no new bridge method, no new prefs key. */
+var gaidridTabManagerLoad = null;
+var gaidridTabManagerDetach = null;
+var gaidridTabManagerAttach = null;
+function openTabManager() {
+  if (typeof modalShow === 'function') modalShow('tabManagerModal');
+  if (typeof gaidridTabManagerAttach === 'function') gaidridTabManagerAttach();
+  if (typeof gaidridTabManagerLoad === 'function') gaidridTabManagerLoad();
+}
+function closeTabManager() {
+  if (typeof modalHide === 'function') modalHide('tabManagerModal');
+  if (typeof gaidridTabManagerDetach === 'function') gaidridTabManagerDetach();
+}
+(function gaidridTabManager() {
+  const $ = (id) => document.getElementById(id);
+  const modal = $('tabManagerModal');
+  if (!modal || typeof tabManagerViewModel !== 'function') return;
+  const ui = {
+    search: $('tmSearch'), group: $('tmGroupBtn'),
+    selectAll: $('tmSelectAllBtn'), clearSel: $('tmClearSelBtn'),
+    refresh: $('tmRefreshBtn'), close: $('tmCloseBtn'), settings: $('tmSettingsBtn'),
+    meta: $('tmMeta'), selectedLabel: $('tmSelectedLabel'), list: $('tmList'),
+    save: $('tmSaveBtn'), saveClose: $('tmSaveCloseBtn'), closeSel: $('tmCloseSelBtn')
+  };
+  const panels = {
+    loading: 'tmLoading', denied: 'tmDenied', error: 'tmError',
+    empty: 'tmEmpty', 'no-match': 'tmNoMatch', list: 'tmList'
+  };
+  let tabs = [];
+  let selected = [];
+  let query = '';
+  let group = false;
+  let seq = 0;
+  let phase = { loading: false, perm: 'unknown', permUnavailable: false, queryOk: null };
+  let listening = false;
+  let deb = null;
+
+  const bridge = () => (typeof window !== 'undefined' ? window.Gaidrid : null);
+  const translate = (k, vars) => { const g = bridge(); return g ? g.t(k, vars) : k; };
+  const notify = (msg) => { if (typeof wsNotify === 'function') wsNotify(msg); };
+  const isOpen = () => !modal.classList.contains('opacity-0');
+  const load = () => { if (typeof gaidridTabManagerLoad === 'function') gaidridTabManagerLoad(); };
+  const vmNow = () => tabManagerViewModel({ tabs: tabs, selected: selected, query: query, groupByDomain: group });
+
+  function queryTabs() {
+    return new Promise((resolve) => {
+      try {
+        if (typeof chrome === 'undefined' || !chrome.tabs || !chrome.tabs.query) {
+          resolve({ ok: false, unavailable: true, tabs: [] });
+          return;
+        }
+        chrome.tabs.query({}, (list) => {
+          if (chrome.runtime && chrome.runtime.lastError) { resolve({ ok: false, unavailable: false, tabs: [] }); return; }
+          resolve({ ok: true, unavailable: false, tabs: Array.isArray(list) ? list : [] });
+        });
+      } catch (e) { resolve({ ok: false, unavailable: true, tabs: [] }); }
+    });
+  }
+  function loadAfterPermissionCheck(requestSeq) {
+    if (requestSeq !== seq || !isOpen()) return;
+    phase.perm = bridge() ? bridge().perm('tabs') : 'unknown';
+    if (phase.perm !== 'granted') {
+      phase.loading = false;
+      tabs = [];
+      selected = [];
+      paint();
+      return;
+    }
+    queryTabs().then((res) => {
+      if (requestSeq !== seq || !isOpen()) return;
+      phase.loading = false;
+      phase.permUnavailable = !!res.unavailable;
+      phase.queryOk = res.ok;
+      tabs = res.tabs.map((tab, i) => tabMetadata(tab, i));
+      selected = reconcileSelection(selected, tabs);
+      paint();
+    });
+  }
+  gaidridTabManagerLoad = function () {
+    const mine = ++seq;
+    phase = { loading: true, perm: bridge() ? bridge().perm('tabs') : 'unknown', permUnavailable: false, queryOk: null };
+    paint();
+    const observed = typeof refreshPalettePerm === 'function' ? refreshPalettePerm('tabs') : Promise.resolve(null);
+    Promise.resolve(observed).then(() => loadAfterPermissionCheck(mine)).catch(() => {
+      if (mine !== seq || !isOpen()) return;
+      phase = { loading: false, perm: 'unknown', permUnavailable: true, queryOk: false };
+      paint();
+    });
+  };
+
+  function paint() {
+    const vm = vmNow();
+    selected = vm.selected;
+    const panel = tabManagerPanelState({
+      loading: phase.loading, perm: phase.perm, permUnavailable: phase.permUnavailable,
+      queryOk: phase.queryOk, total: vm.total, shown: vm.shown
+    });
+    Object.keys(panels).forEach((k) => {
+      const el = $(panels[k]);
+      if (el) el.classList.toggle('hidden', k !== panel);
+    });
+    if (ui.meta) ui.meta.textContent = (panel === 'list' || panel === 'no-match')
+      ? translate('tm_showing', { n: vm.shown, m: vm.total }) : '';
+    if (ui.group) {
+      ui.group.setAttribute('aria-pressed', group ? 'true' : 'false');
+      ui.group.classList.toggle('is-selected-neutral', group);
+    }
+    renderRows(vm, panel);
+    paintSelection();
+  }
+
+  function tabRowHTML(tab, vm, api) {
+    const title = tab.title || tab.hostname || tab.url || translate('tm_untitled');
+    const sub = tab.hostname || tab.url;
+    const fav = tab.favicon
+      ? '<img data-tm-fav src="' + api.esc(tab.favicon) + '" alt="" class="w-4 h-4 object-contain shrink-0">'
+      : '<i class="fa-solid fa-globe text-[11px] text-gray-400 w-4 text-center shrink-0"></i>';
+    const badges = [
+      tab.active ? '<span class="text-[10px] font-medium text-google-blue">' + api.esc(translate('tm_active')) + '</span>' : '',
+      vm.duplicateFlags[tab.key] ? '<span class="text-[10px] font-medium text-google-yellow">' + api.esc(translate('tm_duplicate')) + '</span>' : ''
+    ].filter(Boolean).join(' ');
+    return '<label class="flex items-center gap-2 px-3 py-2 rounded-xl bg-gray-50 dark:bg-white/[0.06] border border-gray-200 dark:border-white/10 hover:bg-gray-100 dark:hover:bg-white/10 cursor-pointer">'
+      + '<input type="checkbox" data-tm-key="' + api.esc(tab.key) + '"' + (vm.selected.indexOf(tab.key) !== -1 ? ' checked' : '') + ' class="w-4 h-4 shrink-0">'
+      + fav
+      + '<span class="flex-1 min-w-0"><span class="block text-xs font-medium text-gray-700 dark:text-gray-200 truncate">' + api.esc(title) + '</span>'
+      + '<span class="block text-[10px] text-gray-400 truncate">' + api.esc(sub) + '</span></span>'
+      + '<span class="flex items-center gap-1.5 shrink-0">' + badges + '</span>'
+      + '</label>';
+  }
+
+  function renderRows(vm, panel) {
+    if (!ui.list) return;
+    if (panel !== 'list') { ui.list.innerHTML = ''; return; }
+    const api = bridge();
+    const sections = vm.groups ? vm.groups : [{ domain: '', tabs: vm.visible }];
+    ui.list.innerHTML = sections.map((sec) => {
+      const head = vm.groups
+        ? '<div class="text-[10px] font-semibold uppercase tracking-wider text-gray-400 pt-1">' + api.esc(sec.domain || translate('tm_untitled')) + '</div>'
+        : '';
+      return head + sec.tabs.map((tab) => tabRowHTML(tab, vm, api)).join('');
+    }).join('');
+  }
+
+  // Selection-only repaint keeps checkbox focus intact during keyboard use.
+  function paintSelection() {
+    const chosen = new Set(vmNow().selected);
+    if (ui.selectedLabel) ui.selectedLabel.textContent = translate('tm_selected', { n: chosen.size });
+    if (!ui.list) return;
+    ui.list.querySelectorAll('input[data-tm-key]').forEach((cb) => {
+      const on = chosen.has(cb.getAttribute('data-tm-key'));
+      cb.checked = on;
+      const row = cb.closest('label');
+      if (row) row.classList.toggle('is-selected-neutral', on);
+    });
+  }
+
+  function requireSelection() {
+    if (selected.length) return true;
+    notify(translate('tm_select_first'));
+    return false;
+  }
+  function requirePermission() {
+    const g = bridge();
+    if (g && g.perm('tabs') === 'granted') return true;
+    load();
+    return false;
+  }
+  function askName(cb) {
+    if (typeof openPromptModal !== 'function') return;
+    openPromptModal({ title: translate('ws_save'), placeholder: translate('ws_save_ph'), value: '' }, (v) => {
+      if (!workspaceName(v)) { notify(translate('ws_name_required')); return; }
+      cb(v);
+    });
+  }
+  function saveWorkspaceSnapshot(name, onDone) {
+    const g = bridge();
+    if (!g) { onDone(null); return; }
+    const built = buildTabWorkspace(name, tabs, selected, { now: Date.now() });
+    if (!built.workspace) { notify(translate('tm_saved_none')); onDone(null); return; }
+    const list = (g.read('workspaces') || []).slice();
+    list.unshift(built.workspace);
+    if (g.patch({ workspaces: sanitizeWorkspaceList(list) }) !== true) {
+      notify(translate('tm_no_ws'));
+      onDone(null);
+      return;
+    }
+    g.save();
+    if (typeof renderWorkspaces === 'function') renderWorkspaces();
+    notify(translate('tm_save_done', { n: built.tabs.length, name: built.workspace.name }));
+    onDone({ ok: true, savedKeys: built.keys, skipped: built.skipped });
+  }
+  function closeTabs(keys) {
+    const g = bridge();
+    if (!g || g.perm('tabs') !== 'granted') return;
+    const ids = [];
+    keys.forEach((k) => {
+      const row = tabs.find((x) => x.key === k);
+      if (row && row.closeable) ids.push(row.id);
+    });
+    if (!ids.length) return;
+    try {
+      if (typeof chrome === 'undefined' || !chrome.tabs || !chrome.tabs.remove) return;
+      chrome.tabs.remove(ids, () => {
+        void (chrome.runtime && chrome.runtime.lastError);
+        notify(translate('tm_closed_done', { n: ids.length }));
+        load();
+      });
+    } catch (e) { notify(translate('tm_error')); }
+  }
+
+  // One shared handler reference makes add/removeListener symmetric.
+  const changeHandler = () => {
+    clearTimeout(deb);
+    deb = setTimeout(() => { if (isOpen()) load(); }, 180);
+  };
+  gaidridTabManagerAttach = function () {
+    if (listening || typeof chrome === 'undefined' || !chrome.tabs) return;
+    try {
+      chrome.tabs.onRemoved.addListener(changeHandler);
+      chrome.tabs.onUpdated.addListener(changeHandler);
+      chrome.tabs.onActivated.addListener(changeHandler);
+      listening = true;
+    } catch (e) {}
+  };
+  gaidridTabManagerDetach = function () {
+    clearTimeout(deb);
+    if (!listening) return;
+    try {
+      chrome.tabs.onRemoved.removeListener(changeHandler);
+      chrome.tabs.onUpdated.removeListener(changeHandler);
+      chrome.tabs.onActivated.removeListener(changeHandler);
+    } catch (e) {}
+    listening = false;
+  };
+
+  if ($('tabsBtn')) $('tabsBtn').addEventListener('click', openTabManager);
+  if (ui.close) ui.close.addEventListener('click', closeTabManager);
+  if (ui.refresh) ui.refresh.addEventListener('click', () => { if (isOpen()) load(); });
+  if (ui.settings) ui.settings.addEventListener('click', () => {
+    closeTabManager();
+    if (typeof clickBtn === 'function') clickBtn('settingsBtn');
+  });
+  if (ui.search) ui.search.addEventListener('input', () => { query = ui.search.value || ''; paint(); });
+  if (ui.group) ui.group.addEventListener('click', () => { group = !group; paint(); });
+  if (ui.selectAll) ui.selectAll.addEventListener('click', () => {
+    selected = selectTabs(selected, vmNow().visible.map((t) => t.key));
+    paintSelection();
+  });
+  if (ui.clearSel) ui.clearSel.addEventListener('click', () => { selected = []; paintSelection(); });
+  if (ui.list) {
+    ui.list.addEventListener('change', (e) => {
+      const cb = e.target && e.target.matches && e.target.matches('input[data-tm-key]') ? e.target : null;
+      if (!cb) return;
+      selected = toggleTabSelection(selected, cb.getAttribute('data-tm-key'));
+      paintSelection();
+    });
+    // Broken/missing favicons fall back to the globe glyph without inline JS.
+    ui.list.addEventListener('error', (e) => {
+      const img = e.target && e.target.matches && e.target.matches('img[data-tm-fav]') ? e.target : null;
+      if (!img || !img.parentNode) return;
+      const i = document.createElement('i');
+      i.className = 'fa-solid fa-globe text-[11px] text-gray-400 w-4 text-center shrink-0';
+      img.parentNode.replaceChild(i, img);
+    }, true);
+  }
+  if (ui.save) ui.save.addEventListener('click', () => {
+    if (!requireSelection() || !requirePermission()) return;
+    askName((name) => saveWorkspaceSnapshot(name, () => {}));
+  });
+  if (ui.saveClose) ui.saveClose.addEventListener('click', () => {
+    if (!requireSelection() || !requirePermission()) return;
+    const g = bridge();
+    const keys = selected.slice();
+    askName((name) => {
+      g.confirm(translate('tm_save_close_confirm', { n: keys.length, name: name }), () => {
+        saveWorkspaceSnapshot(name, (saved) => {
+          const decision = tabCloseDecision(saved, keys);
+          if (decision.reason === 'ready') closeTabs(decision.close);
+        });
+      });
+    });
+  });
+  if (ui.closeSel) ui.closeSel.addEventListener('click', () => {
+    if (!requireSelection() || !requirePermission()) return;
+    const g = bridge();
+    const keys = selected.slice();
+    g.confirm(translate('tm_close_confirm', { n: keys.length }), () => closeTabs(keys));
+  });
 })();
 
 /* ---- Daily dashboard (opt-in; reads local data only, never fetches) ------ */
@@ -2388,14 +2806,34 @@ function renderDashboard() {
   });
 })();
 
-function closeNotes() { const m = document.getElementById('notesModal'); if (m) m.classList.add('opacity-0', 'pointer-events-none'); }
+function closeNotes() { modalHide('notesModal'); }
 function openNotes() { syncNotesArea(); modalShow('notesModal'); }
 function syncNotesArea() {
   const na = document.getElementById('notesArea');
   if (na && (state.notes || '') !== na.value) na.value = state.notes || '';
 }
-function showOnboarding() { const m = document.getElementById('onboardModal'); if (m) m.classList.remove('opacity-0', 'pointer-events-none'); }
-function hideOnboarding() { const m = document.getElementById('onboardModal'); if (m) m.classList.add('opacity-0', 'pointer-events-none'); }
+function showOnboarding() { modalShow('onboardModal'); }
+function hideOnboarding() { modalHide('onboardModal'); }
+function onboardingIsOpen() {
+  const m = document.getElementById('onboardModal');
+  return !!(m && !m.classList.contains('opacity-0') && !m.hasAttribute('inert'));
+}
+// Shared by Get Started, backdrop and Escape. The dialog is closed only after
+// the installation-local completion write has succeeded.
+function finishOnboarding(onSuccess) {
+  const api = window.GaidridOnboarding;
+  if (!api || typeof api.complete !== 'function') {
+    console.warn('[Gaidrid] onboarding completion API unavailable');
+    return;
+  }
+  api.complete().then(() => {
+    hideOnboarding();
+    if (typeof onSuccess === 'function') onSuccess();
+  }).catch((err) => {
+    // No UI change: the dialog stays open and the user can retry.
+    console.warn('[Gaidrid] onboarding completion failed:', err);
+  });
+}
 
 (function gaidridFeatures() {
   const showTopBtn = document.getElementById('showTopBtn');
@@ -2450,7 +2888,10 @@ function hideOnboarding() { const m = document.getElementById('onboardModal'); i
   }
 
   const od = document.getElementById('onboardDoneBtn');
-  if (od) od.addEventListener('click', () => { hideOnboarding(); if (window.GaidridSave) window.GaidridSave(); searchInput.focus(); });
+  if (od) od.addEventListener('click', () => finishOnboarding(() => {
+    if (window.GaidridSave) window.GaidridSave();
+    searchInput.focus();
+  }));
 })();
 
 /* ---- Splash screen: hide after load (click skips, failsafe removes) ---- */
@@ -2788,7 +3229,12 @@ function paintThemeSeg() {
 
   const seg = (id, mode) => {
     const b = document.getElementById(id);
-    if (b) b.addEventListener('click', () => { state.themeMode = mode; applyTheme(); paintThemeSeg(); });
+    if (b) b.addEventListener('click', () => {
+      state.themeMode = mode;
+      applyTheme();
+      paintThemeSeg();
+      if (window.GaidridSave) window.GaidridSave();
+    });
   };
   seg('themeLight', 'light');
   seg('themeDark', 'dark');
@@ -3023,16 +3469,12 @@ function openPalette() {
   const m = document.getElementById('paletteModal');
   const input = document.getElementById('paletteInput');
   if (!m || !input) return;
-  m.classList.remove('opacity-0', 'pointer-events-none');
   input.value = '';
   renderPalette('');
-  setTimeout(() => { try { input.focus(); } catch (e) {} }, 30);
+  modalShow('paletteModal');
   checkPalettePerm();
 }
-function closePalette() {
-  const m = document.getElementById('paletteModal');
-  if (m) m.classList.add('opacity-0', 'pointer-events-none');
-}
+function closePalette() { modalHide('paletteModal'); }
 function clickBtn(id) {
   const b = document.getElementById(id);
   if (b) b.click();
@@ -3067,7 +3509,8 @@ function paletteActionGroups() {
       group: 'quick', label: t('pal_gr_quick'), icon: 'fa-solid fa-gear',
       rows: [
         { kind: 'action', icon: 'fa-solid fa-gear', label: t('pal_act_settings'), sub: t('pal_sub_settings'), run: () => clickBtn('settingsBtn') },
-        { kind: 'action', icon: 'fa-solid fa-circle-half-stroke', label: t('pal_act_theme'), sub: t('pal_sub_theme'), run: () => cycleTheme() }
+        { kind: 'action', icon: 'fa-solid fa-circle-half-stroke', label: t('pal_act_theme'), sub: t('pal_sub_theme'), run: () => cycleTheme() },
+        { kind: 'action', icon: 'fa-solid fa-layer-group', label: t('pal_act_tabs'), sub: t('pal_sub_tabs'), run: () => openTabManager() }
       ]
     },
     {
@@ -3122,7 +3565,7 @@ async function renderPalette(q) {
   const seq = ++palSeq;
   const needle = String(q || '').trim().toLowerCase();
   palQuery = needle;
-  // Browser data is read only when the optional permission is already
+  // Each browser source is read only when ITS optional permission is already
   // granted. Palette open never prompts; activation lives in Settings.
   const actions = [];
   paletteActionGroups().forEach((g) => {
@@ -3131,7 +3574,7 @@ async function renderPalette(q) {
   });
   let tabs = [];
   let marks = [];
-  if (state.palettePerm === 'granted') {
+  if (palPerms.tabs === 'granted') {
     try {
       if (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.query) {
         tabs = await new Promise((res) => {
@@ -3140,8 +3583,10 @@ async function renderPalette(q) {
         });
       }
     } catch (e) {}
+  }
+  if (palPerms.bookmarks === 'granted' && needle) {
     try {
-      if (needle && typeof chrome !== 'undefined' && chrome.bookmarks && chrome.bookmarks.search) {
+      if (typeof chrome !== 'undefined' && chrome.bookmarks && chrome.bookmarks.search) {
         marks = await new Promise((res) => {
           try { chrome.bookmarks.search(needle, (ms) => { void (chrome.runtime && chrome.runtime.lastError); res(ms || []); }); }
           catch (e) { res([]); }
@@ -3150,7 +3595,8 @@ async function renderPalette(q) {
     } catch (e) {}
   }
   const groups = paletteGroups(actions, {
-    perm: state.palettePerm, needle: needle, tabs: tabs, bookmarks: marks,
+    tabsPerm: palPerms.tabs, bookmarksPerm: palPerms.bookmarks,
+    needle: needle, tabs: tabs, bookmarks: marks,
     tabsTitle: t('pal_tabs'), bookmarksTitle: t('pal_bookmarks')
   });
   groups.forEach((g) => g.rows.forEach((r) => {
@@ -3227,54 +3673,116 @@ function runPalette(i) {
   closePalette();
   try { r.run(); } catch (e) {}
 }
-// Palette open only observes permissions. It never calls request() — the
-// user opts in explicitly from Settings (palPermBtn).
+// contains() is the only source of truth. Failures and missing APIs are
+// treated as "not granted" so a mirror can never report false access.
+function containsPalettePerm(permission) {
+  return new Promise((res) => {
+    try {
+      if (typeof chrome === 'undefined' || !chrome.permissions || !chrome.permissions.contains) { res(false); return; }
+      chrome.permissions.contains({ permissions: [permission] }, (has) => {
+        res(!chrome.runtime || !chrome.runtime.lastError ? !!has : false);
+      });
+    } catch (e) { res(false); }
+  });
+}
+
+// Update the deprecated 2.3.x field from CONFIRMED contains() results only.
+// It is never read back into 2.4.0 permission state.
+function syncLegacyPalettePerm(opts) {
+  const next = permSync.snapshot();
+  if (next === state.palettePerm) return;
+  state.palettePerm = next;
+  // During a backup import the single post-success save is the only allowed
+  // persistence operation; callers pass noSave to avoid an early queued write.
+  if (!(opts && opts.noSave) && window.GaidridSave) window.GaidridSave();
+}
+
+function repaintPalettePerms() {
+  if (typeof syncSettingsUI === 'function') syncSettingsUI();
+  const input = document.getElementById('paletteInput');
+  if (input && paletteOpen()) renderPalette(input.value);
+}
+
+// One permission, re-observed via contains(). Stale async results carry
+// applied:false and are ignored, so they cannot overwrite newer state.
+function refreshPalettePerm(name) {
+  return permSync.observe(name, containsPalettePerm).then((r) => {
+    if (!r.applied) return r;
+    const next = palettePermAfterCheck(r.has);
+    const changed = palPerms[name] !== next;
+    palPerms[name] = next;
+    syncLegacyPalettePerm();
+    if (changed) repaintPalettePerms();
+    return r;
+  });
+}
+
+// Palette open (and startup) only OBSERVES permissions — no request() here.
 function checkPalettePerm() {
-  try {
-    if (typeof chrome === 'undefined' || !chrome.permissions || !chrome.permissions.contains) return;
-    chrome.permissions.contains({ permissions: ['tabs', 'bookmarks'] }, (has) => {
-      void (chrome.runtime && chrome.runtime.lastError);
-      const next = palettePermAfterCheck(!!has);
-      if (next === state.palettePerm) return;
-      state.palettePerm = next;
-      if (typeof syncSettingsUI === 'function') syncSettingsUI();
-      const input = document.getElementById('paletteInput');
-      if (input && paletteOpen()) renderPalette(input.value);
+  refreshPalettePerm('tabs');
+  refreshPalettePerm('bookmarks');
+}
+
+// Called by applyImportedPrefs(): an imported palettePerm is untrusted. Reset
+// observations synchronously (mirror becomes 'unknown' immediately), then
+// re-check both permissions independently. Export can never see stale data.
+function refreshPalettePermsAfterImport(opts) {
+  const noSave = !!(opts && opts.noSave);
+  const pending = permSync.refreshAll(containsPalettePerm);
+  syncLegacyPalettePerm({ noSave: noSave });
+  return pending.then(() => {
+    ['tabs', 'bookmarks'].forEach((name) => {
+      const has = permSync.observed()[name];
+      if (has !== null) palPerms[name] = palettePermAfterCheck(has);
     });
-  } catch (e) {}
+    syncLegacyPalettePerm({ noSave: noSave });
+    repaintPalettePerms();
+    return permSync.snapshot();
+  });
 }
 (function gaidridPalette() {
   const input = document.getElementById('paletteInput');
   if (!input) return;
   const list = document.getElementById('paletteList');
-  // Explicit opt-in for browser-data rows. Never requested on palette open.
-  const pb = document.getElementById('palPermBtn');
-  if (pb) pb.addEventListener('click', () => {
-    const paint = (on) => {
-      paintToggle(pb, document.getElementById('palPermCircle'), on);
-      if (typeof syncSettingsUI === 'function') syncSettingsUI();
-      if (window.GaidridSave) window.GaidridSave();
-      if (paletteOpen()) renderPalette(input.value);
-    };
-    if (state.palettePerm === 'granted') {
-      state.palettePerm = 'denied';
+  // Two independent opt-ins. Each activation touches exactly ONE permission.
+  const bindPermToggle = (btnId, circleId, name) => {
+    const btn = document.getElementById(btnId);
+    if (!btn) return;
+    const permission = palettePermForToggle(name);
+    btn.addEventListener('click', () => {
+      if (!permission) return;
+      const repaint = () => {
+        if (typeof syncSettingsUI === 'function') syncSettingsUI();
+        if (paletteOpen()) renderPalette(input.value);
+      };
+      if (palPerms[name] === 'granted') {
+        try {
+          if (chrome.permissions && chrome.permissions.remove) {
+            chrome.permissions.remove({ permissions: [permission] }, () => {
+              void (chrome.runtime && chrome.runtime.lastError);
+              refreshPalettePerm(name);
+              repaint();
+            });
+            return;
+          }
+        } catch (e) {}
+        refreshPalettePerm(name);
+        repaint();
+        return;
+      }
       try {
-        if (chrome.permissions && chrome.permissions.remove) {
-          chrome.permissions.remove({ permissions: ['tabs', 'bookmarks'] }, () => { void (chrome.runtime && chrome.runtime.lastError); });
-        }
+        if (typeof chrome === 'undefined' || !chrome.permissions || !chrome.permissions.request) return;
+        chrome.permissions.request({ permissions: [permission] }, () => {
+          void (chrome.runtime && chrome.runtime.lastError);
+          // The request result is not treated as state; contains() decides.
+          refreshPalettePerm(name);
+          repaint();
+        });
       } catch (e) {}
-      paint(false);
-      return;
-    }
-    try {
-      if (typeof chrome === 'undefined' || !chrome.permissions || !chrome.permissions.request) return;
-      chrome.permissions.request({ permissions: ['tabs', 'bookmarks'] }, (ok) => {
-        void (chrome.runtime && chrome.runtime.lastError);
-        state.palettePerm = ok ? 'granted' : 'denied';
-        paint(!!ok);
-      });
-    } catch (e) {}
-  });
+    });
+  };
+  bindPermToggle('palTabsBtn', 'palTabsCircle', 'tabs');
+  bindPermToggle('palBookmarksBtn', 'palBookmarksCircle', 'bookmarks');
   let deb = null;
   // Mouse takes over from keyboard: avoids two highlighted rows at once.
   if (list) list.addEventListener('mousemove', () => {
@@ -3295,23 +3803,17 @@ function checkPalettePerm() {
       e.preventDefault();
       if (palActive >= 0) runPalette(palActive);
       else { const q = input.value.trim(); if (q) { closePalette(); doPaletteSearch(q); } }
-    } else if (e.key === 'Escape') {
-      closePalette();
     }
   });
 })();
 
 /* ---- Tasks: tiny todo list linked to the focus timer ---- */
 function openTasks() {
-  const m = document.getElementById('tasksModal');
-  if (!m) return;
-  m.classList.remove('opacity-0', 'pointer-events-none');
+  if (!document.getElementById('tasksModal')) return;
+  modalShow('tasksModal');
   paintTasks();
 }
-function closeTasks() {
-  const m = document.getElementById('tasksModal');
-  if (m) m.classList.add('opacity-0', 'pointer-events-none');
-}
+function closeTasks() { modalHide('tasksModal'); }
 function taskList() {
   return Array.isArray(state.tasks) ? state.tasks : [];
 }
@@ -3532,13 +4034,12 @@ function paintPomoStats() {
 
 /* ---- Pomodoro modal wiring ---- */
 function openPomo() {
-  const m = document.getElementById('pomoModal');
-  if (!m) return;
-  m.classList.remove('opacity-0', 'pointer-events-none');
+  if (!document.getElementById('pomoModal')) return;
+  modalShow('pomoModal');
   paintPomoStats();
   paintPomoTaskSelect();
 }
-function closePomo() { const m = document.getElementById('pomoModal'); if (m) m.classList.add('opacity-0', 'pointer-events-none'); }
+function closePomo() { modalHide('pomoModal'); }
 (function gaidridPomo() {
   const b = document.getElementById('pomoBtn');
   if (b) b.addEventListener('click', openPomo);
@@ -3560,7 +4061,8 @@ function closePomo() { const m = document.getElementById('pomoModal'); if (m) m.
     ['paletteModal', closePalette],
     ['aboutModal', closeAbout],
     ['promptModal', closePromptModal],
-    ['confirmModal', closeConfirmModal]
+    ['confirmModal', closeConfirmModal],
+    ['tabManagerModal', closeTabManager]
   ];
   pairs.forEach(([id, fn]) => {
     const m = document.getElementById(id);
@@ -3568,37 +4070,72 @@ function closePomo() { const m = document.getElementById('pomoModal'); if (m) m.
   });
   const ob = document.getElementById('onboardModal');
   if (ob) ob.addEventListener('click', (e) => {
-    if (e.target === ob) { hideOnboarding(); if (window.GaidridSave) window.GaidridSave(); }
+    if (e.target === ob) finishOnboarding(() => { if (window.GaidridSave) window.GaidridSave(); });
   });
 })();
 
 /* ---- Backup (collapsible section): export / import JSON ---- */
 function collectExport() {
+  // The legacy mirror is derived from live permission observations at export
+  // time — never from a value restored by a backup import. If a refresh is
+  // still pending, snapshot() is 'unknown', never a false 'granted'.
+  const safe = permSync.snapshot();
+  if (state.palettePerm !== safe) {
+    state.palettePerm = safe;
+    if (window.GaidridSave) window.GaidridSave();
+  }
+  const prefs = window.GaidridCollect ? backupSafePalettePerm(window.GaidridCollect(), safe)
+    : backupSafePalettePerm({}, safe);
   return {
     app: 'Gaidrid', kind: 'newtab-backup', version: 1,
     exportedAt: new Date().toISOString(),
-    // ponytail: derive from the live collect() so new prefs can never go stale here
-    prefs: window.GaidridCollect ? window.GaidridCollect() : {}
+    prefs: prefs
   };
 }
-function applyImportedPrefs(prefs) {
-  const live = { tempC: state.tempC, weatherCode: state.weatherCode, isDay: state.isDay };
-  Object.assign(state, prefs, live);
-  if (typeof sanitizeWorkspaceList === 'function') state.workspaces = sanitizeWorkspaceList(state.workspaces);
-  migrateSportsFavs();
-  if (!state.themeMode && typeof prefs.dark === 'boolean') state.themeMode = prefs.dark ? 'dark' : 'light';
-  applyTheme();
-  applyBgStyle();
-  if (state.searchEngine && engineConfig[state.searchEngine]) setSearchEngine(state.searchEngine, true);
-  if (state.searchMode) setSearchMode(state.searchMode, true);
-  if (typeof renderApps === 'function') renderApps();
-  syncSettingsUI();
-  renderTopSites();
-  fetchLiveWeather(state.weatherLocation || 'Cairo');
-  refreshSportsHome();
-  refreshNewsHome();
-  if (typeof applyI18n === 'function') applyI18n();
-  if (window.GaidridSave) window.GaidridSave();
+// Import is validated and normalized by js/backup.js BEFORE state is touched.
+// Only the strict BACKUP_STATE_FIELDS allowlist can enter `state`; permission
+// mirrors, derived theme flags and live weather stay under app control.
+function applyImportedPrefs(data) {
+  return backupApplyImport({
+    data: data,
+    state: state,
+    apply: () => {
+      if (typeof sanitizeWorkspaceList === 'function') state.workspaces = sanitizeWorkspaceList(state.workspaces);
+      migrateSportsFavs();
+      applyTheme();
+      applyBgStyle();
+      if (state.searchEngine && engineConfig[state.searchEngine]) setSearchEngine(state.searchEngine, true);
+      if (state.searchMode) setSearchMode(state.searchMode, true);
+      // Render-time validation rejects legacy FA icons, so translate them to
+      // their Iconify identities before the first post-import render.
+      if (typeof migrateTileIcons === 'function') migrateTileIcons();
+      if (typeof renderApps === 'function') renderApps();
+      syncSettingsUI();
+      renderTopSites();
+      if (typeof applyI18n === 'function') applyI18n();
+    },
+    // Irreversible side effects start only after the failure-prone phase above
+    // succeeded. An imported palettePerm is stale data, not permission evidence:
+    // re-observe both permissions with save suppressed so the single save below
+    // is the only persistence operation this import queues.
+    onSuccess: () => {
+      fetchLiveWeather(state.weatherLocation || 'Cairo');
+      refreshSportsHome();
+      refreshNewsHome();
+      refreshPalettePermsAfterImport({ noSave: true });
+    },
+    restore: () => {
+      // Best-effort UI reset from the restored state. backupApplyImport()
+      // reports a recovery failure explicitly if this also throws.
+      if (typeof applyTheme === 'function') applyTheme();
+      if (typeof applyBgStyle === 'function') applyBgStyle();
+      if (typeof applyI18n === 'function') applyI18n();
+      if (typeof renderApps === 'function') renderApps();
+      syncSettingsUI();
+      renderTopSites();
+    },
+    persist: () => { if (window.GaidridSave) window.GaidridSave(); }
+  });
 }
 (function gaidridBackup() {
   const exp = document.getElementById('exportBtn');
@@ -3624,13 +4161,31 @@ function applyImportedPrefs(prefs) {
       if (!f) return;
       const rd = new FileReader();
       rd.onload = () => {
+        let data = null;
+        let result = null;
         try {
-          const data = JSON.parse(rd.result);
-          if (!data || data.app !== 'Gaidrid' || !data.prefs) throw new Error('bad file');
-          if (typeof data.version === 'number' && data.version > 1) throw new Error('newer backup format');
-          applyImportedPrefs(data.prefs);
-          say(t('backup_imported') + (data.exportedAt || 'file'));
-        } catch (e) { say(t('backup_invalid')); }
+          data = JSON.parse(rd.result);
+          result = applyImportedPrefs(data);
+        } catch (e) {
+          result = { ok: false, reason: String((e && e.message) || e) };
+        }
+        if (result && result.ok) {
+          const report = backupReportText(result.report);
+          // The save is debounced and unconfirmed: state "queued", never
+          // "saved". English-only detail keeps this task within i18n scope.
+          const saveNote = result.saveQueued ? ' · save queued' : ' · save not queued';
+          const sideNote = result.sideEffectError ? ' · ' + result.sideEffectError : '';
+          say(t('backup_imported') + ((data && data.exportedAt) || 'file')
+            + (report ? ' · ' + report : '') + saveNote + sideNote);
+        } else {
+          const reason = (result && result.reason) || 'bad file';
+          if (result && result.recoveryError) {
+            console.warn('Gaidrid import UI recovery failed:', result.recoveryError);
+            say(t('backup_invalid') + ' · ' + reason + ' · reload recommended');
+          } else {
+            say(t('backup_invalid') + ' · ' + reason);
+          }
+        }
         file.value = '';
       };
       rd.readAsText(f);
@@ -3760,7 +4315,7 @@ function gaidridTyping() {
   return !!ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.isContentEditable);
 }
 function gaidridModalOpen() {
-  const ids = ['settingsModal', 'addAppModal', 'voiceModal', 'notesModal', 'pomoModal', 'aboutModal', 'onboardModal', 'tasksModal', 'paletteModal', 'sportsModal', 'newsModal', 'promptModal', 'confirmModal'];
+  const ids = ['settingsModal', 'addAppModal', 'voiceModal', 'notesModal', 'pomoModal', 'aboutModal', 'onboardModal', 'tasksModal', 'paletteModal', 'sportsModal', 'newsModal', 'promptModal', 'confirmModal', 'tabManagerModal'];
   for (const id of ids) {
     const m = document.getElementById(id);
     if (m && !m.classList.contains('opacity-0')) return true;
@@ -3769,31 +4324,11 @@ function gaidridModalOpen() {
   return false;
 }
 
-/* ---- One-time tile upgrade: stale FA approximations -> real brand marks ---- */
+/* ---- One-time tile upgrade: stale FA approximations -> real brand marks ----
+   The mapping itself is the pure migrateShortcutIcons() helper in js/prefs.js;
+   this wrapper keeps the app.js call site and state ownership unchanged. */
 function migrateTileIcons() {
-  const gray = 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-100';
-  const map = {
-    '4': { old: 'fa-solid fa-robot', icon: 'iconify:simple-icons:openai' },
-    '5': { old: 'fa-solid fa-book', icon: 'iconify:simple-icons:wikipedia' },
-    '7': { old: 'fa-solid fa-film', icon: 'iconify:simple-icons:netflix' },
-    '11': { old: 'fa-solid fa-file-pen', icon: 'iconify:simple-icons:notion' }
-  };
-  let changed = false;
-  (state.apps || []).forEach((a) => {
-    const m = map[a.id];
-    if (m && (a.icon || '').trim() === m.old) {
-      a.icon = m.icon;
-      a.color = gray;
-      changed = true;
-    }
-    // Old saves stored the blue tile color as the accent-driven token; pin it to
-    // the fixed brand blue so a saved tile color never follows the accent.
-    if (typeof a.color === 'string' && a.color.indexOf('text-google-blue') !== -1) {
-      a.color = a.color.split('text-google-blue').join('text-[#1a73e8]');
-      changed = true;
-    }
-  });
-  return changed;
+  return migrateShortcutIcons(state.apps);
 }
 
 /* ---- Card 3-dots menu (single delegated handler survives re-renders) ---- */
@@ -3906,16 +4441,14 @@ function sportsOpen() {
   return !!(m && !m.classList.contains('opacity-0'));
 }
 function openSports(dayOff) {
-  const m = document.getElementById('sportsModal');
-  if (m) m.classList.remove('opacity-0', 'pointer-events-none');
+  modalShow('sportsModal');
   state.sportsDay = (typeof dayOff === 'number') ? Math.max(-7, Math.min(7, dayOff)) : 0;
   fetchSports();
   if (!sportsTimer) sportsTimer = setInterval(() => { if (sportsOpen() && state.sportsAuto !== false && !document.hidden) fetchSports(); }, 60000);
 }
 function closeSports() {
   const was = sportsOpen();
-  const m = document.getElementById('sportsModal');
-  if (m) m.classList.add('opacity-0', 'pointer-events-none');
+  modalHide('sportsModal');
   if (was) refreshSportsHome();
 }
 function paintSportsTabs() {
@@ -4360,15 +4893,13 @@ function showNewsList() {
   if (fw) fw.classList.remove('hidden');
 }
 function openNews() {
-  const m = document.getElementById('newsModal');
-  if (m) m.classList.remove('opacity-0', 'pointer-events-none');
+  modalShow('newsModal');
   if (newsView === 'list') fetchNews();
   if (!newsTimer) newsTimer = setInterval(() => { if (newsOpen() && newsView === 'list' && state.newsAuto !== false && !document.hidden) fetchNews(); }, 60000);
 }
 function closeNews() {
   const was = newsOpen();
-  const m = document.getElementById('newsModal');
-  if (m) m.classList.add('opacity-0', 'pointer-events-none');
+  modalHide('newsModal');
   if (was) refreshNewsHome();
 }
 /* ---- News home extra: unread badge (same idea as the sports live badge) ----
@@ -5127,3 +5658,67 @@ function sportsMetaStorePut(leagueKey, fresh) {
     } catch (e) {}
   }).catch(() => {});
 }
+
+/* ---- Narrow feature-module bridge (js/bridge.js) ----------------------
+   Only the keys and operations future modules actually need. No state
+   object, no chrome handle, no arbitrary mutation path. The bridge itself
+   freezes the API and enforces the whitelist on read/patch. */
+(function gaidridBridge() {
+  if (typeof createBridge !== 'function') return;
+  const bridgeKeys = Object.freeze([
+    'profilesCustom', 'activeProfile', 'profileSnapshot', 'dashboardWidgets',
+    'workspaces', 'notes', 'tasks', 'sectionOrder',
+    'showClock', 'showSearch', 'showQuote', 'showTopSites', 'showBookmarks', 'showWorkspaces', 'showDashboard'
+  ]);
+  const adapter = {
+    read: (key) => state[key],
+    patch: (p) => {
+      Object.assign(state, p);
+      if (typeof paintSections === 'function') paintSections();
+      if (window.GaidridSave) window.GaidridSave();
+      return true;
+    },
+    save: () => { if (window.GaidridSave) window.GaidridSave(); },
+    t: (key) => t(key),
+    esc: (s) => escHtml(s),
+    confirm: (message, onOk) => openConfirmModal(message, t('ok'), onOk),
+    toast: (message) => wsNotify(message),
+    modal: (id, open) => { if (open) modalShow(id); else modalHide(id); },
+    navTo: (url) => {
+      try {
+        if (/[?&]sidepanel=1/.test(location.search)) window.open(url, '_blank', 'noopener');
+        else window.location.href = url;
+      } catch (e) {}
+    },
+    // Read-only; installation-local permission state is never persisted.
+    perm: (name) => (name === 'tabs' ? palPerms.tabs : (name === 'bookmarks' ? palPerms.bookmarks : 'unknown'))
+  };
+  window.Gaidrid = createBridge(adapter, bridgeKeys);
+})();
+
+/* Open Field: the widget region fades only where more content can be
+   scrolled. At either extreme the edge fade collapses so the first or last
+   widget is fully visible. Presentation only; no feature state is touched. */
+(function () {
+  const box = document.getElementById('ofLower');
+  if (!box) return;
+  const up = document.getElementById('ofScrollUp');
+  const down = document.getElementById('ofScrollDown');
+  const sync = () => {
+    const max = box.scrollHeight - box.clientHeight;
+    const atTop = box.scrollTop <= 1;
+    const atBottom = max <= 1 || box.scrollTop >= max - 1;
+    box.classList.toggle('of-at-top', atTop);
+    box.classList.toggle('of-at-bottom', atBottom);
+    if (up) up.classList.toggle('is-visible', max > 1 && !atTop);
+    if (down) down.classList.toggle('is-visible', max > 1 && !atBottom);
+  };
+  box.addEventListener('scroll', sync, { passive: true });
+  window.addEventListener('resize', sync, { passive: true });
+  // Widgets are rendered after this script runs; resync whenever their DOM
+  // changes so the indicators reflect the real scrollable range immediately.
+  if (typeof MutationObserver !== 'undefined') {
+    new MutationObserver(sync).observe(box, { childList: true, subtree: true });
+  }
+  sync();
+})();

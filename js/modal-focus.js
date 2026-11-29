@@ -1,0 +1,136 @@
+// js/modal-focus.js — visibility and focus lifecycle for every aria-modal dialog.
+// Loaded before app.js; all dialog markup is already parsed at this point.
+// Closed dialogs are inert so keyboard and assistive technology cannot reach
+// them, while the existing opacity classes are kept for the visual transition.
+(function () {
+  const FOCUSABLE = 'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])';
+  const stack = [];
+  let listening = false;
+
+  function dialogs() {
+    return Array.prototype.slice.call(
+      document.querySelectorAll('[role="dialog"][aria-modal="true"]')
+    );
+  }
+
+  function isFocusable(el) {
+    if (!el || !el.isConnected || el.disabled) return false;
+    if (el.closest('[inert], [hidden], [aria-hidden="true"]')) return false;
+    if (!el.getClientRects().length) return false;
+    return el.matches(FOCUSABLE);
+  }
+
+  function focusables(dialog) {
+    return Array.prototype.slice.call(dialog.querySelectorAll(FOCUSABLE)).filter(isFocusable);
+  }
+
+  function initialTarget(dialog) {
+    const preferred = dialog.querySelector('[data-initial-focus]');
+    if (isFocusable(preferred)) return preferred;
+    return focusables(dialog)[0] || dialog;
+  }
+
+  function markClosed(dialog) {
+    dialog.setAttribute('inert', '');
+    dialog.setAttribute('aria-hidden', 'true');
+    dialog.classList.add('opacity-0', 'pointer-events-none');
+  }
+
+  function markOpen(dialog) {
+    dialog.removeAttribute('inert');
+    dialog.removeAttribute('aria-hidden');
+    dialog.classList.remove('opacity-0', 'pointer-events-none');
+  }
+
+  function captureTrigger(dialog) {
+    const active = document.activeElement;
+    if (active && active !== document.body && active.isConnected && !dialog.contains(active)) return active;
+    return document.getElementById('searchInput') || null;
+  }
+
+  function focus(el) {
+    if (el && typeof el.focus === 'function') el.focus();
+  }
+
+  function open(dialogId) {
+    const dialog = document.getElementById(dialogId);
+    if (!dialog || stack.some((e) => e.id === dialogId)) return false;
+    const trigger = captureTrigger(dialog);
+    const parent = stack[stack.length - 1];
+    if (parent) {
+      parent.lastFocus = trigger && parent.dialog.contains(trigger) ? trigger : initialTarget(parent.dialog);
+      markClosed(parent.dialog);
+    }
+    markOpen(dialog);
+    stack.push({ id: dialogId, dialog: dialog, trigger: trigger, parent: parent, lastFocus: null });
+    focus(initialTarget(dialog));
+    return true;
+  }
+
+  function close(dialogId) {
+    const idx = stack.findIndex((e) => e.id === dialogId);
+    if (idx < 0) {
+      const dialog = document.getElementById(dialogId);
+      if (dialog) markClosed(dialog);
+      return false;
+    }
+    const entry = stack.splice(idx, 1)[0];
+    markClosed(entry.dialog);
+    const parent = stack[stack.length - 1];
+    if (parent) {
+      markOpen(parent.dialog);
+      focus(parent.lastFocus || initialTarget(parent.dialog));
+    } else {
+      const fallback = document.getElementById('searchInput');
+      const target = entry.trigger && entry.trigger.isConnected && isFocusable(entry.trigger)
+        ? entry.trigger : fallback;
+      focus(target);
+    }
+    return true;
+  }
+
+  function closeTop() {
+    const top = stack[stack.length - 1];
+    return top ? close(top.id) : false;
+  }
+
+  function onKeydown(e) {
+    const top = stack[stack.length - 1];
+    if (!top) return;
+    if (e.key !== 'Tab') return;
+    const items = focusables(top.dialog);
+    if (!items.length) {
+      e.preventDefault();
+      focus(top.dialog);
+      return;
+    }
+    const first = items[0];
+    const last = items[items.length - 1];
+    const active = document.activeElement;
+    if (e.shiftKey && (active === first || !top.dialog.contains(active))) {
+      e.preventDefault();
+      focus(last);
+    } else if (!e.shiftKey && (active === last || !top.dialog.contains(active))) {
+      e.preventDefault();
+      focus(first);
+    }
+  }
+
+  function init() {
+    if (listening) return;
+    listening = true;
+    dialogs().forEach(markClosed);
+    document.addEventListener('keydown', onKeydown, true);
+  }
+
+  init();
+  globalThis.GaidridModals = Object.freeze({
+    open: open,
+    close: close,
+    closeTop: closeTop,
+    focusables: focusables,
+    initialTarget: initialTarget,
+    isOpen: (id) => stack.some((e) => e.id === id),
+    depth: () => stack.length
+  });
+})();

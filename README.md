@@ -13,7 +13,14 @@
 
 > Privacy-first MV3 new-tab page: multi-engine search, shortcuts, weather, sports, RSS news, and extras — offline-first, no accounts or trackers.
 
-Current version: **2.3.0**.
+Current version: **2.5.0**.
+
+**What's new in 2.5.0 — "Open Field":** a ground-up visual redesign of the new
+tab. The selected engine's logo stays a large, centered watermark while the
+interface is composed around it: a time lockup above an exactly centered
+search field, a bounded/fading widget area that never covers search, refined
+typography and controls, and distinct desktop, tablet and mobile layouts.
+The weather panel, workspace cards and engine/mode reels were redesigned too.
 
 ## Features
 

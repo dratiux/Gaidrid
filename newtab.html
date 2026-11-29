@@ -18,6 +18,11 @@
 </head>
 <body class="bg-[#EEEEEE] dark:bg-[#212832] text-[#212832] dark:text-[#EEEEEE] h-full overflow-hidden transition-colors duration-300 relative">
 
+    <!-- OPEN FIELD: a quiet radial field that seats the engine mark in the
+         composition. Kept outside #bgWrap so it is independent of the user's
+         --bgw-op; it disappears with the watermark itself. -->
+    <div id="ofField" aria-hidden="true"></div>
+
     <!-- SPLASH SCREEN -->
     <div id="splash" class="fixed inset-0 z-[100] flex items-center justify-center bg-[#EEEEEE] dark:bg-[#212832] transition-opacity duration-500">
         <img src="assets/gaidrid-logotype.svg" alt="Gaidrid" class="brand-logo splash-logo h-12 w-auto">
@@ -44,58 +49,77 @@
             </div>
         </header>
 
-        <!-- SIDE DOCK (fixed left edge: settings, sports, news, pomo, notes) -->
-        <div class="fixed start-6 top-6 z-20 flex items-center gap-1">
+        <!-- SIDE DOCK (fixed top edge). Settings stays primary; the supporting
+             tools below are relocated as a group into the overflow menu when
+             the dock cannot fit beside the shortcuts button. -->
+        <div id="navDock" class="fixed start-6 top-6 z-20 flex items-center gap-1">
             <button type="button" id="settingsBtn" data-i18n-aria="nav_settings" data-i18n-title="nav_settings" class="w-9 h-9 rounded-full flex items-center justify-center text-gray-500 hover:text-gray-800 dark:text-gray-300 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-all" title="Settings">
                 <i class="fa-solid fa-gear text-base"></i>
             </button>
-            <div class="w-px h-5 bg-gray-300 dark:bg-white/15"></div>
-            <button type="button" id="sportsBtn" data-i18n-aria="nav_sports" data-i18n-title="nav_sports" class="w-9 h-9 relative rounded-full flex items-center justify-center text-gray-500 hover:text-gray-800 dark:text-gray-300 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-all" title="Sports scores">
-                <i class="fa-solid fa-trophy text-base"></i>
-                <span id="sportsLiveBadge" class="hidden absolute top-0 end-0 min-w-4 h-4 px-0.5 rounded-full bg-red-500 text-white text-[10px] font-bold items-center justify-center leading-4"></span>
-            </button>
-            <button type="button" id="newsBtn" data-i18n-aria="nav_news" data-i18n-title="nav_news" class="w-9 h-9 relative rounded-full flex items-center justify-center text-gray-500 hover:text-gray-800 dark:text-gray-300 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-all" title="News / RSS">
-                <i class="fa-solid fa-newspaper text-base"></i>
-                <span id="newsLiveBadge" class="hidden absolute top-0 end-0 min-w-4 h-4 px-0.5 rounded-full bg-red-500 text-white text-[10px] font-bold items-center justify-center leading-4"></span>
-            </button>
-            <button type="button" id="pomoBtn" data-i18n-aria="nav_pomo" data-i18n-title="nav_pomo" class="w-9 h-9 rounded-full flex items-center justify-center text-gray-500 hover:text-gray-800 dark:text-gray-300 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-all" title="Focus timer">
-                <i class="fa-solid fa-stopwatch text-base"></i>
-            </button>
-            <button type="button" id="tasksBtn" data-i18n-aria="nav_tasks" data-i18n-title="nav_tasks" class="w-9 h-9 rounded-full flex items-center justify-center text-gray-500 hover:text-gray-800 dark:text-gray-300 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-all" title="Tasks">
-                <i class="fa-solid fa-list-check text-base"></i>
-            </button>
-            <button type="button" id="notesBtn" data-i18n-aria="nav_notes" data-i18n-title="nav_notes" class="w-9 h-9 rounded-full flex items-center justify-center text-gray-500 hover:text-gray-800 dark:text-gray-300 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-all" title="Quick notes">
-                <i class="fa-solid fa-note-sticky text-base"></i>
-            </button>
+            <div class="w-px h-5 bg-gray-300 dark:bg-white/15" aria-hidden="true"></div>
+            <div id="navSecondary" class="flex items-center gap-1">
+                <button type="button" id="sportsBtn" data-nav-secondary data-i18n-aria="nav_sports" data-i18n-title="nav_sports" class="nav-secondary-item w-9 h-9 relative rounded-full flex items-center justify-center text-gray-500 hover:text-gray-800 dark:text-gray-300 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-all" title="Sports scores">
+                    <i class="fa-solid fa-trophy text-base"></i>
+                    <span class="nav-menu-label" data-i18n="nav_sports">Sports scores</span>
+                    <span id="sportsLiveBadge" class="hidden absolute top-0 end-0 min-w-4 h-4 px-0.5 rounded-full bg-red-500 text-white text-[10px] font-bold items-center justify-center leading-4"></span>
+                </button>
+                <button type="button" id="newsBtn" data-nav-secondary data-i18n-aria="nav_news" data-i18n-title="nav_news" class="nav-secondary-item w-9 h-9 relative rounded-full flex items-center justify-center text-gray-500 hover:text-gray-800 dark:text-gray-300 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-all" title="News / RSS">
+                    <i class="fa-solid fa-newspaper text-base"></i>
+                    <span class="nav-menu-label" data-i18n="nav_news">News / RSS</span>
+                    <span id="newsLiveBadge" class="hidden absolute top-0 end-0 min-w-4 h-4 px-0.5 rounded-full bg-red-500 text-white text-[10px] font-bold items-center justify-center leading-4"></span>
+                </button>
+                <button type="button" id="pomoBtn" data-nav-secondary data-i18n-aria="nav_pomo" data-i18n-title="nav_pomo" class="nav-secondary-item w-9 h-9 rounded-full flex items-center justify-center text-gray-500 hover:text-gray-800 dark:text-gray-300 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-all" title="Focus timer">
+                    <i class="fa-solid fa-stopwatch text-base"></i>
+                    <span class="nav-menu-label" data-i18n="nav_pomo">Focus timer</span>
+                </button>
+                <button type="button" id="tasksBtn" data-nav-secondary data-i18n-aria="nav_tasks" data-i18n-title="nav_tasks" class="nav-secondary-item w-9 h-9 rounded-full flex items-center justify-center text-gray-500 hover:text-gray-800 dark:text-gray-300 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-all" title="Tasks">
+                    <i class="fa-solid fa-list-check text-base"></i>
+                    <span class="nav-menu-label" data-i18n="nav_tasks">Tasks</span>
+                </button>
+                <button type="button" id="notesBtn" data-nav-secondary data-i18n-aria="nav_notes" data-i18n-title="nav_notes" class="nav-secondary-item w-9 h-9 rounded-full flex items-center justify-center text-gray-500 hover:text-gray-800 dark:text-gray-300 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-all" title="Quick notes">
+                    <i class="fa-solid fa-note-sticky text-base"></i>
+                    <span class="nav-menu-label" data-i18n="nav_notes">Quick notes</span>
+                </button>
+                <button type="button" id="tabsBtn" data-nav-secondary data-i18n-aria="nav_tabs" data-i18n-title="nav_tabs" class="nav-secondary-item w-9 h-9 rounded-full flex items-center justify-center text-gray-500 hover:text-gray-800 dark:text-gray-300 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-all" title="Tab manager">
+                    <i class="fa-solid fa-layer-group text-base"></i>
+                    <span class="nav-menu-label" data-i18n="nav_tabs">Tab manager</span>
+                </button>
+            </div>
+            <div id="navOverflowWrap" class="nav-overflow relative" hidden>
+                <button type="button" id="navOverflowBtn" class="w-9 h-9 rounded-full flex items-center justify-center text-gray-500 hover:text-gray-800 dark:text-gray-300 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-all" aria-haspopup="true" aria-expanded="false" aria-controls="navOverflowMenu" data-i18n-aria="nav_more" data-i18n-title="nav_more" title="More tools">
+                    <i class="fa-solid fa-ellipsis text-base"></i>
+                </button>
+                <div id="navOverflowMenu" class="nav-overflow-menu" role="group" data-i18n-aria="nav_more" aria-label="More tools" hidden></div>
+            </div>
         </div>
 
         <!-- MAIN CENTER HERO SECTION. This is the page's only scroll region:
              min-h-0 lets it shrink inside the flex column, while the inner
              wrapper centers its content when it fits and starts at the top
              (fully scrollable) when it does not. -->
-        <main class="flex-1 min-h-0 w-full max-w-4xl mx-auto relative z-10 px-4 overflow-y-auto no-scrollbar">
-         <div class="w-full min-h-full flex flex-col items-center justify-center py-6">
+        <main class="of-main flex-1 min-h-0 w-full max-w-4xl mx-auto relative z-10 px-4 overflow-y-auto no-scrollbar">
+         <div id="ofStage" class="w-full min-h-full flex flex-col items-center justify-center py-6">
 
             <!-- LIVE CLOCK & DATE DISPLAY -->
-            <div id="clockBlock" class="text-center mb-6">
-                <div id="digitalGreeting" class="text-xs sm:text-sm font-semibold tracking-wider text-google-blue dark:text-[#8AB4F8] uppercase mb-1.5 transition-all">
+            <div id="clockBlock" class="of-clock text-center mb-6">
+                <div id="digitalGreeting" class="text-xs sm:text-sm font-medium text-google-blue dark:text-[#8AB4F8] mb-2 transition-all">
                     Good Morning
                 </div>
-                <div id="digitalClock" class="text-5xl sm:text-6xl md:text-7xl font-extralight tracking-tight text-[#212832] dark:text-[#EEEEEE] transition-all duration-300">
+                <div id="digitalClock" class="text-[3.5rem] sm:text-[4.5rem] md:text-[5.25rem] font-normal text-[#212832] dark:text-[#EEEEEE] transition-all duration-300">
                     05:38
                 </div>
-                <div id="digitalDate" class="text-xs sm:text-sm font-medium text-gray-400 dark:text-gray-400 tracking-wider mt-1.5 uppercase transition-all">
+                <div id="digitalDate" class="text-xs sm:text-sm font-medium text-gray-500 dark:text-gray-400 mt-2 transition-all">
                     Sunday, 25 Nov
                 </div>
                 <div id="quoteText" class="mt-2.5 text-center text-xs italic text-gray-400 dark:text-gray-500 px-6"></div>
             </div>
 
-            <!-- SEARCH CONTAINER -->
-            <div id="searchWrap" class="relative w-full max-w-2xl transition-all duration-300 my-2">
+            <!-- SEARCH CONTAINER (pinned to the exact viewport centre) -->
+            <div id="searchWrap" class="of-search relative w-full max-w-2xl transition-all duration-300 my-2">
 
                 <!-- MAIN FLOATING SEARCH PILL BAR -->
                 <form id="searchForm" class="relative z-10">
-                    <div class="relative flex items-center bg-white dark:bg-white/[0.07] rounded-full shadow-float border border-white/60 dark:border-white/10 p-1.5 sm:p-2 transition-all duration-300 focus-within:shadow-2xl">
+                    <div class="nt-search-shell relative flex items-center bg-white dark:bg-white/[0.07] rounded-2xl border border-white/60 dark:border-white/10 p-1 sm:p-1.5 transition-all duration-300">
                         
                         <!-- VERTICAL SCROLLABLE SEARCH ENGINE REEL -->
                         <div id="engineReelWrap" data-i18n-title="reel_engine_title" class="relative flex flex-col items-center justify-center px-1 sm:px-1.5 group cursor-grab active:cursor-grabbing select-none shrink-0" title="Scroll or Drag up/down to change search engine">
@@ -152,11 +176,11 @@
                         </div>
 
                         <!-- Active Mode Badge (Tightly attached next to Engine Name) -->
-                        <span id="activeModeBadge" class="hidden text-[10px] font-semibold uppercase px-1.5 sm:px-2 py-0.5 bg-[#1a73e8]/10 text-[#1a73e8] rounded-full transition-all shrink-0 me-1">
-                            All
+                        <span id="activeModeBadge" data-i18n="mode_all" class="text-[10px] font-semibold uppercase px-1.5 sm:px-2 py-0.5 bg-[#1a73e8]/10 text-[#1a73e8] rounded-full transition-all shrink-0 me-1">
+                            Search
                         </span>
 
-                        <div class="h-6 w-[1px] bg-gray-200 dark:bg-white/10 mx-0.5 sm:mx-1 shrink-0"></div>
+                        <div class="of-divider h-6 w-[1px] bg-gray-200 dark:bg-white/10 mx-0.5 sm:mx-1 shrink-0"></div>
 
                         <!-- Search Input Text Field -->
                         <input type="text" id="searchInput" placeholder="Search Google or type a URL" autocomplete="off" class="flex-1 min-w-0 bg-transparent border-none outline-none px-2 sm:px-3 text-gray-800 dark:text-gray-100 text-sm sm:text-base placeholder-gray-400 dark:placeholder-gray-500 font-normal">
@@ -172,10 +196,10 @@
                         </button>
 
                         <!-- Separator line before Vertical Reel -->
-                        <div class="h-7 w-[1px] bg-gray-200 dark:bg-white/10 mx-0.5 sm:mx-1 shrink-0"></div>
+                        <div class="of-divider h-7 w-[1px] bg-gray-200 dark:bg-white/10 mx-0.5 sm:mx-1 shrink-0"></div>
 
                         <!-- VERTICAL SCROLLABLE MODE REEL -->
-                        <div class="relative flex flex-col items-center justify-center px-0.5 sm:px-1 group shrink-0" data-i18n-title="reel_mode_title" title="Scroll or Drag up/down to change mode">
+                        <div class="of-mode-reel relative flex flex-col items-center justify-center px-0.5 sm:px-1 group shrink-0" data-i18n-title="reel_mode_title" title="Scroll or Drag up/down to change mode">
                             
                             <!-- Up Hint Arrow (Hidden at top item) -->
                             <div id="arrowUp" class="absolute -top-2 start-0 end-0 flex justify-center opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none text-[10px] text-gray-400 dark:text-gray-500 hidden">
@@ -240,28 +264,32 @@
 
             </div>
 
+            <!-- OPEN FIELD widgets: a bounded, fading scroll region that never
+                 crosses the centred search field. -->
+            <div id="ofLower" class="no-scrollbar">
+
             <!-- FAVORITE TEAM: next match chip (hidden unless your team plays soon) -->
-            <button id="favMatchChip" type="button" class="hidden mx-auto mt-4 max-w-2xl items-center justify-center gap-2 px-4 py-1.5 rounded-full bg-white/70 dark:bg-white/[0.06] border border-gray-200 dark:border-white/10 text-xs text-gray-600 dark:text-gray-300 hover:border-amber-400/60 transition-all">
+            <button id="favMatchChip" type="button" class="of-chip hidden mx-auto mt-4 max-w-2xl items-center justify-center gap-2 px-4 py-1.5 rounded-full bg-white/70 dark:bg-white/[0.06] border border-gray-200 dark:border-white/10 text-xs text-gray-600 dark:text-gray-300 hover:border-amber-400/60 transition-all">
                 <i class="fa-solid fa-star text-[10px] text-amber-400"></i>
                 <span id="favMatchLabel"></span>
             </button>
 
             <!-- OFFLINE: dino game replaces the search bar -->
-            <div id="dinoHost" class="w-full max-w-2xl my-2">
+            <div id="dinoHost" class="of-dino w-full max-w-2xl my-2">
                 <iframe id="dinoFrame" title="Offline dino game"></iframe>
             </div>
 
             <!-- FREQUENTLY VISITED -->
-            <div id="topSitesWrap" class="w-full max-w-2xl mx-auto mt-6 hidden">
-                <div class="text-[11px] font-semibold tracking-wider uppercase text-gray-400 dark:text-gray-500 text-center mb-2.5" data-i18n="top_sites">Frequently visited</div>
+            <div id="topSitesWrap" class="of-section w-full max-w-2xl mx-auto mt-8 hidden">
+                <div class="nt-section-label text-[11px] text-center mb-2.5" data-i18n="top_sites">Frequently visited</div>
                 <div id="topSitesGrid" class="flex items-start justify-center gap-x-2.5 gap-y-2 flex-wrap"></div>
                 <button id="topSitesEnable" data-i18n="top_sites_enable" class="hidden w-full py-3.5 rounded-2xl border border-dashed border-gray-300 dark:border-white/15 text-xs font-medium text-gray-500 dark:text-gray-400 hover:border-google-blue hover:text-google-blue active:scale-[.99] transition-all">Enable frequently visited</button>
             </div>
 
             <!-- BOOKMARKS (live from the browser, optional "bookmarks" permission) -->
-            <div id="bookmarksWrap" class="w-full max-w-2xl mx-auto mt-6 hidden">
+            <div id="bookmarksWrap" class="of-section w-full max-w-2xl mx-auto mt-8 hidden">
                 <div class="w-full flex items-center justify-center gap-2 mb-2.5">
-                    <div class="flex-1 text-start text-[11px] font-semibold tracking-wider uppercase text-gray-400 dark:text-gray-500" data-i18n="bkm_title">Bookmarks</div>
+                    <div class="flex-1 text-start nt-section-label text-[11px]" data-i18n="bkm_title">Bookmarks</div>
                     <select id="bkmFolderSelect" data-i18n-aria="bkm_all" class="w-auto max-w-[45%] shrink-0 text-[11px] rounded-lg bg-white dark:bg-white/[0.07] border border-gray-200 dark:border-white/10 px-2 py-1 text-gray-600 dark:text-gray-300 outline-none">
                         <option value="" data-i18n="bkm_all">All</option>
                     </select>
@@ -274,9 +302,9 @@
             </div>
 
             <!-- TAB WORKSPACES (local-only snapshots of browser tabs; optional "tabs" permission) -->
-            <div id="workspacesWrap" class="w-full max-w-2xl mx-auto mt-6 hidden">
-                <div class="w-full flex items-center justify-between gap-2 mb-2.5">
-                    <div class="text-[11px] font-semibold tracking-wider uppercase text-gray-400 dark:text-gray-500" data-i18n="ws_title">Tab workspaces</div>
+            <div id="workspacesWrap" class="of-section w-full max-w-2xl mx-auto mt-8 hidden">
+                <div class="workspaces-head w-full flex items-center justify-center gap-2 mb-2.5">
+                    <div class="nt-section-label text-[11px]" data-i18n="ws_title">Tab workspaces</div>
                     <button id="wsSaveBtn" class="flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-white/[0.06] border border-gray-200 dark:border-white/10 text-[11px] font-medium text-gray-600 dark:text-gray-300 hover:border-google-blue/40 dark:hover:border-white/20 hover:text-google-blue dark:hover:text-white transition-colors">
                         <i class="fa-solid fa-folder-plus text-[10px]"></i><span data-i18n="ws_save">Save current tabs</span>
                     </button>
@@ -289,27 +317,27 @@
             </div>
 
             <!-- DAILY DASHBOARD (opt-in summary of data already stored locally) -->
-            <div id="dashboardWrap" class="w-full max-w-2xl mx-auto mt-6 hidden">
-                <div class="text-[11px] font-semibold tracking-wider uppercase text-gray-400 dark:text-gray-500 mb-2" data-i18n="dash_title">Today</div>
+            <div id="dashboardWrap" class="of-section w-full max-w-2xl mx-auto mt-8 hidden">
+                <div class="nt-section-label text-[11px] mb-2" data-i18n="dash_title">Today</div>
                 <div id="dashboardRows" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+            </div>
             </div>
          </div>
         </main>
 
+        <!-- OPEN FIELD scroll direction indicators. Shown only while more
+             content exists in that direction; animated chevrons. -->
+        <div id="ofScrollUp" class="of-scroll-indicator" aria-hidden="true"><i class="fa-solid fa-chevron-up"></i></div>
+        <div id="ofScrollDown" class="of-scroll-indicator" aria-hidden="true"><i class="fa-solid fa-chevron-down"></i></div>
+
         <!-- BOTTOM FOOTER (Weather & Information) -->
-        <footer class="flex items-center justify-between w-full relative z-10 text-xs shrink-0">
-            <!-- Bottom Left Weather Widget -->
-            <div id="weatherWidget" class="flex items-center gap-2.5 bg-white/70 dark:bg-white/[0.07] border border-gray-200/50 dark:border-white/10 px-3.5 py-2 rounded-full shadow-sm backdrop-blur-md cursor-pointer hover:bg-white dark:hover:bg-white/10 transition-all" data-i18n-title="weather_refresh" title="Click to refresh weather">
-                <!-- Dynamic Weather Icon -->
-                <div id="weatherIconContainer" class="relative w-6 h-6 flex items-center justify-center">
-                    <i id="weatherIcon" class="fa-solid fa-sun text-google-yellow text-lg transition-all duration-300"></i>
-                </div>
-                <div class="flex items-baseline gap-1.5 font-medium text-gray-700 dark:text-gray-200">
-                    <span id="weatherLocation" class="text-xs font-semibold text-gray-500 dark:text-gray-400">Cairo •</span>
-                    <span id="weatherCondition">Sunny,</span>
-                    <span id="weatherTemp" class="font-semibold text-gray-900 dark:text-white">28°C</span>
-                </div>
-            </div>
+        <footer class="of-footer flex items-center justify-between w-full relative z-10 text-xs shrink-0">
+            <!-- Compact weather trigger: icon only; opens the universal panel -->
+            <button type="button" id="weatherWidget" class="weather-trigger flex items-center justify-center bg-white/70 dark:bg-white/[0.07] border border-gray-200/50 dark:border-white/10 rounded-full shadow-sm backdrop-blur-md hover:bg-white dark:hover:bg-white/10 transition-all" data-i18n-title="weather_details" data-i18n-aria="weather_details" aria-label="Weather details" aria-haspopup="dialog" aria-expanded="false" aria-controls="weatherPanel" title="Weather details">
+                <span id="weatherIconContainer" class="relative flex items-center justify-center">
+                    <i id="weatherIcon" class="fa-solid fa-circle-notch text-gray-400 text-base transition-all duration-300"></i>
+                </span>
+            </button>
 
             <!-- Bottom Right Extension Info Icon -->
             <button id="infoBtn" class="self-stretch aspect-square rounded-full flex items-center justify-center bg-white/70 dark:bg-white/[0.07] border border-gray-200/50 dark:border-white/10 text-gray-500 hover:text-gray-800 dark:hover:text-white shadow-sm backdrop-blur-md transition-all" data-i18n-title="about_title" title="About Gaidrid">
@@ -317,6 +345,44 @@
             </button>
         </footer>
     </div>
+
+    <!-- UNIVERSAL WEATHER DETAILS PANEL: floating popover on tablet/desktop,
+         bottom sheet on small screens. Same markup and data on every size. -->
+    <section id="weatherPanel" class="weather-panel" role="dialog" aria-labelledby="weatherPanelTitle" tabindex="-1" hidden>
+        <div class="weather-panel-head">
+            <div class="min-w-0">
+                <div id="weatherLocation" class="weather-location">Cairo</div>
+                <h3 id="weatherPanelTitle" class="weather-panel-title" data-i18n="weather_details">Weather details</h3>
+            </div>
+            <button type="button" id="weatherCloseBtn" data-initial-focus class="weather-close" data-i18n-aria="weather_close" aria-label="Close weather details">
+                <i class="fa-solid fa-xmark text-base"></i>
+            </button>
+        </div>
+
+        <div class="weather-panel-hero">
+            <i id="weatherPanelIcon" class="fa-solid fa-circle-notch text-gray-400 transition-all duration-300"></i>
+            <div class="min-w-0">
+                <div id="weatherTemp" class="weather-temp">—</div>
+                <div id="weatherCondition" class="weather-condition"></div>
+            </div>
+        </div>
+
+        <div id="weatherStatus" class="weather-status hidden" role="status" aria-live="polite"></div>
+
+        <div id="weatherDetails" class="weather-grid">
+            <div class="weather-detail"><span data-i18n="weather_feels_like">Feels like</span><strong id="wxFeels" dir="ltr">—</strong></div>
+            <div class="weather-detail"><span data-i18n="weather_humidity">Humidity</span><strong id="wxHumidity" dir="ltr">—</strong></div>
+            <div class="weather-detail"><span data-i18n="weather_high">High</span><strong id="wxHigh" dir="ltr">—</strong></div>
+            <div class="weather-detail"><span data-i18n="weather_low">Low</span><strong id="wxLow" dir="ltr">—</strong></div>
+            <div class="weather-detail weather-detail-wide"><span data-i18n="weather_wind">Wind</span><strong id="wxWind" dir="ltr">—</strong></div>
+        </div>
+
+        <div class="weather-panel-foot">
+            <button type="button" id="weatherRefreshBtn" class="weather-refresh" data-i18n-aria="weather_refresh_now" aria-label="Refresh weather">
+                <i class="fa-solid fa-rotate text-[11px]"></i><span data-i18n="weather_refresh_now">Refresh weather</span>
+            </button>
+        </div>
+    </section>
 
     <!-- RIGHT SIDE GOOGLE APPS DRAWER SIDEBAR -->
     <div id="appsOverlay" class="fixed inset-0 bg-black/20 dark:bg-black/40 backdrop-blur-xs z-40 opacity-0 pointer-events-none transition-opacity duration-300"></div>
@@ -347,7 +413,7 @@
     </aside>
 
     <!-- ADD NEW APPLICATION MODAL -->
-    <div id="addAppModal" role="dialog" aria-modal="true" data-i18n-aria="add_app_dialog" aria-label="Add shortcut" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300">
+    <div id="addAppModal" role="dialog" aria-modal="true" tabindex="-1" data-i18n-aria="add_app_dialog" aria-label="Add shortcut" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300">
         <div class="bg-white dark:bg-[#232c38] rounded-2xl p-6 max-w-md w-full mx-4 max-h-[85vh] overflow-y-auto no-scrollbar shadow-2xl border border-gray-100 dark:border-gray-700">
             <div class="flex items-center justify-between mb-4">
                 <h3 id="addAppTitle" class="text-base font-semibold text-gray-800 dark:text-gray-100">Add shortcut</h3>
@@ -361,7 +427,7 @@
             <form id="addAppForm" class="space-y-4" novalidate>
                 <div class="min-w-0">
                     <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1" data-i18n="app_title_l">Title</label>
-                    <input type="text" id="appTitleInput" required data-i18n-ph="app_title_ph" placeholder="e.g. GitHub" class="w-full bg-gray-100 dark:bg-white/[0.06] border border-gray-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs text-gray-800 dark:text-gray-100 outline-none transition-all">
+                    <input type="text" id="appTitleInput" data-initial-focus required data-i18n-ph="app_title_ph" placeholder="e.g. GitHub" class="w-full bg-gray-100 dark:bg-white/[0.06] border border-gray-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs text-gray-800 dark:text-gray-100 outline-none transition-all">
                     <p data-error-for="appTitleInput" class="mt-1 min-h-4 text-[11px] leading-4 text-google-red" aria-live="polite"></p>
                 </div>
                 <div class="min-w-0">
@@ -384,17 +450,17 @@
                     <input type="hidden" id="appColorInput" value="bg-blue-50 text-[#1a73e8] dark:bg-blue-950/40">
                 </div>
                 <div class="flex justify-end gap-2 pt-2">
-                    <button type="button" id="cancelAddAppBtn" data-i18n="cancel" class="px-3 py-1.5 rounded-xl text-xs font-medium text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700">Cancel</button>
-                    <button type="submit" id="addAppSubmit" class="px-4 py-1.5 bg-google-blue text-white rounded-xl text-xs font-semibold hover:bg-blue-600 transition-colors">Add shortcut</button>
+                    <button type="button" id="cancelAddAppBtn" data-i18n="cancel" class="px-3 py-2 rounded-xl text-xs font-medium text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">Cancel</button>
+                    <button type="submit" id="addAppSubmit" class="px-4 py-2 bg-google-blue text-white rounded-xl text-xs font-semibold hover:bg-blue-600 transition-colors">Add shortcut</button>
                 </div>
             </form>
         </div>
     </div>
 
     <!-- VOICE SEARCH SIMULATOR MODAL -->
-    <div id="voiceModal" role="dialog" aria-modal="true" data-i18n-aria="voice_title" aria-label="Voice input" class="fixed inset-0 bg-black/50 backdrop-blur-md z-50 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300">
+    <div id="voiceModal" role="dialog" aria-modal="true" tabindex="-1" data-i18n-aria="voice_title" aria-label="Voice input" class="fixed inset-0 bg-black/50 backdrop-blur-md z-50 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300">
         <div class="bg-white dark:bg-[#232c38] rounded-3xl p-8 max-w-md w-full mx-4 shadow-2xl text-center relative flex flex-col items-center">
-            <button id="closeVoiceBtn" class="absolute top-4 end-4 w-8 h-8 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-600 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-all">
+            <button id="closeVoiceBtn" data-initial-focus class="absolute top-4 end-4 w-8 h-8 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-600 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-all">
                 <i class="fa-solid fa-xmark text-lg"></i>
             </button>
             <h3 class="text-lg font-medium text-gray-700 dark:text-gray-200 mb-8" id="voiceStatusText">Listening...</h3>
@@ -412,7 +478,7 @@
     </div>
 
     <!-- GENERIC TEXT PROMPT MODAL (rename / small value entry) -->
-    <div id="promptModal" role="dialog" aria-modal="true" data-i18n-aria="prompt_default" aria-label="Prompt" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300">
+    <div id="promptModal" role="dialog" aria-modal="true" tabindex="-1" data-i18n-aria="prompt_default" aria-label="Prompt" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300">
         <div class="bg-white dark:bg-[#232c38] rounded-2xl p-5 max-w-sm w-full mx-4 shadow-2xl border border-gray-100 dark:border-gray-700">
             <div class="flex items-center justify-between mb-3">
                 <h3 id="promptTitle" class="text-sm font-semibold text-gray-800 dark:text-gray-100">Prompt</h3>
@@ -420,33 +486,33 @@
                     <i class="fa-solid fa-xmark"></i>
                 </button>
             </div>
-            <input type="text" id="promptInput" autocomplete="off" class="w-full bg-gray-100 dark:bg-white/[0.06] border border-gray-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs text-gray-800 dark:text-gray-100 outline-none transition-all">
+            <input type="text" id="promptInput" data-initial-focus autocomplete="off" class="w-full bg-gray-100 dark:bg-white/[0.06] border border-gray-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs text-gray-800 dark:text-gray-100 outline-none transition-all">
             <div class="flex justify-end gap-2 mt-4">
-                <button type="button" id="promptCancelBtn" class="px-3 py-1.5 rounded-xl text-xs font-medium text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">Cancel</button>
-                <button type="button" id="promptSubmitBtn" class="px-4 py-1.5 bg-google-blue text-white rounded-xl text-xs font-semibold hover:bg-blue-600 transition-colors">Save</button>
+                <button type="button" id="promptCancelBtn" class="px-3 py-2 rounded-xl text-xs font-medium text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">Cancel</button>
+                <button type="button" id="promptSubmitBtn" class="px-4 py-2 bg-google-blue text-white rounded-xl text-xs font-semibold hover:bg-blue-600 transition-colors">Save</button>
             </div>
         </div>
     </div>
 
     <!-- GENERIC DANGER CONFIRM MODAL (deletes / restores / replaces) -->
-    <div id="confirmModal" role="dialog" aria-modal="true" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300">
+    <div id="confirmModal" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="confirmTitle" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300">
         <div class="bg-white dark:bg-[#232c38] rounded-2xl p-5 max-w-sm w-full mx-4 shadow-2xl border border-gray-100 dark:border-gray-700">
             <div class="flex items-center gap-2.5 mb-2">
                 <span class="w-8 h-8 rounded-full bg-red-50 dark:bg-red-950/40 text-google-red dark:text-red-400 flex items-center justify-center shrink-0">
                     <i class="fa-solid fa-triangle-exclamation text-xs"></i>
                 </span>
-                <h3 class="text-sm font-semibold text-gray-800 dark:text-gray-100" data-i18n="cf_danger_title">Are you sure?</h3>
+                <h3 id="confirmTitle" class="text-sm font-semibold text-gray-800 dark:text-gray-100" data-i18n="cf_danger_title">Are you sure?</h3>
             </div>
             <p id="confirmText" class="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">Confirm</p>
             <div class="flex justify-end gap-2 mt-4">
-                <button type="button" id="confirmCancelBtn" class="px-3 py-1.5 rounded-xl text-xs font-medium text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors" data-i18n="cancel">Cancel</button>
-                <button type="button" id="confirmOkBtn" class="px-4 py-1.5 bg-red-500 text-white rounded-xl text-xs font-semibold hover:bg-red-600 transition-colors">Confirm</button>
+                <button type="button" id="confirmCancelBtn" data-initial-focus class="px-3 py-2 rounded-xl text-xs font-medium text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors" data-i18n="cancel">Cancel</button>
+                <button type="button" id="confirmOkBtn" class="px-4 py-2 bg-red-500 text-white rounded-xl text-xs font-semibold hover:bg-red-600 transition-colors">Confirm</button>
             </div>
         </div>
     </div>
 
     <!-- SETTINGS MODAL -->
-    <div id="settingsModal" role="dialog" aria-modal="true" data-i18n-aria="sett_title" aria-label="Settings" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300">
+    <div id="settingsModal" role="dialog" aria-modal="true" tabindex="-1" data-i18n-aria="sett_title" aria-label="Settings" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300">
         <div class="bg-white dark:bg-[#232c38] rounded-2xl p-6 max-w-md w-full mx-4 max-h-[85vh] overflow-y-auto no-scrollbar shadow-2xl border border-gray-100 dark:border-gray-700">
             <div class="flex items-center justify-between mb-4">
                 <h3 class="text-base font-semibold text-gray-800 dark:text-gray-100" data-i18n="sett_title">
@@ -469,7 +535,7 @@
                 <!-- Display Name -->
                 <div>
                     <div class="text-sm font-medium text-gray-700 dark:text-gray-200 mb-1" data-i18n="your_name">Your name</div>
-                    <input type="text" id="userNameInput" autocomplete="off" data-i18n-ph="your_name_ph" placeholder="Your name (optional)" class="w-full bg-gray-50 dark:bg-white/[0.06] border border-gray-200 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-gray-800 dark:text-gray-100 outline-none transition-all shadow-xs">
+                    <input type="text" id="userNameInput" data-initial-focus autocomplete="off" data-i18n-ph="your_name_ph" placeholder="Your name (optional)" class="w-full bg-gray-50 dark:bg-white/[0.06] border border-gray-200 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-gray-800 dark:text-gray-100 outline-none transition-all shadow-xs">
                 </div>
 
                 <!-- Language -->
@@ -528,14 +594,23 @@
                     </button>
                 </div>
 
-                <!-- Palette browser data (explicit opt-in, never auto-requested) -->
+                <!-- Palette browser data: two independent opt-ins, never auto-requested -->
                 <div class="flex items-center justify-between">
                     <div>
-                        <div class="text-sm font-medium text-gray-700 dark:text-gray-200" data-i18n="pal_perm_title">Tabs &amp; bookmarks in palette</div>
-                        <div class="text-xs text-gray-400" data-i18n="pal_perm_desc">Lets Ctrl+K search open tabs and bookmarks (asks permission)</div>
+                        <div class="text-sm font-medium text-gray-700 dark:text-gray-200" data-i18n="pal_tabs_perm_title">Open tabs in Command Center</div>
+                        <div class="text-xs text-gray-400" data-i18n="pal_tabs_perm_desc">Lets Ctrl+K search open tabs (asks permission)</div>
                     </div>
-                    <button id="palPermBtn" data-i18n-aria="pal_perm_title" aria-label="Tabs &amp; bookmarks in palette" class="w-12 h-6 bg-gray-200 dark:bg-white/10 rounded-full p-1 transition-colors relative shrink-0">
-                        <div id="palPermCircle" class="w-4 h-4 bg-white rounded-full shadow-md transform transition-transform"></div>
+                    <button id="palTabsBtn" data-i18n-aria="pal_tabs_perm_title" aria-label="Open tabs in Command Center" class="w-12 h-6 bg-gray-200 dark:bg-white/10 rounded-full p-1 transition-colors relative shrink-0">
+                        <div id="palTabsCircle" class="w-4 h-4 bg-white rounded-full shadow-md transform transition-transform"></div>
+                    </button>
+                </div>
+                <div class="flex items-center justify-between">
+                    <div>
+                        <div class="text-sm font-medium text-gray-700 dark:text-gray-200" data-i18n="pal_bookmarks_perm_title">Bookmarks in Command Center</div>
+                        <div class="text-xs text-gray-400" data-i18n="pal_bookmarks_perm_desc">Lets Ctrl+K search bookmarks (asks permission)</div>
+                    </div>
+                    <button id="palBookmarksBtn" data-i18n-aria="pal_bookmarks_perm_title" aria-label="Bookmarks in Command Center" class="w-12 h-6 bg-gray-200 dark:bg-white/10 rounded-full p-1 transition-colors relative shrink-0">
+                        <div id="palBookmarksCircle" class="w-4 h-4 bg-white rounded-full shadow-md transform transition-transform"></div>
                     </button>
                 </div>
                 <!-- Appearance -->
@@ -878,7 +953,7 @@
     </div>
 
     <!-- NOTES MODAL -->
-    <div id="notesModal" role="dialog" aria-modal="true" data-i18n-aria="notes_title" aria-label="Notes" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300">
+    <div id="notesModal" role="dialog" aria-modal="true" tabindex="-1" data-i18n-aria="notes_title" aria-label="Notes" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300">
         <div class="bg-white dark:bg-[#232c38] rounded-2xl p-6 max-w-md w-full mx-4 shadow-2xl border border-gray-100 dark:border-white/10">
             <div class="flex items-center justify-between mb-4">
                 <h3 class="text-base font-semibold text-gray-800 dark:text-gray-100" data-i18n="notes_title">Quick notes</h3>
@@ -886,7 +961,7 @@
                     <i class="fa-solid fa-xmark"></i>
                 </button>
             </div>
-            <textarea id="notesArea" rows="8" data-i18n-ph="notes_ph" placeholder="Jot something down..." class="w-full bg-gray-50 dark:bg-white/[0.06] border border-gray-200 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-gray-800 dark:text-gray-100 outline-none transition-all resize-none"></textarea>
+            <textarea id="notesArea" data-initial-focus rows="8" data-i18n-ph="notes_ph" placeholder="Jot something down..." class="w-full bg-gray-50 dark:bg-white/[0.06] border border-gray-200 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-gray-800 dark:text-gray-100 outline-none transition-all resize-none"></textarea>
             <div class="mt-2 flex items-center">
                 <span id="notesSaved" class="text-[11px] text-gray-400" data-i18n="notes_saved">Saved automatically</span>
             </div>
@@ -894,7 +969,7 @@
     </div>
 
     <!-- ONBOARDING MODAL (first run only) -->
-    <div id="onboardModal" role="dialog" aria-modal="true" data-i18n-aria="ob_welcome" aria-label="Welcome to Gaidrid" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300">
+    <div id="onboardModal" role="dialog" aria-modal="true" tabindex="-1" data-i18n-aria="ob_welcome" aria-label="Welcome to Gaidrid" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300">
         <div class="bg-white dark:bg-[#232c38] rounded-2xl p-6 max-w-md w-full mx-4 shadow-2xl border border-gray-100 dark:border-white/10 text-center">
             <div class="flex justify-center mb-4">
                 <img src="assets/gaidrid-logotype.svg" alt="Gaidrid" class="brand-logo h-9 w-auto">
@@ -907,7 +982,7 @@
                 <div class="flex items-center gap-2.5"><i class="fa-solid fa-gear text-[11px] text-gray-400 w-4 text-center"></i><span data-i18n="ob_3">Make it yours in settings</span></div>
             </div>
             <div class="mt-6">
-                <button id="onboardDoneBtn" data-i18n="ob_go" class="w-full px-4 py-2 bg-google-blue text-white rounded-xl text-xs font-semibold hover:bg-blue-600 transition-colors">
+                <button id="onboardDoneBtn" data-initial-focus data-i18n="ob_go" class="w-full px-4 py-2 bg-google-blue text-white rounded-xl text-xs font-semibold hover:bg-blue-600 transition-colors">
                     Get started
                 </button>
             </div>
@@ -915,7 +990,7 @@
     </div>
 
     <!-- SPORTS MODAL -->
-    <div id="sportsModal" role="dialog" aria-modal="true" data-i18n-aria="sports_title" aria-label="Sports" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300">
+    <div id="sportsModal" role="dialog" aria-modal="true" tabindex="-1" data-i18n-aria="sports_title" aria-label="Sports" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300">
         <div class="bg-white dark:bg-[#232c38] rounded-2xl p-6 max-w-md w-full mx-4 shadow-2xl border border-gray-100 dark:border-white/10 relative">
             <div class="flex items-center justify-between mb-4">
                 <h3 id="sportsTitle" class="text-base font-semibold text-gray-800 dark:text-gray-100">Sports</h3>
@@ -929,7 +1004,7 @@
                 </div>
             </div>
             <div role="tablist" class="flex bg-gray-100 dark:bg-white/[0.06] p-1 rounded-lg text-xs font-medium mb-3">
-                <button id="sportsTabMatches" role="tab" aria-selected="true" data-i18n="sports_matches" class="flex-1 px-2.5 py-1 rounded-md">Matches</button>
+                <button id="sportsTabMatches" data-initial-focus role="tab" aria-selected="true" data-i18n="sports_matches" class="flex-1 px-2.5 py-1 rounded-md">Matches</button>
                 <button id="sportsTabTable" role="tab" aria-selected="false" data-i18n="sports_table" class="flex-1 px-2.5 py-1 rounded-md">Table</button>
                 <button id="sportsTabFav" role="tab" aria-selected="false" data-i18n="sports_favs" class="flex-1 px-2.5 py-1 rounded-md">Favorites</button>
             </div>
@@ -952,7 +1027,7 @@
     </div>
 
     <!-- NEWS MODAL -->
-    <div id="newsModal" role="dialog" aria-modal="true" data-i18n-aria="news_title" aria-label="News" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300">
+    <div id="newsModal" role="dialog" aria-modal="true" tabindex="-1" data-i18n-aria="news_title" aria-label="News" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300">
         <div class="bg-white dark:bg-[#232c38] rounded-2xl p-6 max-w-lg w-full mx-4 shadow-2xl border border-gray-100 dark:border-white/10">
             <div class="flex items-center justify-between mb-3">
                 <div class="flex items-center gap-2 min-w-0">
@@ -975,7 +1050,7 @@
             <div id="newsSearchWrap" class="flex items-center gap-2 mb-2.5">
                 <div class="relative flex-1">
                     <i class="fa-solid fa-magnifying-glass absolute start-3 top-1/2 -translate-y-1/2 text-[10px] text-gray-400"></i>
-                    <input type="text" id="newsSearchInput" autocomplete="off" data-i18n-ph="news_search_ph" placeholder="Search stories" class="w-full bg-gray-50 dark:bg-white/[0.06] border border-gray-200 dark:border-white/10 rounded-xl ps-8 pe-3 py-1.5 text-xs text-gray-800 dark:text-gray-100 outline-none">
+                    <input type="text" id="newsSearchInput" data-initial-focus autocomplete="off" data-i18n-ph="news_search_ph" placeholder="Search stories" class="w-full bg-gray-50 dark:bg-white/[0.06] border border-gray-200 dark:border-white/10 rounded-xl ps-8 pe-3 py-1.5 text-xs text-gray-800 dark:text-gray-100 outline-none">
                 </div>
                 <button id="newsMarkRead" type="button" data-i18n="news_mark_read" class="text-[11px] font-semibold text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 whitespace-nowrap transition-colors" data-i18n-title="news_mark_read" title="Mark all read">Mark all read</button>
             </div>
@@ -991,7 +1066,7 @@
     </div>
 
     <!-- POMODORO MODAL -->
-    <div id="pomoModal" role="dialog" aria-modal="true" data-i18n-aria="pomo_title" aria-label="Focus timer" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300">
+    <div id="pomoModal" role="dialog" aria-modal="true" tabindex="-1" data-i18n-aria="pomo_title" aria-label="Focus timer" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300">
         <div class="bg-white dark:bg-[#232c38] rounded-2xl p-6 max-w-md w-full mx-4 shadow-2xl border border-gray-100 dark:border-white/10 text-center">
             <div class="flex items-center justify-between mb-1">
                 <h3 class="text-base font-semibold text-gray-800 dark:text-gray-100" data-i18n="pomo_title">Focus timer</h3>
@@ -1003,7 +1078,7 @@
             <div id="pomoTime" class="text-5xl font-extralight tabular-nums tracking-tight text-[#212832] dark:text-[#EEEEEE] my-3">25:00</div>
             <div id="pomoStats" class="text-[11px] text-gray-400 mb-3 tabular-nums"></div>
             <div class="flex items-center justify-center gap-2">
-                <button type="button" id="pomoToggle" class="px-4 py-2 rounded-xl bg-google-blue text-white text-xs font-semibold hover:bg-blue-600 transition-colors flex items-center gap-1.5" data-i18n-title="pomo_start" title="Start focus timer">
+                <button type="button" id="pomoToggle" data-initial-focus class="px-4 py-2 rounded-xl bg-google-blue text-white text-xs font-semibold hover:bg-blue-600 transition-colors flex items-center gap-1.5" data-i18n-title="pomo_start" title="Start focus timer">
                     <i id="pomoToggleIcon" class="fa-solid fa-play text-[10px]"></i><span data-i18n="pomo_start">Start</span>
                 </button>
                 <button type="button" id="pomoReset" data-i18n-title="pomo_reset" class="w-9 h-9 rounded-full flex items-center justify-center text-gray-500 hover:text-gray-800 dark:text-gray-300 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-all" title="Reset timer">
@@ -1030,7 +1105,7 @@
     </div>
 
     <!-- TASKS MODAL -->
-    <div id="tasksModal" role="dialog" aria-modal="true" data-i18n-aria="tasks_title" aria-label="Tasks" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300">
+    <div id="tasksModal" role="dialog" aria-modal="true" tabindex="-1" data-i18n-aria="tasks_title" aria-label="Tasks" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300">
         <div class="bg-white dark:bg-[#232c38] rounded-2xl p-6 max-w-md w-full mx-4 shadow-2xl border border-gray-100 dark:border-white/10">
             <div class="flex items-center justify-between mb-4">
                 <h3 class="text-base font-semibold text-gray-800 dark:text-gray-100" data-i18n="tasks_title">Tasks</h3>
@@ -1039,7 +1114,7 @@
                 </button>
             </div>
             <div class="flex gap-2 mb-3">
-                <input type="text" id="tasksInput" autocomplete="off" data-i18n-ph="tasks_ph" placeholder="New task…" class="flex-1 min-w-0 bg-gray-50 dark:bg-white/[0.06] border border-gray-200 dark:border-white/10 rounded-xl px-3.5 py-2 text-xs text-gray-800 dark:text-gray-100 outline-none">
+                <input type="text" id="tasksInput" data-initial-focus autocomplete="off" data-i18n-ph="tasks_ph" placeholder="New task…" class="flex-1 min-w-0 bg-gray-50 dark:bg-white/[0.06] border border-gray-200 dark:border-white/10 rounded-xl px-3.5 py-2 text-xs text-gray-800 dark:text-gray-100 outline-none">
                 <button type="button" id="tasksAddBtn" data-i18n="tasks_add" class="px-3.5 rounded-xl text-xs font-semibold bg-google-blue text-white hover:bg-blue-600 transition-all shrink-0">Add</button>
             </div>
             <div id="tasksList" class="space-y-1.5 max-h-[40vh] overflow-y-auto no-scrollbar scroll-safe scroll-body"></div>
@@ -1047,12 +1122,57 @@
         </div>
     </div>
 
+    <!-- SMART TAB MANAGER MODAL (local-only; reads tabs through the optional
+         'tabs' permission, never requests it here — opt-in lives in Settings) -->
+    <div id="tabManagerModal" role="dialog" aria-modal="true" tabindex="-1" data-i18n-aria="tm_title" aria-label="Tab manager" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300">
+        <div class="bg-white dark:bg-[#232c38] rounded-2xl p-5 w-full max-w-2xl mx-4 max-h-[85vh] flex flex-col shadow-2xl border border-gray-100 dark:border-white/10">
+            <div class="flex items-center justify-between mb-3 shrink-0">
+                <h3 class="text-base font-semibold text-gray-800 dark:text-gray-100" data-i18n="tm_title">Tab manager</h3>
+                <div class="flex items-center gap-1">
+                    <button type="button" id="tmRefreshBtn" class="w-8 h-8 rounded-full flex items-center justify-center text-gray-400 hover:text-google-blue hover:bg-gray-100 dark:hover:bg-white/10 transition-all" data-i18n-aria="tm_refresh" data-i18n-title="tm_refresh" aria-label="Refresh tabs" title="Refresh tabs"><i class="fa-solid fa-rotate text-xs"></i></button>
+                    <button type="button" id="tmCloseBtn" class="w-8 h-8 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-600 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-all" data-i18n-aria="close" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 mb-3 shrink-0">
+                <div class="relative flex-1 min-w-0">
+                    <i class="fa-solid fa-magnifying-glass absolute start-3 top-1/2 -translate-y-1/2 text-xs text-gray-400"></i>
+                    <input type="text" id="tmSearch" data-initial-focus autocomplete="off" data-i18n-ph="tm_search_ph" placeholder="Search open tabs by title or URL" class="w-full bg-gray-50 dark:bg-white/[0.06] border border-gray-200 dark:border-white/10 rounded-xl ps-9 pe-3 py-2 text-xs text-gray-800 dark:text-gray-100 outline-none">
+                </div>
+                <button type="button" id="tmGroupBtn" aria-pressed="false" class="px-3 py-2 rounded-xl text-[11px] font-medium border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-white/[0.06] text-gray-600 dark:text-gray-300 hover:border-google-blue/40 hover:text-google-blue transition-colors is-selected-neutral" data-i18n="tm_domain">Grouped by domain</button>
+                <button type="button" id="tmSelectAllBtn" class="px-3 py-2 rounded-xl text-[11px] font-medium border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-white/[0.06] text-gray-600 dark:text-gray-300 hover:text-google-blue transition-colors" data-i18n="tm_select_all">Select all</button>
+                <button type="button" id="tmClearSelBtn" class="px-3 py-2 rounded-xl text-[11px] font-medium border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-white/[0.06] text-gray-600 dark:text-gray-300 hover:text-google-blue transition-colors" data-i18n="tm_clear">Clear selection</button>
+            </div>
+
+            <div id="tmMeta" class="text-[11px] text-gray-400 mb-2 shrink-0"></div>
+            <div id="tmLoading" class="hidden text-center text-xs text-gray-400 py-10" data-i18n="tm_loading">Loading tabs…</div>
+            <div id="tmDenied" class="hidden text-center py-10 shrink-0">
+                <i class="fa-solid fa-layer-group text-lg text-gray-300 dark:text-gray-600"></i>
+                <p class="text-xs text-gray-500 dark:text-gray-400 mt-2 mb-3" data-i18n="tm_perm_denied">Allow the Tabs permission to see open tabs here</p>
+                <button type="button" id="tmSettingsBtn" class="px-3.5 rounded-xl text-xs font-semibold bg-google-blue text-white hover:bg-blue-600 transition-colors" data-i18n="tm_go_settings">Allow in Settings</button>
+            </div>
+            <div id="tmError" class="hidden text-center text-xs text-gray-400 py-10" data-i18n="tm_error">Tabs could not be read. Try refreshing.</div>
+            <div id="tmEmpty" class="hidden text-center text-xs text-gray-400 py-10" data-i18n="tm_empty">No open tabs to show</div>
+            <div id="tmNoMatch" class="hidden text-center text-xs text-gray-400 py-10" data-i18n="tm_no_match">No tabs match your search</div>
+            <div id="tmList" class="flex-1 min-h-0 max-h-[40vh] overflow-y-auto no-scrollbar scroll-safe scroll-body space-y-2"></div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-3 mt-3 border-t border-gray-100 dark:border-white/10 shrink-0">
+                <span id="tmSelectedLabel" class="text-[11px] text-gray-400"></span>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" id="tmSaveBtn" class="px-3 py-2 rounded-xl text-xs font-medium bg-gray-100 dark:bg-white/[0.06] text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-white/10 hover:bg-gray-200 dark:hover:bg-white/10 transition-all" data-i18n="tm_save_ws">Save to Workspace</button>
+                    <button type="button" id="tmSaveCloseBtn" class="px-3 py-2 rounded-xl text-xs font-medium bg-gray-100 dark:bg-white/[0.06] text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-white/10 hover:bg-gray-200 dark:hover:bg-white/10 transition-all" data-i18n="tm_save_close">Save &amp; Close Tabs</button>
+                    <button type="button" id="tmCloseSelBtn" class="px-3 py-2 rounded-xl text-xs font-medium bg-gray-100 dark:bg-white/[0.06] text-red-500 border border-gray-200 dark:border-white/10 hover:text-red-500 hover:bg-gray-200 dark:hover:bg-white/10 transition-all" data-i18n="tm_close">Close Selected</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- COMMAND PALETTE MODAL -->
-    <div id="paletteModal" role="dialog" aria-modal="true" data-i18n-aria="pal_dialog" aria-label="Command palette" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-start justify-center opacity-0 pointer-events-none transition-opacity duration-300">
+    <div id="paletteModal" role="dialog" aria-modal="true" tabindex="-1" data-i18n-aria="pal_dialog" aria-label="Command palette" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-start justify-center opacity-0 pointer-events-none transition-opacity duration-300">
         <div class="bg-white dark:bg-[#232c38] rounded-2xl p-4 max-w-lg w-full mx-4 mt-24 shadow-2xl border border-gray-100 dark:border-white/10">
             <div class="relative">
                 <i class="fa-solid fa-terminal absolute start-3 top-1/2 -translate-y-1/2 text-xs text-gray-400"></i>
-                <input type="text" id="paletteInput" autocomplete="off" data-i18n-ph="pal_ph" placeholder="Type a command, or search…" class="w-full bg-gray-50 dark:bg-white/[0.06] border border-gray-200 dark:border-white/10 rounded-xl ps-9 pe-3 py-2.5 text-sm text-gray-800 dark:text-gray-100 outline-none">
+                <input type="text" id="paletteInput" data-initial-focus autocomplete="off" data-i18n-ph="pal_ph" placeholder="Type a command, or search…" class="w-full bg-gray-50 dark:bg-white/[0.06] border border-gray-200 dark:border-white/10 rounded-xl ps-9 pe-3 py-2.5 text-sm text-gray-800 dark:text-gray-100 outline-none">
             </div>
             <div id="paletteList" class="mt-2 max-h-[40vh] overflow-y-auto no-scrollbar scroll-safe scroll-body"></div>
             <div class="mt-2 pt-2 border-t border-gray-100 dark:border-white/10 text-[11px] text-gray-400 text-center" data-i18n="pal_hint">Tabs · Bookmarks · Actions · Enter searches</div>
@@ -1060,15 +1180,15 @@
     </div>
 
     <!-- ABOUT MODAL -->
-    <div id="aboutModal" role="dialog" aria-modal="true" data-i18n-aria="about_title" aria-label="About Gaidrid" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300">
+    <div id="aboutModal" role="dialog" aria-modal="true" tabindex="-1" data-i18n-aria="about_title" aria-label="About Gaidrid" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300">
         <div class="bg-white dark:bg-[#232c38] rounded-2xl p-6 max-w-md w-full mx-4 shadow-2xl border border-gray-100 dark:border-white/10 text-center relative">
-            <button id="closeAboutBtn" class="absolute top-4 end-4 w-8 h-8 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-600 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-all">
+            <button id="closeAboutBtn" data-initial-focus class="absolute top-4 end-4 w-8 h-8 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-600 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-all">
                 <i class="fa-solid fa-xmark"></i>
             </button>
             <div class="flex justify-center mb-4 pt-2">
                 <img src="assets/gaidrid-logotype.svg" alt="Gaidrid" class="brand-logo h-9 w-auto">
             </div>
-            <p id="aboutVersion" data-ver="2.3.0" class="text-xs text-gray-400 mt-0.5 mb-3">Version 2.3.0</p>
+            <p id="aboutVersion" data-ver="2.5.0" class="text-xs text-gray-400 mt-0.5 mb-3">Version 2.5.0</p>
             <p class="text-sm text-gray-600 dark:text-gray-300 leading-relaxed" data-i18n="ob_tag">One Tab. Everything.</p>
             <div class="mt-4 flex items-center justify-center gap-2">
                 <a href="https://facebook.com/gaidrid" target="_blank" rel="noopener" aria-label="Facebook" class="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center bg-gray-100 dark:bg-white/[0.06] text-gray-500 dark:text-gray-300 border border-gray-200 dark:border-white/10 hover:text-[#1877F2] hover:border-[#1877F2]/40 transition-all">
@@ -1111,10 +1231,21 @@
     <script src="js/i18n.js"></script>
     <script src="js/search.js"></script>
     <script src="js/palette.js"></script>
+    <script src="js/perm-sync.js"></script>
     <script src="js/bookmarks.js"></script>
     <script src="js/workspaces.js"></script>
+    <script src="js/tab-manager.js"></script>
     <script src="js/dashboard.js"></script>
     <script src="js/prefs.js"></script>
+    <script src="js/shortcut-ui.js"></script>
+    <script src="js/bridge.js"></script>
+    <script src="js/backup.js"></script>
+    <script src="js/onboarding.js"></script>
+    <script src="js/persist.js"></script>
+    <script src="js/modal-focus.js"></script>
+    <script src="js/weather-data.js"></script>
+    <script src="js/weather-panel.js"></script>
+    <script src="js/nav-overflow.js"></script>
     <script src="js/news.js"></script>
     <script src="js/night-window.js"></script>
     <script src="js/theme.js"></script>

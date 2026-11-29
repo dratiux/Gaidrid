@@ -267,6 +267,14 @@ html[data-wmoff] #bgWrap {
   opacity: var(--bgw-op, 0.09);
 }
 
+/* The shortcuts drawer parks fully off-screen while closed. Its box-shadow
+   would otherwise bleed back into the viewport as a dark edge band. Keep the
+   drawer's depth only while it is actually open. */
+#appsDrawer.translate-x-full,
+#appsDrawer.-translate-x-full {
+  box-shadow: none;
+}
+
 /* Search input keeps room without collapsing the engine reel */
 #searchInput {
   min-width: 0;
@@ -573,4 +581,1143 @@ html.theme-swap body * {
   background: rgba(255, 255, 255, 0.4);
   background-clip: padding-box;
   border: 3px solid transparent;
+}
+
+/* ---- Responsive header overflow ---------------------------------------
+   The supporting tools are the SAME buttons, relocated between the dock and
+   this menu. Labels are hidden in the dock and shown here; nothing is cloned.
+   Logical inset properties keep the menu anchored correctly in RTL. */
+.nav-menu-label { display: none; }
+.nav-overflow-menu {
+  position: absolute;
+  inset-block-start: calc(100% + 0.5rem);
+  inset-inline-start: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 13.75rem;
+  max-width: calc(100vw - 48px);
+  max-height: calc(100vh - 6rem);
+  overflow-y: auto;
+  padding: 0.375rem;
+  border: 1px solid rgba(229, 231, 235, 0.7);
+  border-radius: 0.875rem;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.22);
+  backdrop-filter: blur(16px);
+}
+.dark .nav-overflow-menu {
+  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(35, 44, 56, 0.96);
+}
+.nav-overflow-menu .nav-secondary-item {
+  width: 100%;
+  height: auto;
+  min-height: 2.25rem;
+  justify-content: flex-start;
+  gap: 0.625rem;
+  padding: 0.375rem 0.625rem;
+  border-radius: 0.625rem;
+  font-size: 0.8125rem;
+}
+.nav-overflow-menu .nav-secondary-item > i {
+  width: 1rem;
+  text-align: center;
+  flex-shrink: 0;
+}
+.nav-overflow-menu .nav-menu-label {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nav-overflow[hidden], .nav-overflow-menu[hidden] { display: none; }
+
+/* ---- Universal weather details ----------------------------------------
+   One panel everywhere: a floating popover on tablet/desktop, a bottom sheet
+   on small screens. Surfaces, radii and shadows match the existing chrome. */
+.weather-trigger {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0.5rem;
+  line-height: 1;
+}
+.weather-trigger[hidden] { display: none; }
+
+.weather-panel {
+  position: fixed;
+  inset-inline-start: 24px;
+  inset-block-end: 72px;
+  z-index: 40;
+  width: min(21rem, calc(100vw - 48px));
+  max-height: min(70vh, 30rem);
+  overflow-y: auto;
+  padding: 1rem;
+  border: 1px solid rgba(229, 231, 235, 0.7);
+  border-radius: 1.25rem;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.22);
+  backdrop-filter: blur(16px);
+  color: #374151;
+  scrollbar-gutter: stable;
+}
+.dark .weather-panel {
+  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(35, 44, 56, 0.96);
+  color: #e5e7eb;
+}
+.weather-panel[hidden], .weather-grid[hidden], .weather-status[hidden] { display: none; }
+@media (max-width: 640px) {
+  .weather-panel {
+    inset-inline: 0;
+    inset-block-end: 0;
+    width: 100%;
+    max-width: 100%;
+    max-height: min(78vh, 34rem);
+    border-radius: 1.25rem 1.25rem 0 0;
+    padding-block-end: max(1rem, env(safe-area-inset-bottom));
+  }
+}
+
+.weather-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-block-end: 0.75rem;
+}
+.weather-location {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: #6b7280;
+}
+.dark .weather-location { color: rgba(255, 255, 255, 0.5); }
+.weather-panel-title {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #374151;
+}
+.dark .weather-panel-title { color: #e5e7eb; }
+.weather-close {
+  flex-shrink: 0;
+  width: 2rem;
+  height: 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  color: #9ca3af;
+}
+.weather-close:hover {
+  background: rgba(0, 0, 0, 0.05);
+  color: #374151;
+}
+.dark .weather-close:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+
+.weather-panel-hero {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  padding-block: 0.25rem 0.75rem;
+}
+.weather-panel-hero > i {
+  font-size: 2rem;
+  line-height: 1;
+}
+.weather-temp {
+  font-size: 2.25rem;
+  font-weight: 200;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+  color: #212832;
+}
+.dark .weather-temp { color: #eeeeee; }
+.weather-condition {
+  font-size: 0.75rem;
+  color: #6b7280;
+}
+.dark .weather-condition { color: rgba(255, 255, 255, 0.55); }
+
+.weather-status {
+  margin-block-end: 0.5rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: 0.75rem;
+  background: rgb(var(--accent-rgb) / 0.08);
+  color: rgb(var(--accent-rgb));
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+.weather-status-error {
+  background: rgba(234, 67, 53, 0.08);
+  color: #ea4335;
+}
+.dark .weather-status-error { color: #f87171; }
+
+.weather-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.weather-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: 0.75rem;
+  background: rgba(0, 0, 0, 0.035);
+}
+.dark .weather-detail { background: rgba(255, 255, 255, 0.05); }
+.weather-detail span {
+  font-size: 0.625rem;
+  color: #9ca3af;
+}
+.weather-detail strong {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #374151;
+}
+.dark .weather-detail strong { color: #e5e7eb; }
+.weather-detail-wide {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.weather-panel-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-block-start: 0.75rem;
+  padding-block-start: 0.625rem;
+  border-block-start: 1px solid rgba(0, 0, 0, 0.06);
+}
+.dark .weather-panel-foot { border-block-start-color: rgba(255, 255, 255, 0.08); }
+.weather-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.375rem 0.5rem;
+  border-radius: 0.5rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: #6b7280;
+}
+.weather-refresh:hover {
+  background: rgba(0, 0, 0, 0.05);
+  color: #212832;
+}
+.dark .weather-refresh:hover { background: rgba(255, 255, 255, 0.08); color: #eeeeee; }
+
+/* ---- Open G — New Tab composition layer --------------------------------
+   A refinement of the incumbent surface, not a replacement. The selected
+   search engine's watermark stays large, centered and fully user-controlled:
+   #bgWrap / #bgWatermark, --bgw-op, data-wmoff and swapWatermark() are
+   untouched. Everything below works around that fixed visual anchor. ---- */
+
+/* Weather panel: meet the same contrast and size floor as the rest of the
+   New Tab. The trigger stays icon-only and its lifecycle is unchanged. */
+.dark .weather-refresh {
+  color: var(--nt-text-muted);
+}
+.weather-detail span {
+  font-size: 0.6875rem;
+}
+
+/* One family, one fixed scale, stable numerals for anything that ticks. */
+#digitalClock {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: 1.02;
+}
+#digitalGreeting {
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: rgb(var(--accent-rgb));
+}
+.dark #digitalGreeting {
+  color: color-mix(in srgb, rgb(var(--accent-rgb)) 72%, white);
+}
+#digitalDate {
+  color: var(--nt-text-muted);
+  letter-spacing: 0.01em;
+}
+#quoteText {
+  color: var(--nt-text-muted);
+  max-width: 34rem;
+  margin-inline: auto;
+}
+#searchInput::placeholder {
+  color: var(--nt-text-muted);
+  opacity: 1;
+}
+input,
+textarea {
+  caret-color: rgb(var(--accent-rgb));
+}
+
+/* Section labels: sentence case, one weight, one color. */
+.nt-section-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  color: var(--nt-text-muted);
+}
+#bkmEmpty,
+#wsEmpty {
+  color: var(--nt-text-muted);
+}
+
+/* Search: one edge, no stacked elevation. The focus aperture is the single
+   authored moment — a quiet accent edge that completes around the field. */
+.nt-search-shell {
+  border-color: var(--nt-border);
+  box-shadow: none;
+}
+.nt-search-shell::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--nt-duration) var(--nt-ease);
+  box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.6);
+}
+#searchForm:focus-within .nt-search-shell::after {
+  opacity: 1;
+}
+#searchWrap {
+  transition: max-width var(--nt-duration) var(--nt-ease);
+}
+#suggestionsBox {
+  border-color: var(--nt-border);
+  border-radius: var(--nt-radius-overlay);
+}
+
+/* Header controls: one vocabulary, accent only on hover. The dock's own
+   overflow menu keeps its existing presentation and relocation behavior. */
+header > div > button,
+#navDock > button,
+#navSecondary > button,
+#navOverflowWrap > button {
+  color: var(--nt-text-muted);
+}
+.dark header > div > button,
+.dark #navDock > button,
+.dark #navSecondary > button,
+.dark #navOverflowWrap > button {
+  color: rgba(238, 238, 238, 0.72);
+}
+header > div > button:hover,
+#navDock > button:hover,
+#navSecondary > button:hover,
+#navOverflowWrap > button:hover {
+  background-color: rgb(var(--accent-rgb) / 0.09);
+  color: rgb(var(--accent-rgb));
+}
+.dark header > div > button:hover,
+.dark #navDock > button:hover,
+.dark #navSecondary > button:hover,
+.dark #navOverflowWrap > button:hover {
+  color: color-mix(in srgb, rgb(var(--accent-rgb)) 72%, white);
+}
+
+/* Smaller screens keep the engine mark prominent rather than shrinking it to
+   a badge; only the outer clamp relaxes to use the available width. */
+@media (max-width: 640px) {
+  #bgWatermark {
+    max-width: 96vw;
+  }
+}
+
+/* Motion: shorten the two loops that previously read as ambient decoration,
+   and soften the theme swap so it communicates change without a hard flash. */
+@keyframes splash-in {
+  from { opacity: 0; transform: scale(0.98); }
+  to { opacity: 1; transform: scale(1); }
+}
+.splash-logo {
+  animation-duration: 0.55s;
+}
+@keyframes hint-float {
+  0%, 100% { transform: translateY(0); opacity: 0.6; }
+  50% { transform: translateY(-1px); opacity: 1; }
+}
+@keyframes gaidrid-theme-swap {
+  0% { opacity: 1; }
+  45% { opacity: 0.82; }
+  100% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.theme-swap:not(.offline-mode) body {
+    animation: none;
+  }
+  .nt-search-shell::after {
+    transition: none;
+  }
+}
+
+/* ---- Open Field — complete New Tab composition ----------------------------
+   The selected engine's mark stays dead-centre and large. The interface is a
+   quiet margin around it: time in the upper-left, search low in the field,
+   shortcuts as a subordinate index. #bgWrap/#bgWatermark, --bgw-op,
+   data-wmoff, swapWatermark(), setSearchEngine(), applyBgStyle(), the pre-paint
+   path, every ID, data-* contract and i18n key are untouched. -------------- */
+
+/* A barely-there field seats the mark in the composition. It lives outside
+   #bgWrap so the user's --bgw-op still controls the mark alone. */
+#ofField {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 44% 48% at 50% 50%,
+    rgb(var(--accent-rgb) / var(--of-field-alpha, 0.045)),
+    transparent 72%
+  );
+  transition: opacity var(--of-duration) var(--nt-ease);
+}
+html[data-wmoff] #ofField {
+  opacity: 0;
+}
+
+/* Mark: aspect-preserving, viewport-aware size, centred by #bgWrap.
+   --of-mark-dim is a RELATIVE multiplier on the user's own --bgw-op (which
+   remains on the wrapper), so the focus signature never overrides the saved
+   opacity setting and survives reloads in both themes. */
+#bgWatermark {
+  width: min(var(--of-mark-max, 760px), 84vh, 92vw);
+  height: auto;
+  max-width: 92vw;
+  max-height: 88vh;
+  opacity: var(--of-mark-dim, 1);
+  transition: opacity var(--of-duration) var(--nt-ease),
+              transform var(--of-duration) var(--nt-ease);
+}
+body:has(#searchForm:focus-within) #bgWatermark {
+  --of-mark-dim: 0.72;
+  transform: scale(0.99);
+}
+
+/* Stage: time at the top edge, everything functional at the lower edge. */
+#ofStage {
+  justify-content: flex-start;
+  align-items: stretch;
+  padding: 0;
+}
+#clockBlock {
+  width: 100%;
+  max-width: 360px;
+  margin: 0;
+  padding-block-start: 28px;
+  text-align: start;
+}
+#clockBlock::before {
+  content: '';
+  display: block;
+  width: 28px;
+  height: 2px;
+  margin-block-end: 18px;
+  background: rgb(var(--accent-rgb));
+}
+#digitalClock {
+  font-size: clamp(60px, 5vw, 76px);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#ofLower {
+  width: 100%;
+  margin-block-start: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding-block-end: 12px;
+}
+
+/* Search: one quiet surface, low in the field. */
+#searchWrap,
+#searchWrap:focus-within {
+  width: clamp(480px, 52vw, 720px);
+  max-width: none;
+  margin: 0;
+}
+.nt-search-shell {
+  min-height: 56px;
+  border-color: var(--nt-border);
+  border-radius: 14px;
+  box-shadow: none;
+}
+#searchInput {
+  font-size: 16px;
+}
+#searchInput::placeholder {
+  color: var(--nt-text-muted);
+}
+/* Search sits low in the field now, so suggestions must rise from it rather
+   than fall off the bottom of the viewport. */
+#suggestionsBox {
+  top: 100%;
+  bottom: auto;
+  margin-block: 8px 0;
+}
+
+/* The two reels stay fully functional but stop shouting at the moment of
+   typing. ID-based selectors keep their authority over generated utilities. */
+#engineReel [data-engine] {
+  color: var(--nt-text-muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+#engineReel [data-engine] span {
+  color: inherit;
+}
+#modeReel [data-mode] > div {
+  width: 30px;
+  height: 30px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--nt-text-muted);
+}
+#modeReel [data-mode] > div i {
+  font-size: 13px;
+}
+#activeModeBadge {
+  background: rgb(var(--accent-rgb) / 0.1);
+  color: rgb(var(--accent-rgb));
+  text-transform: none;
+}
+
+/* Shortcuts and sections: one subordinate index, shared alignment edge, no
+   stacked card treatment. */
+.of-section,
+.of-chip,
+.of-dino {
+  width: 100%;
+  max-width: clamp(480px, 52vw, 720px);
+  margin: 0;
+}
+.nt-section-label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  color: var(--nt-text-muted);
+}
+#topSitesWrap .nt-section-label,
+#bookmarksWrap .nt-section-label {
+  text-align: start;
+}
+#topSitesGrid [class*='shadow'],
+#bkmGrid [class*='shadow'] {
+  box-shadow: none;
+}
+
+/* Header and footer: one vocabulary, no glass, no stacked elevation. */
+#navDock button,
+header button,
+#navOverflowWrap button {
+  border-radius: 12px;
+}
+#weatherWidget,
+#infoBtn {
+  width: 40px;
+  height: 40px;
+  border-radius: 9999px;
+  border: 1px solid var(--nt-border);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+/* Weather details: hero readout plus hairline rows instead of tile cards.
+   The icon-only trigger and the panel lifecycle are unchanged. */
+.weather-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.weather-detail {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0;
+  background: transparent;
+  border-radius: 0;
+  border-block-start: 1px solid var(--nt-border);
+}
+.weather-detail span {
+  font-size: 12px;
+  color: var(--nt-text-muted);
+}
+.weather-detail strong {
+  font-size: 13px;
+}
+
+/* Tablet: centred lockup, centred search, watermark still dominant. */
+@media (min-width: 641px) and (max-width: 1023px) {
+  #clockBlock {
+    max-width: none;
+    margin-inline: auto;
+    text-align: center;
+    padding-block-start: 40px;
+  }
+  #clockBlock::before {
+    margin-inline: auto;
+  }
+  #digitalClock {
+    font-size: clamp(64px, 9vw, 84px);
+  }
+  #ofLower {
+    align-items: center;
+  }
+  #searchWrap,
+  #searchWrap:focus-within,
+  .of-section,
+  .of-chip,
+  .of-dino {
+    width: min(100%, 680px);
+    max-width: min(100%, 680px);
+  }
+}
+
+/* Mobile: a native composition. Clock centred, selectors lifted into their
+   own row so the input is full width at 16px — no clipped placeholder. */
+@media (max-width: 640px) {
+  #clockBlock {
+    max-width: none;
+    margin-inline: auto;
+    padding-block-start: 72px;
+    text-align: center;
+  }
+  #clockBlock::before {
+    margin-inline: auto;
+  }
+  #digitalClock {
+    font-size: clamp(48px, 14vw, 64px);
+  }
+  #ofLower {
+    align-items: stretch;
+    padding-inline: 16px;
+    padding-block-end: max(16px, env(safe-area-inset-bottom));
+    gap: 14px;
+  }
+  #searchWrap,
+  #searchWrap:focus-within,
+  .of-section,
+  .of-chip,
+  .of-dino {
+    width: 100%;
+    max-width: none;
+  }
+  .nt-search-shell {
+    flex-wrap: wrap;
+    gap: 6px;
+    min-height: 0;
+    padding: 8px 10px 10px;
+  }
+  #engineReelWrap {
+    order: 1;
+    width: auto;
+    height: 30px;
+    padding-inline: 4px;
+  }
+  .of-mode-reel {
+    order: 2;
+    width: auto;
+    height: 30px;
+    margin-inline-start: auto;
+  }
+  #activeModeBadge {
+    order: 3;
+  }
+  .of-divider {
+    display: none;
+  }
+  #searchInput {
+    order: 10;
+    flex: 1 0 100%;
+    width: 100%;
+    height: 40px;
+    padding: 6px 2px;
+    font-size: 16px;
+  }
+  #clearSearchBtn {
+    order: 11;
+    position: absolute;
+    inset-inline-end: 14px;
+    bottom: 14px;
+  }
+  #voiceSearchBtn {
+    order: 12;
+  }
+  #topSitesGrid,
+  #bkmGrid {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-block: 4px;
+    scrollbar-width: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #ofField,
+  #bgWatermark {
+    transition: none;
+  }
+  body:has(#searchForm:focus-within) #bgWatermark {
+    transform: none;
+  }
+}
+
+/* ---- Open Field refinements ------------------------------------------------
+   Search returns to the visual centre of the field. The time lockup is lifted
+   out of flow so centring is exact, and the optional widgets settle into one
+   aligned column beneath the search instead of clinging to the bottom edge. */
+
+#ofStage {
+  position: relative;
+}
+#clockBlock {
+  position: absolute;
+  top: 28px;
+  inset-inline-start: 0;
+  z-index: 2;
+}
+#ofLower {
+  margin-block: auto;
+  gap: 22px;
+}
+
+/* One alignment edge for every widget label and its content. */
+#topSitesWrap .nt-section-label,
+#bookmarksWrap .nt-section-label {
+  text-align: center;
+}
+.workspaces-head {
+  justify-content: center;
+  flex-wrap: wrap;
+}
+#bkmEmpty,
+#wsEmpty {
+  padding-block: 10px;
+}
+
+@media (min-width: 641px) and (max-width: 1023px) {
+  #clockBlock {
+    top: 40px;
+    inset-inline: 0;
+    margin-inline: auto;
+    padding-block-start: 0;
+    text-align: center;
+  }
+  #ofLower {
+    gap: 18px;
+  }
+}
+@media (max-width: 640px) {
+  #clockBlock {
+    top: 72px;
+    inset-inline: 0;
+    margin-inline: auto;
+    padding-block-start: 0;
+    text-align: center;
+  }
+  #ofLower {
+    gap: 16px;
+  }
+}
+
+/* Weather details: a quiet instrument readout rather than a card of rows.
+   One surface, one elevation, a clear primary temperature, hairline details. */
+.weather-panel {
+  width: min(20rem, calc(100vw - 48px));
+  max-height: min(72vh, 30rem);
+  padding: 20px;
+  border-color: var(--nt-border);
+  border-radius: var(--nt-radius-overlay);
+  background: var(--nt-surface);
+  box-shadow: 0 20px 48px -24px rgba(0, 0, 0, 0.35);
+  backdrop-filter: none;
+}
+.dark .weather-panel {
+  border-color: var(--nt-border);
+  background: var(--nt-surface);
+}
+/* The panel sits on the page canvas itself, not on a lighter raised surface,
+   and its detail rows carry no fill — only hairline separators. */
+#weatherPanel {
+  background: var(--gaidrid-soft-white);
+}
+.dark #weatherPanel {
+  background: var(--gaidrid-navy);
+}
+.weather-detail,
+.dark .weather-detail {
+  background: transparent;
+}
+.weather-panel-head {
+  margin-block-end: 12px;
+}
+.weather-location {
+  font-size: 11px;
+  color: var(--nt-text-muted);
+}
+.weather-panel-title {
+  font-size: 15px;
+}
+.weather-close {
+  width: 32px;
+  height: 32px;
+}
+.weather-panel-hero {
+  gap: 14px;
+  padding-block: 2px 14px;
+}
+.weather-panel-hero > i {
+  font-size: 36px;
+}
+.weather-temp {
+  font-size: 44px;
+  font-weight: 300;
+  letter-spacing: -0.03em;
+}
+.weather-condition {
+  margin-block-start: 2px;
+  font-size: 13px;
+}
+.weather-grid {
+  margin-block-start: 4px;
+}
+.weather-detail {
+  padding-block: 11px;
+}
+.weather-detail span {
+  font-size: 12px;
+}
+.weather-detail strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+.weather-panel-foot {
+  margin-block-start: 12px;
+  padding-block-start: 12px;
+}
+.weather-refresh {
+  font-size: 12px;
+  color: var(--nt-text-muted);
+}
+@media (max-width: 640px) {
+  .weather-panel {
+    width: 100%;
+    max-width: 100%;
+    border-radius: var(--nt-radius-overlay) var(--nt-radius-overlay) 0 0;
+  }
+}
+
+/* ---- Final alignment correction --------------------------------------------
+   The search field is pinned to the exact viewport centre and never shifts,
+   whatever widgets are enabled. The time lockup shares the left edge of the
+   header buttons (start-6 = 24px), with logical properties for RTL. */
+
+/* Clock sits directly above the centred search field. */
+#clockBlock {
+  position: fixed;
+  top: auto;
+  bottom: calc(50% + 56px);
+  inset-inline-start: auto;
+  inset-inline-end: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding-block-start: 0;
+  width: min(720px, calc(100vw - 32px));
+  max-width: none;
+  text-align: center;
+  z-index: 11;
+}
+#clockBlock::before {
+  margin-inline: auto;
+}
+
+#searchWrap {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 12;
+  width: clamp(480px, 52vw, 720px);
+  max-width: calc(100vw - 32px);
+  margin: 0;
+}
+#searchWrap:focus-within {
+  max-width: calc(100vw - 32px);
+  transform: translate(-50%, -50%);
+}
+
+/* Widgets scroll only inside their own bounded region below the search, and
+   fade out at the edges — they can never cross over the search field. */
+#ofLower {
+  position: fixed;
+  top: calc(50% + 60px);
+  bottom: 24px;
+  inset-inline-start: auto;
+  inset-inline-end: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(clamp(480px, 52vw, 720px) + 2 * var(--scroll-safe-zone));
+  max-width: calc(100vw - 32px);
+  margin: 0;
+  /* The scroller reserves a safe zone at each side so focus/selection rings
+     are never sliced; the width grows by the same amount, so children stay
+     exactly where they were. */
+  padding-inline: var(--scroll-safe-zone);
+  padding-block-end: var(--scroll-pad-end);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  /* Edge fades collapse at the scroll extremes so the first and last widget
+     are shown in full; app.js toggles these two classes on scroll. */
+  --of-fade-top: 30px;
+  --of-fade-bottom: 18px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--of-fade-top), #000 calc(100% - var(--of-fade-bottom)), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--of-fade-top), #000 calc(100% - var(--of-fade-bottom)), transparent 100%);
+}
+#ofLower.of-at-top {
+  --of-fade-top: 0px;
+}
+#ofLower.of-at-bottom {
+  --of-fade-bottom: 0px;
+}
+#ofLower > * {
+  flex: 0 0 auto;
+}
+#ofLower::-webkit-scrollbar {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  #clockBlock {
+    bottom: calc(50% + 70px);
+  }
+  #searchWrap,
+  #searchWrap:focus-within {
+    width: calc(100vw - 32px);
+  }
+  #ofLower {
+    top: calc(50% + 60px);
+    bottom: max(16px, env(safe-area-inset-bottom));
+    left: calc(16px - var(--scroll-safe-zone));
+    right: calc(16px - var(--scroll-safe-zone));
+    width: auto;
+    max-width: none;
+    transform: none;
+    align-items: stretch;
+    gap: 16px;
+    padding-inline: var(--scroll-safe-zone);
+    padding-block-end: max(16px, env(safe-area-inset-bottom));
+  }
+}
+
+/* ---- Geometry: reels, custom check, icon alignment ------------------------- */
+
+/* A reel and its items share one height at every breakpoint. Previously only
+   the wrapper shrank on mobile, leaving 18px of each item clipped. */
+#engineReel,
+#modeReel {
+  height: var(--of-reel-h);
+  flex-shrink: 0;
+}
+#engineReel .mode-reel-item,
+#modeReel .mode-reel-item {
+  height: var(--of-reel-h);
+}
+@media (max-width: 640px) {
+  #engineReel,
+  #modeReel {
+    --of-reel-h: 30px;
+  }
+}
+
+/* Custom checkbox: keeps the native input semantics, keyboard and change
+   handlers, but replaces the classic OS control with an accent check. */
+[data-tm-key] {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-grid;
+  place-content: center;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  margin: 0;
+  border: 1px solid var(--nt-border);
+  border-radius: 5px;
+  background: transparent;
+  cursor: pointer;
+}
+[data-tm-key]::after {
+  content: '';
+  width: 8px;
+  height: 5px;
+  border-inline-start: 2px solid #fff;
+  border-block-end: 2px solid #fff;
+  transform: rotate(-45deg) translateY(-1px);
+  opacity: 0;
+}
+[data-tm-key]:checked {
+  background: rgb(var(--accent-rgb));
+  border-color: rgb(var(--accent-rgb));
+}
+[data-tm-key]:checked::after {
+  opacity: 1;
+}
+[data-tm-key]:focus-visible {
+  outline: var(--ring-width) solid rgb(var(--accent-rgb));
+  outline-offset: var(--ring-offset);
+}
+.dark [data-tm-key]:focus-visible {
+  outline-color: color-mix(in srgb, rgb(var(--accent-rgb)) 60%, white);
+}
+
+/* One optical grid for inline row icons: a fixed 16px square, centred by
+   flexbox with line-height 1, matching the checkbox box exactly. */
+#tmList label > i,
+#suggestionsList .suggestion-item > i,
+.pal-row > i {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  line-height: 1;
+}
+#tmList label .flex-1 {
+  line-height: 1.25;
+}
+
+/* A workspace row is one clickable target: the card restores its tabs, while
+   its edit/delete buttons remain separate controls. */
+#wsList [data-ws-name] {
+  cursor: pointer;
+}
+#wsList [data-ws-name]:focus-visible {
+  outline: var(--ring-width) solid rgb(var(--accent-rgb));
+  outline-offset: var(--ring-offset);
+}
+.dark #wsList [data-ws-name]:focus-visible {
+  outline-color: color-mix(in srgb, rgb(var(--accent-rgb)) 60%, white);
+}
+
+/* Scroll direction indicators: a chevron at the edge that still has content
+   behind it. app.js shows/hides them from the real scroll position. */
+.of-scroll-indicator {
+  position: fixed;
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  z-index: 13;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 22px;
+  font-size: 11px;
+  color: var(--nt-text-muted);
+  pointer-events: none;
+}
+.of-scroll-indicator.is-visible {
+  display: flex;
+}
+#ofScrollUp {
+  top: calc(50% + 58px);
+}
+#ofScrollDown {
+  bottom: 28px;
+}
+#ofScrollUp.is-visible {
+  animation: of-nudge-up 1.6s ease-in-out infinite;
+}
+#ofScrollDown.is-visible {
+  animation: of-nudge-down 1.6s ease-in-out infinite;
+}
+@keyframes of-nudge-up {
+  0%, 100% { transform: translate(-50%, 0); opacity: 0.55; }
+  50% { transform: translate(-50%, -4px); opacity: 1; }
+}
+@keyframes of-nudge-down {
+  0%, 100% { transform: translate(-50%, 0); opacity: 0.55; }
+  50% { transform: translate(-50%, 4px); opacity: 1; }
+}
+@media (max-width: 640px) {
+  #ofScrollDown {
+    bottom: 20px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #ofScrollUp.is-visible,
+  #ofScrollDown.is-visible {
+    animation: none;
+    opacity: 0.8;
+  }
+}
+
+/* Every weather condition icon shares the accent color, in both the compact
+   trigger and the details panel. ID selectors override the per-code Tailwind
+   color classes without touching the data mapping. */
+#weatherIcon,
+#weatherPanelIcon {
+  color: rgb(var(--accent-rgb));
+}
+
+/* Touch screens have no hover. Each reel is still a compact chip, but without
+   decorative arrows; the native scroll-snap handles the limits. */
+@media (hover: none) and (max-width: 640px) {
+  #engineArrowUp,
+  #engineArrowDown,
+  #arrowUp,
+  #arrowDown {
+    display: none !important;
+  }
+  /* No framed chips: just two hairline separators between the three controls. */
+  #engineReelWrap,
+  .of-mode-reel {
+    flex-direction: row;
+    height: 32px;
+  }
+  #engineReelWrap {
+    padding-inline-end: 12px;
+    border-inline-end: 1px solid var(--nt-border);
+  }
+  /* The mode tag sits immediately after the engine separator; the mode icon
+     moves to the far edge with no separator of its own. */
+  #activeModeBadge {
+    order: 2;
+    display: inline-flex;
+    align-items: center;
+    height: 32px;
+    margin-inline-start: 0;
+    border: 0;
+    background: transparent;
+  }
+  .of-mode-reel {
+    order: 3;
+    margin-inline-start: auto;
+    padding-inline-end: 0;
+    border-inline-end: 0;
+  }
 }

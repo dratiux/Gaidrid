@@ -67,6 +67,45 @@ If memory contradicts verified repository state, use the repository for implemen
 - Preserve memory IDs, sources, confidence, status, and change history.
 - Historical records are not current facts.
 
+## Skill Intelligence (central vault)
+
+Skill Intelligence is a domain inside the **same central vault**, not a second memory authority.
+Its entry point is `09-Skill-Intelligence/README.md`; the vendor-neutral task workflow is
+`09-Skill-Intelligence/Agent-Integration.md`.
+
+When a task may benefit from a Skill, and only then:
+
+1. Locate the central vault exactly as in **Central Memory Location** above. If it cannot be found
+   or is incomplete, **stop and ask the user** for its location. Never create another memory
+   authority.
+2. Read `09-Skill-Intelligence/Agent-Integration.md` (the integration instructions).
+3. Search `09-Skill-Intelligence/Skill-Registry.md` for rows relevant to this task and project — a
+   targeted search, not a read of the whole register.
+4. Load only the extracted knowledge note(s) those rows link to. Do not load the whole domain or
+   unrelated Skills into context.
+5. Verify that the original Skill is actually accessible in this environment and read its original
+   `SKILL.md` before using it. Extracted knowledge is a discovery aid, never a substitute; the
+   original Skill is authoritative for its own execution workflow.
+6. Distinguish **discovered**, **installed and accessible**, **installed but inaccessible**, and
+   **merely referenced**. If the original is inaccessible, report that rather than pretending to
+   have used it.
+7. If no Skill fits, continue normally; propose a discovery request only when a real gap is
+   evidenced by this repository or its project note.
+8. Never install, remove, or update a Skill without explicit user approval. A recommendation is an
+   evaluation state, never an installation authorization.
+9. Never write directly to protected Skill Intelligence records. Proposals belong in
+   `05-Inbox/Proposed-Changes/` in the central vault and require approval.
+10. This domain's guidance never overrides Memory Rules, central confirmed memory, or the local
+    project rules in this repository.
+
+Actual mechanisms verified on this machine (2026-11-27; machine-specific, not portable): global
+Skills live under `~/.agents/skills/`; the `find-skills` Skill exposes a Skills CLI with read-only
+`find` and `list` commands; `.opencode/plugins/ai-memory-learning.js` in this or a sibling project is
+a session-learning plugin, not a Skill loader. Agents may use any equivalent mechanism they actually
+have — these are observations, not a required tool.
+
+Project-specific note: this repository's vault project mapping is **unresolved** (see above). Use the global registry and knowledge only; do not infer a mapping or take any installation action for this project.
+
 ## Missing Memory Behavior
 
 - If the Vault path is missing or incomplete, or the project memory document is missing: stop the memory-loading process. Do not guess, search the filesystem, create a local copy, or invent a document.

@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gaidrid — One tab. Everything in its place.</title>
+  <meta name="description" content="Gaidrid is a privacy-first new-tab extension for Chrome and Edge: multi-engine search, clock, weather, shortcuts, workspaces and RSS, composed around the engine you choose.">
+  <meta name="theme-color" content="#212832">
+  <link rel="icon" href="assets/icon128.png" type="image/png">
+  <style>
+    @font-face { font-family: 'Albert Sans'; src: url('assets/fonts/AlbertSans-Regular.ttf') format('truetype'); font-weight: 400; font-display: swap; }
+    @font-face { font-family: 'Albert Sans'; src: url('assets/fonts/AlbertSans-Medium.ttf') format('truetype'); font-weight: 500; font-display: swap; }
+    @font-face { font-family: 'Albert Sans'; src: url('assets/fonts/AlbertSans-SemiBold.ttf') format('truetype'); font-weight: 600; font-display: swap; }
+    @font-face { font-family: 'Albert Sans'; src: url('assets/fonts/AlbertSans-Bold.ttf') format('truetype'); font-weight: 700; font-display: swap; }
+
+    :root {
+      --navy: #212832;
+      --paper: #eeeeee;
+      --accent: #1a73e8;
+      --muted: rgba(238, 238, 238, 0.62);
+      --line: rgba(238, 238, 238, 0.12);
+      --surface: #28313d;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    /* No visible scrollbar/seekbar anywhere. Scrolling itself is untouched. */
+    html { scrollbar-width: none; }
+    html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; }
+    body {
+      margin: 0;
+      background: var(--navy);
+      color: var(--paper);
+      font-family: 'Albert Sans', system-ui, -apple-system, sans-serif;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; }
+    a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+    .wrap { width: min(1120px, calc(100% - 48px)); margin-inline: auto; }
+
+    .site-head {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 24px; padding-block: 24px; border-block-end: 1px solid var(--line);
+      /* Keeps the brand and the menu button above the full-screen nav. */
+      position: relative; z-index: 40;
+    }
+    .brand { position: relative; z-index: 31; }
+    .brand img { display: block; }
+    .brand .brand-full { width: 124px; height: auto; filter: brightness(0) invert(1); }
+    .brand .brand-icon { display: none; width: 34px; height: 34px; }
+    .site-head nav { display: flex; align-items: center; gap: 28px; font-size: 14px; }
+    .site-head nav a { color: var(--muted); text-decoration: none; }
+    .site-head nav a:hover { color: var(--paper); }
+    .version { font-size: 12px; color: var(--accent); border: 1px solid rgba(26,115,232,.4); border-radius: 999px; padding: 3px 10px; }
+    /* Small-screen menu button. It replaces the inline nav, never duplicates it:
+       the same links become a full-screen panel when open. */
+    .menu-toggle {
+      display: none; align-items: center; justify-content: center; flex-direction: column;
+      gap: 5px; width: 40px; height: 40px; padding: 0; cursor: pointer;
+      border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,.03);
+      position: relative; z-index: 31;
+    }
+    .menu-toggle span {
+      display: block; width: 18px; height: 1.5px; border-radius: 2px;
+      background: var(--paper); transition: transform .2s, opacity .2s;
+    }
+    .menu-toggle[aria-expanded="true"] span:nth-child(1) { transform: translateY(6.5px) rotate(45deg); }
+    .menu-toggle[aria-expanded="true"] span:nth-child(2) { opacity: 0; }
+    .menu-toggle[aria-expanded="true"] span:nth-child(3) { transform: translateY(-6.5px) rotate(-45deg); }
+
+    .hero {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 72px; align-items: center;
+      padding-block: 88px 104px;
+    }
+    .hero h1 {
+      font-size: clamp(44px, 5.4vw, 72px); line-height: 1.04; letter-spacing: -0.035em;
+      font-weight: 600; margin: 0 0 24px;
+    }
+    .hero h1 span { color: var(--accent); }
+    .hero p.lead { font-size: 18px; color: var(--muted); max-width: 46ch; margin: 0 0 36px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-height: 46px; padding-inline: 22px; border-radius: 12px;
+      font-size: 14px; font-weight: 600; text-decoration: none; transition: background-color .18s, transform .18s;
+    }
+    .btn.primary { background: var(--accent); color: #fff; }
+    .btn.primary:hover { background: #2b82f0; }
+    .btn.ghost { border: 1px solid var(--line); color: var(--paper); }
+    .btn.ghost:hover { background: rgba(255,255,255,.06); }
+    .meta { margin-top: 22px; font-size: 12px; color: var(--muted); }
+
+    .preview {
+      position: relative; aspect-ratio: 16 / 11; overflow: hidden;
+      border: 1px solid var(--line); border-radius: 20px; background: var(--navy);
+      box-shadow: 0 28px 70px -34px rgba(0,0,0,.8);
+    }
+    .preview .watermark {
+      position: absolute; width: 66%; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      filter: brightness(0) invert(1); opacity: .09; pointer-events: none;
+    }
+    .preview .dots { position: absolute; top: 18px; left: 20px; display: flex; gap: 8px; }
+    .preview .dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(238,238,238,.32); display: block; }
+    .preview .time {
+      position: absolute; top: 18%; left: 0; right: 0; text-align: center;
+      font-size: clamp(28px, 3.6vw, 42px); line-height: 1.1; font-weight: 400; letter-spacing: -0.03em; font-variant-numeric: tabular-nums;
+    }
+    .preview .date { position: absolute; top: 34%; left: 0; right: 0; text-align: center; font-size: 11px; color: var(--muted); }
+    .preview .field {
+      position: absolute; top: 60%; left: 50%; transform: translate(-50%, -50%);
+      width: 74%; height: 46px; border: 1px solid var(--line); border-radius: 14px;
+      display: flex; align-items: center; gap: 10px; padding-inline: 16px;
+      font-size: 12px; color: var(--muted); background: rgba(255,255,255,.03);
+    }
+    .preview .field b { color: var(--paper); font-weight: 500; }
+    .preview .field .sep { width: 1px; height: 16px; background: var(--line); flex: none; }
+    .preview .field > span:last-child {
+      flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .preview .foot {
+      position: absolute; inset-inline: 18px; bottom: 16px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    /* Both ends of the preview are identical circles, mirroring the dots
+       on the opposite side; the labels are described by the preview's
+       aria-label rather than printed inside the illustration. */
+    .preview .foot .icon {
+      width: 22px; height: 22px; border: 1px solid var(--line); border-radius: 50%;
+      background: rgba(255, 255, 255, 0.02);
+    }
+    .preview .time .ampm { font-size: .42em; margin-inline-start: .3em; letter-spacing: 0; color: var(--muted); }
+    /* A single dot on the right mirrors the three on the left and stands in
+       for the Shortcuts button. Same size and treatment as the left dots. */
+    .preview .dots-end { left: auto; right: 20px; }
+
+    section.band { padding-block: 88px; border-block-start: 1px solid var(--line); }
+    .section-head { margin-block-end: 44px; }
+    .section-head h2 { font-size: clamp(28px, 3.4vw, 40px); font-weight: 600; letter-spacing: -0.03em; margin: 0; }
+    .section-head p { color: var(--muted); max-width: 62ch; margin: 10px 0 0; font-size: 15px; }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 40px; }
+    .item { border-block-start: 1px solid var(--line); padding-block: 22px 34px; }
+    .item h3 { font-size: 16px; font-weight: 600; margin: 0 0 8px; }
+    .item p { font-size: 14px; color: var(--muted); margin: 0; }
+
+    .privacy-box { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: center; }
+    .privacy-box p { color: var(--muted); margin: 0 0 18px; }
+    .privacy-box a.inline { color: var(--accent); }
+    .facts { display: grid; gap: 14px; }
+    .fact { display: flex; justify-content: space-between; gap: 20px; border-block-end: 1px solid var(--line); padding-block-end: 12px; font-size: 14px; }
+    .fact span:last-child { color: var(--muted); }
+
+    .store-callout {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+      gap: 20px; padding: 24px 28px; margin-block-end: 32px;
+      border: 1px solid rgba(26,115,232,.35); border-radius: 16px;
+      background: rgba(26,115,232,.07);
+    }
+    .store-callout strong { display: block; font-size: 17px; margin-block-end: 4px; }
+    .store-callout p { margin: 0; color: var(--muted); font-size: 14px; }
+
+    ol.steps { padding: 0; margin: 0; list-style: none; display: grid; gap: 0; counter-reset: step; }
+    ol.steps li { counter-increment: step; display: grid; grid-template-columns: 44px 1fr; gap: 18px; padding-block: 20px; border-block-start: 1px solid var(--line); }
+    ol.steps li::before { content: counter(step, decimal-leading-zero); color: var(--accent); font-size: 13px; font-weight: 600; }
+    ol.steps strong { display: block; font-size: 15px; margin-block-end: 4px; }
+    ol.steps span { color: var(--muted); font-size: 14px; }
+
+    footer { border-block-start: 1px solid var(--line); padding-block: 30px 44px; display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; font-size: 13px; color: var(--muted); }
+    footer a { color: var(--paper); }
+
+    @media (max-width: 900px) {
+      .hero, .privacy-box { grid-template-columns: 1fr; gap: 48px; }
+      .hero { padding-block: 56px 72px; }
+      .grid { grid-template-columns: repeat(2, 1fr); }
+      .site-head nav { gap: 16px; }
+      .privacy-box { gap: 36px; }
+    }
+    /* Tablet and small desktop: the illustration keeps its 16:11 frame but
+       stops competing with the text column for width. */
+    @media (max-width: 760px) {
+      .preview .field > span:last-child { font-size: 11px; }
+    }
+    @media (max-width: 620px) {
+      .wrap { width: min(calc(100% - 32px), 1120px); }
+      .site-head { padding-block: 18px; }
+      .menu-toggle { display: inline-flex; }
+      .brand .brand-full { display: none; }
+      .brand .brand-icon { display: block; }
+      /* The full-screen menu shows only the links; its X button closes it. */
+      body.menu-open .brand { visibility: hidden; }
+      body.menu-open { overflow: hidden; }
+      .site-head nav {
+        position: fixed; inset: 0; z-index: 30; display: none;
+        flex-direction: column; align-items: flex-start; justify-content: center;
+        gap: 16px; padding-inline: 32px; font-size: 24px;
+        background: var(--navy);
+      }
+      .site-head nav.is-open { display: flex; }
+      .site-head nav .version { display: none; }
+      .site-head nav.is-open .version { display: inline-block; margin-top: 20px; font-size: 13px; }
+      .hero { padding-block: 44px 56px; gap: 40px; }
+      .hero h1 { font-size: clamp(38px, 10vw, 48px); }
+      .hero p.lead { font-size: 16px; }
+      .actions .btn { flex: 1 1 auto; }
+      /* Same mockup at every width: only its internal spacing tightens. */
+      .preview .field { width: 84%; height: 42px; padding-inline: 12px; gap: 8px; }
+      .preview .foot { inset-inline: 14px; bottom: 12px; }
+      .grid { grid-template-columns: 1fr; }
+      section.band { padding-block: 56px; }
+      .fact { font-size: 13px; }
+      footer { flex-direction: column; gap: 10px; }
+    }
+    @media (max-width: 360px) {
+      .site-head nav { font-size: 20px; }
+      .hero h1 { font-size: 36px; }
+      .preview .field { width: 92%; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .btn, .menu-toggle span { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="site-head">
+      <a class="brand" href="#top" aria-label="Gaidrid home">
+        <img class="brand-full" src="assets/gaidrid-logotype.svg" alt="">
+        <img class="brand-icon" src="assets/icon128.png" alt="">
+      </a>
+      <button class="menu-toggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="primaryNav">
+        <span></span><span></span><span></span>
+      </button>
+      <nav id="primaryNav" aria-label="Primary">
+        <a href="#features">Features</a>
+        <a href="#privacy">Privacy</a>
+        <a href="#install">Install</a>
+        <a href="https://github.com/dratiux/Gaidrid">GitHub</a>
+        <span class="version">v2.5.0</span>
+      </nav>
+    </header>
+
+    <main id="top">
+      <section class="hero">
+        <div>
+          <h1>One tab.<br><span>Everything in its place.</span></h1>
+          <p class="lead">Gaidrid turns the page you open most into a calm, considered workspace. Search on any engine, keep your shortcuts close, and see the day at a glance — without accounts, ads or trackers.</p>
+          <div class="actions">
+            <a class="btn primary" href="https://microsoftedge.microsoft.com/addons/detail/ckahhoadcjmlelibigipoaeiflggkgme" target="_blank" rel="noopener">Get it for Edge</a>
+            <a class="btn ghost" href="#install">Other ways to install</a>
+          </div>
+          <p class="meta">Available on Microsoft Edge Add-ons · Version 2.5.0 · Manifest V3</p>
+        </div>
+        <div class="preview" role="img" aria-label="Illustration of the Gaidrid new tab: a centered clock and search field over a large search-engine watermark">
+          <img class="watermark" src="assets/google.svg" alt="">
+          <div class="dots" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div class="dots dots-end" aria-hidden="true"><i></i></div>
+          <div class="time"><span id="previewTime">09:41</span><span class="ampm" id="previewAmPm">AM</span></div>
+          <div class="date" id="previewDate">Sunday, 29 November</div>
+          <div class="field"><b>Google</b><span class="sep"></span><span>Search Google or type a URL</span></div>
+          <div class="foot" aria-hidden="true"><span class="icon"></span><span class="icon"></span></div>
+        </div>
+      </section>
+
+      <section class="band" id="features">
+        <div class="section-head">
+          <h2>Built for the tab you open most</h2>
+          <p>Every detail has a job. The engine you choose stays the visual anchor; everything else stays out of its way.</p>
+        </div>
+        <div class="grid">
+          <div class="item"><h3>Search, your way</h3><p>Seven engines, scrollable modes, grouped suggestions, bangs and an offline calculator.</p></div>
+          <div class="item"><h3>A composed start</h3><p>A precise clock above an exactly centered search field, with widgets in a bounded, fading area.</p></div>
+          <div class="item"><h3>Your day, quietly</h3><p>Weather, focus timer, tasks, sports scores and RSS — each optional, each in its place.</p></div>
+          <div class="item"><h3>Shortcuts that move</h3><p>A drag-reorderable drawer, visual bookmarks, frequently visited sites and local tab workspaces.</p></div>
+          <div class="item"><h3>Light, dark and RTL</h3><p>Two complete themes, Arabic and English, keyboard navigation and reduced-motion support.</p></div>
+          <div class="item"><h3>Offline by default</h3><p>Fonts, icons and styles are vendored. No CDN, no accounts, no telemetry.</p></div>
+        </div>
+      </section>
+
+      <section class="band" id="privacy">
+        <div class="privacy-box">
+          <div>
+            <h2>Private by construction</h2>
+            <p>Gaidrid stores your preferences locally and, when available, syncs them through Chrome storage. It never creates an account and never sends your browsing activity anywhere.</p>
+            <p>Weather and RSS are requested only when you use them. Optional browser permissions are asked for only when you switch the matching feature on.</p>
+            <a class="inline" href="PRIVACY.md">Read the full privacy policy →</a>
+          </div>
+          <div class="facts">
+            <div class="fact"><span>Accounts</span><span>None</span></div>
+            <div class="fact"><span>Trackers / ads</span><span>None</span></div>
+            <div class="fact"><span>Required permission</span><span>storage</span></div>
+            <div class="fact"><span>Bundle</span><span>Fully local</span></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="band" id="install">
+        <div class="section-head">
+          <h2>Install Gaidrid</h2>
+          <p>Install from the Microsoft Edge Add-ons store, or load the source manually in a few steps.</p>
+        </div>
+        <div class="store-callout">
+          <div>
+            <strong>Microsoft Edge Add-ons</strong>
+            <p>One click to install, with automatic updates.</p>
+          </div>
+          <a class="btn primary" href="https://microsoftedge.microsoft.com/addons/detail/ckahhoadcjmlelibigipoaeiflggkgme" target="_blank" rel="noopener">Open in Edge Add-ons</a>
+        </div>
+        <ol class="steps">
+          <li><div><strong>Download or clone the repository</strong><span>Get the latest source from GitHub.</span></div></li>
+          <li><div><strong>Open the extensions page</strong><span>Visit chrome://extensions or edge://extensions and enable Developer mode.</span></div></li>
+          <li><div><strong>Load unpacked</strong><span>Select the repository root folder — the one containing manifest.json.</span></div></li>
+          <li><div><strong>Open a new tab</strong><span>Press Ctrl+T. Your new tab is now Gaidrid.</span></div></li>
+        </ol>
+      </section>
+    </main>
+
+    <footer>
+      <span>© 2026 Gaidrid · MIT License</span>
+      <span><a href="https://github.com/dratiux/Gaidrid">Repository</a> · <a href="PRIVACY.md">Privacy</a> · <a href="README.md">Documentation</a></span>
+    </footer>
+  </div>
+  <script>
+    (function () {
+      // The illustration's clock and date mirror the visitor's real time.
+      var time = document.getElementById('previewTime');
+      var ampm = document.getElementById('previewAmPm');
+      var date = document.getElementById('previewDate');
+      function tick() {
+        if (!time) return;
+        var now = new Date();
+        var h = now.getHours();
+        time.textContent = (h % 12 || 12) + ':' + String(now.getMinutes()).padStart(2, '0');
+        if (ampm) ampm.textContent = h < 12 ? 'AM' : 'PM';
+        if (date) date.textContent = new Intl.DateTimeFormat('en-GB', {
+          weekday: 'long', day: 'numeric', month: 'long'
+        }).format(now);
+      }
+      tick();
+      setInterval(tick, 1000);
+
+      // Small screens: one menu button opens the same links full-screen.
+      var btn = document.querySelector('.menu-toggle');
+      var nav = document.getElementById('primaryNav');
+      if (!btn || !nav) return;
+      function setOpen(open) {
+        nav.classList.toggle('is-open', open);
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        btn.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+        document.body.classList.toggle('menu-open', open);
+        if (open) {
+          var first = nav.querySelector('a');
+          if (first) first.focus();
+        }
+      }
+      btn.addEventListener('click', function () {
+        setOpen(btn.getAttribute('aria-expanded') !== 'true');
+      });
+      nav.addEventListener('click', function (e) {
+        if (e.target.closest('a')) setOpen(false);
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && btn.getAttribute('aria-expanded') === 'true') {
+          setOpen(false);
+          btn.focus();
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

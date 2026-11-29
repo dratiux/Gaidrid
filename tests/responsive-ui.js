@@ -1,0 +1,329 @@
+// Targeted browser checks for responsive header overflow + universal weather
+// panel. Uses the already-installed playwright-core; no new dependencies.
+// Run: node tests/responsive-ui.js
+const assert = require('node:assert/strict');
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const { chromium } = require('playwright-core');
+
+const ROOT = path.resolve(__dirname, '..');
+const VIEWPORTS = [
+  [320, 640], [375, 812], [430, 932], [768, 1024],
+  [1024, 768], [1280, 800], [1440, 900], [1920, 1080]
+];
+const MID = [340, 350, 360, 364, 370, 390];
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json' };
+
+const GEO = { results: [{ name: 'Cairo', country: 'Egypt', latitude: 30, longitude: 31 }] };
+const WEATHER = {
+  current_weather: { temperature: 28, weathercode: 2, is_day: 1, windspeed: 12, winddirection: 270 },
+  current: {
+    temperature_2m: 28, relative_humidity_2m: 55, apparent_temperature: 31,
+    precipitation: 0, weather_code: 2, wind_speed_10m: 12,
+    wind_direction_10m: 270, is_day: 1
+  },
+  daily: { temperature_2m_max: [33], temperature_2m_min: [22] }
+};
+
+const results = [];
+function check(name, fn) {
+  return Promise.resolve().then(fn).then(() => {
+    results.push('PASS ' + name);
+    console.log('PASS ' + name);
+  }).catch((e) => {
+    results.push('FAIL ' + name + ' — ' + e.message);
+    console.error('FAIL ' + name + ' — ' + e.message);
+  });
+}
+
+function serve() {
+  return new Promise((resolve) => {
+    const server = http.createServer((req, res) => {
+      const rel = decodeURIComponent(req.url.split('?')[0]);
+      const file = path.join(ROOT, rel === '/' ? 'newtab.html' : rel);
+      if (!file.startsWith(ROOT)) { res.writeHead(403); return res.end(); }
+      fs.readFile(file, (err, data) => {
+        if (err) { res.writeHead(404); return res.end(); }
+        res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' });
+        res.end(data);
+      });
+    });
+    server.listen(0, '127.0.0.1', () => resolve({ server, port: server.address().port }));
+  });
+}
+
+async function openPage(browser, port, width, height, weatherMode = 'ok') {
+  const context = await browser.newContext({ viewport: { width, height } });
+  const page = await context.newPage();
+  const counts = { forecast: 0 };
+  await page.route(/geocoding-api\.open-meteo\.com/, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(GEO) }));
+  await page.route(/api\.open-meteo\.com\/v1\/forecast/, (route) => {
+    counts.forecast++;
+    if (weatherMode === 'error') return route.abort('failed');
+    // Long enough that the assertion runs while a real fetch is still pending,
+    // even when startup triggers more than one weather request.
+    if (weatherMode === 'slow') return setTimeout(() => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(WEATHER) }), 2500);
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(WEATHER) });
+  });
+  await page.goto(`http://127.0.0.1:${port}/newtab.html`, { waitUntil: 'load' });
+  await page.evaluate(() => {
+    const b = document.getElementById('onboardDoneBtn');
+    const m = document.getElementById('onboardModal');
+    if (b && m && !m.classList.contains('opacity-0')) b.click();
+    const sp = document.getElementById('splash');
+    if (sp) sp.remove();
+  });
+  // Completion is persisted before the dialog hides now; wait for that.
+  await page.waitForFunction(() => {
+    const m = document.getElementById('onboardModal');
+    return !m || m.classList.contains('opacity-0');
+  });
+  if (weatherMode === 'ok') {
+    await page.waitForFunction(() => document.getElementById('weatherTemp')?.textContent === '28°C');
+  }
+  return { context, page, counts };
+}
+
+const rect = (page, sel) => page.evaluate((s) => {
+  const el = document.querySelector(s);
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  return { x: r.x, y: r.y, w: r.width, h: r.height, right: r.right, bottom: r.bottom, shown: r.width > 0 && r.height > 0 };
+}, sel);
+
+(async () => {
+  const { server, port } = await serve();
+  const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
+
+  // --- Header geometry across all required viewports ---
+  for (const [w, h] of VIEWPORTS) {
+    const { context, page, counts } = await openPage(browser, port, w, h);
+    await check(`header ${w}x${h}: no overlap, no page overflow`, async () => {
+      const m = await page.evaluate(() => {
+        const ids = ['settingsBtn', 'sportsBtn', 'newsBtn', 'pomoBtn', 'tasksBtn', 'notesBtn', 'tabsBtn', 'navOverflowBtn', 'appsDrawerBtn'];
+        const boxes = ids.map((id) => {
+          const el = document.getElementById(id);
+          const r = el.getBoundingClientRect();
+          return { id, left: r.left, right: r.right, shown: !!(r.width && r.height) };
+        }).filter((b) => b.shown);
+        const lastDock = boxes.filter((b) => b.id !== 'appsDrawerBtn').reduce((a, b) => (b.right > a.right ? b : a));
+        const apps = boxes.find((b) => b.id === 'appsDrawerBtn');
+        return {
+          scrollWidth: document.documentElement.scrollWidth,
+          innerWidth: window.innerWidth,
+          overlap: apps ? lastDock.right > apps.left : false
+        };
+      });
+      assert.equal(m.scrollWidth, m.innerWidth, 'horizontal page overflow');
+      assert.equal(m.overlap, false, 'dock overlaps Shortcuts button');
+    });
+    await check(`weather ${w}x${h}: icon opens panel with real data inside viewport`, async () => {
+      await page.click('#weatherWidget');
+      assert.equal(await page.isVisible('#weatherPanel'), true);
+      assert.equal(await page.evaluate(() => document.activeElement.id), 'weatherCloseBtn');
+      const data = await page.evaluate(() => ({
+        temp: document.getElementById('weatherTemp').textContent,
+        condition: document.getElementById('weatherCondition').textContent,
+        feels: document.getElementById('wxFeels').textContent,
+        humidity: document.getElementById('wxHumidity').textContent,
+        high: document.getElementById('wxHigh').textContent,
+        low: document.getElementById('wxLow').textContent,
+        wind: document.getElementById('wxWind').textContent,
+        detailsShown: !document.getElementById('weatherDetails').hidden
+      }));
+      assert.deepEqual(data, {
+        temp: '28°C', condition: 'Partly Cloudy', feels: '31°C', humidity: '55%',
+        high: '33°C', low: '22°C', wind: '12 km/h · W', detailsShown: true
+      });
+      const p = await rect(page, '#weatherPanel');
+      assert.ok(p.x >= 0 && p.right <= w + 1, 'panel outside horizontal bounds');
+      assert.ok(p.y >= 0 && p.bottom <= h + 1, 'panel outside vertical bounds');
+      if (w <= 640) {
+        assert.ok(Math.abs(p.bottom - h) < 2, 'mobile sheet not bottom-aligned');
+        assert.ok(Math.abs(p.w - w) < 2, 'mobile sheet not full width');
+      }
+    });
+    await check(`weather ${w}x${h}: Escape closes and restores focus`, async () => {
+      await page.keyboard.press('Escape');
+      assert.equal(await page.isVisible('#weatherPanel'), false);
+      assert.equal(await page.evaluate(() => document.activeElement.id), 'weatherWidget');
+    });
+    await check(`weather ${w}x${h}: outside click closes`, async () => {
+      await page.click('#weatherWidget');
+      // Below the header row, outside both the popover and the mobile sheet.
+      await page.mouse.click(Math.round(w / 2), 120);
+      assert.equal(await page.isVisible('#weatherPanel'), false);
+    });
+    await check(`weather ${w}x${h}: opening panel adds no weather request`, async () => {
+      const before = counts.forecast;
+      await page.click('#weatherWidget');
+      await page.click('#weatherCloseBtn');
+      assert.equal(counts.forecast, before, 'panel open triggered a fetch');
+    });
+    if (w === 1280) {
+      await check('weather: refresh button reuses the existing fetch path', async () => {
+        const before = counts.forecast;
+        await page.click('#weatherWidget');
+        await page.click('#weatherRefreshBtn');
+        await page.waitForFunction(() => document.getElementById('weatherTemp')?.textContent === '28°C');
+        assert.equal(counts.forecast, before + 1, 'refresh did not fetch exactly once');
+        await page.keyboard.press('Escape');
+      });
+      await check('weather: Tab stays inside the open panel', async () => {
+        await page.click('#weatherWidget');
+        await page.keyboard.press('Tab');
+        assert.equal(await page.evaluate(() => document.getElementById('weatherPanel').contains(document.activeElement)), true);
+        await page.keyboard.press('Escape');
+      });
+    }
+    await context.close();
+  }
+
+  // --- Compact threshold and menu behaviour ---
+  for (const w of MID) {
+    const { context, page } = await openPage(browser, port, w, 800);
+    await check(`compact threshold ${w}px: state matches available space`, async () => {
+      const m = await page.evaluate(() => ({
+        compact: window.GaidridNavOverflow.isCompact(),
+        overflowShown: !!document.getElementById('navOverflowWrap').getClientRects().length,
+        sportsInMenu: document.getElementById('navOverflowMenu').contains(document.getElementById('sportsBtn')),
+        sportsInDock: document.getElementById('navSecondary').contains(document.getElementById('sportsBtn'))
+      }));
+      assert.equal(m.compact, m.overflowShown);
+      assert.equal(m.sportsInMenu, m.compact);
+      assert.equal(m.sportsInDock, !m.compact);
+    });
+    await context.close();
+  }
+
+  {
+    const { context, page } = await openPage(browser, port, 320, 640);
+    await check('overflow menu: open, names, Escape, outside click, focus', async () => {
+      await page.click('#navOverflowBtn');
+      assert.equal(await page.isVisible('#navOverflowMenu'), true);
+      assert.equal(await page.getAttribute('#navOverflowBtn', 'aria-expanded'), 'true');
+      const names = await page.evaluate(() => [...document.querySelectorAll('#navOverflowMenu button')]
+        .map((b) => b.getAttribute('aria-label')));
+      assert.equal(names.length, 6);
+      assert.ok(names.every((n) => n && n.trim()));
+      await page.keyboard.press('Escape');
+      assert.equal(await page.isVisible('#navOverflowMenu'), false);
+      assert.equal(await page.evaluate(() => document.activeElement.id), 'navOverflowBtn');
+      await page.click('#navOverflowBtn');
+      await page.mouse.click(160, 400);
+      assert.equal(await page.isVisible('#navOverflowMenu'), false);
+    });
+    await check('overflow menu: arrow keys move focus and menu stays in viewport', async () => {
+      await page.click('#navOverflowBtn');
+      assert.equal(await page.evaluate(() => document.activeElement.id), 'sportsBtn');
+      await page.keyboard.press('ArrowDown');
+      assert.equal(await page.evaluate(() => document.activeElement.id), 'newsBtn');
+      const m = await rect(page, '#navOverflowMenu');
+      assert.ok(m.x >= 0 && m.right <= 320 + 1 && m.y >= 0 && m.bottom <= 640 + 1, 'menu outside viewport');
+      await page.keyboard.press('Escape');
+    });
+    await check('overflow menu: relocated control keeps its action', async () => {
+      await page.click('#navOverflowBtn');
+      await page.click('#sportsBtn');
+      assert.equal(await page.evaluate(() => window.GaidridModals.isOpen('sportsModal')), true);
+      await page.keyboard.press('Escape');
+    });
+    await check('no duplicate controls for any relocated action', async () => {
+      const duplicates = await page.evaluate(() => ['sportsBtn', 'newsBtn', 'pomoBtn', 'tasksBtn', 'notesBtn', 'tabsBtn']
+        .filter((id) => document.querySelectorAll('#' + id).length !== 1));
+      assert.deepEqual(duplicates, []);
+    });
+    await check('weather setting still hides the trigger and its panel', async () => {
+      await page.click('#weatherWidget');
+      await page.evaluate(() => { state.showWeather = false; syncSettingsUI(); });
+      assert.equal(await page.isVisible('#weatherWidget'), false);
+      assert.equal(await page.isVisible('#weatherPanel'), false);
+      await page.evaluate(() => { state.showWeather = true; syncSettingsUI(); });
+      assert.equal(await page.isVisible('#weatherWidget'), true);
+    });
+    await context.close();
+  }
+
+  // --- Loading and error states ---
+  {
+    const { context, page } = await openPage(browser, port, 375, 812, 'slow');
+    await check('loading state: no misleading data in trigger or panel', async () => {
+      await page.click('#weatherWidget');
+      const s = await page.evaluate(() => ({
+        temp: document.getElementById('weatherTemp').textContent,
+        status: document.getElementById('weatherStatus').textContent,
+        detailsHidden: document.getElementById('weatherDetails').hidden,
+        icon: document.getElementById('weatherIcon').className
+      }));
+      assert.equal(s.temp, '—');
+      assert.match(s.status, /Loading weather/);
+      assert.equal(s.detailsHidden, true);
+      assert.ok(s.icon.includes('fa-circle-notch'));
+    });
+    await context.close();
+  }
+  {
+    const { context, page } = await openPage(browser, port, 375, 812, 'error');
+    await page.waitForFunction(() => document.getElementById('weatherStatus')?.textContent.includes('unavailable'));
+    await check('error state: explicit message, no stale condition icon', async () => {
+      await page.click('#weatherWidget');
+      const s = await page.evaluate(() => ({
+        status: document.getElementById('weatherStatus').textContent,
+        temp: document.getElementById('weatherTemp').textContent,
+        condition: document.getElementById('weatherCondition').textContent,
+        icon: document.getElementById('weatherIcon').className,
+        detailsHidden: document.getElementById('weatherDetails').hidden
+      }));
+      assert.match(s.status, /unavailable/);
+      assert.equal(s.temp, '—');
+      assert.equal(s.condition, '');
+      assert.ok(s.icon.includes('fa-cloud') && !s.icon.includes('fa-sun'));
+      assert.equal(s.detailsHidden, true);
+    });
+    await context.close();
+  }
+
+  // --- Short viewport: panel content scrolls instead of overflowing ---
+  {
+    const { context, page } = await openPage(browser, port, 320, 400);
+    await check('short viewport: panel scrolls within available height', async () => {
+      await page.click('#weatherWidget');
+      const s = await page.evaluate(() => {
+        const p = document.getElementById('weatherPanel');
+        p.scrollTop = 60;
+        return { client: p.clientHeight, scroll: p.scrollHeight, top: p.scrollTop, bottom: p.getBoundingClientRect().bottom };
+      });
+      assert.ok(s.scroll > s.client, 'content should overflow a short panel');
+      assert.ok(s.top > 0, 'panel did not scroll');
+      assert.ok(s.bottom <= 401, 'panel escaped the viewport');
+    });
+    await context.close();
+  }
+
+  // --- RTL ---
+  {
+    const { context, page } = await openPage(browser, port, 320, 640);
+    await check('RTL: layout and both overlays stay inside the viewport', async () => {
+      await page.evaluate(() => { state.lang = 'ar'; applyI18n(); });
+      assert.equal(await page.evaluate(() => document.documentElement.dir), 'rtl');
+      await page.click('#navOverflowBtn');
+      const menu = await rect(page, '#navOverflowMenu');
+      assert.ok(menu.x >= 0 && menu.right <= 320 + 1, 'menu outside viewport in RTL');
+      await page.keyboard.press('Escape');
+      await page.click('#weatherWidget');
+      const panel = await rect(page, '#weatherPanel');
+      assert.ok(panel.x >= 0 && panel.right <= 320 + 1, 'panel outside viewport in RTL');
+      assert.equal(await page.evaluate(() => document.getElementById('weatherPanelTitle').textContent), 'تفاصيل الطقس');
+      await page.keyboard.press('Escape');
+    });
+    await context.close();
+  }
+
+  await browser.close();
+  server.close();
+  const failed = results.filter((r) => r.startsWith('FAIL'));
+  console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
+  process.exit(failed.length ? 1 : 0);
+})().catch((e) => { console.error('FATAL', e); process.exit(1); });

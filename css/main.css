@@ -1,5 +1,5 @@
 body {
-            font-family: 'Inter', sans-serif;
+            /* Family is set once in gaidrid.css via --gaidrid-font. */
             user-select: none;
         }
 
