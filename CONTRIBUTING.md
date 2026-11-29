@@ -43,6 +43,22 @@ Then reload the unpacked extension (🔄 on the extension card) and refresh the 
 - For UI changes, attach before/after screenshots or a short recording.
 - No personal data in screenshots, recordings, or logs.
 
+## Releasing
+
+Releases are cut from `main` only, by the maintainer, after the checks above pass.
+
+1. **Version bump (one commit on `main`)** — set the new version in `package.json`, `package-lock.json`, and `manifest.json`; update the "Current version" line and the "What's new in X.Y.Z" block in `README.md`.
+2. **Verify parity** — `package.json`, `manifest.json`, and the README must state the same version, and the working tree must be clean.
+3. **Tag** — `vX.Y.Z` (lowercase `v`, no suffixes), on the release commit.
+4. **Publish the store package** — `npm run build` produces `dist/gaidrid-X.Y.Z.zip`; upload it to the Chrome Web Store (and other stores).
+5. **Release (optional)** — when creating a GitHub release, title it exactly `Gaidrid vX.Y.Z — <theme>` (prefix always present, em dash, theme copied from the "What's new" block in the README — never invented), with notes mirroring that block.
+
+### Release anti-patterns (do not do these)
+
+- **Never rename or delete a published tag.** Tags are referenced by commits, releases, and store listings' version history; if the release *title* is wrong, fix the title only (`gh release edit vX.Y.Z --title "..."`).
+- **Never cut a release while the three version sources disagree** — the tag must point at a commit where `package.json`, `manifest.json`, and README all agree.
+- **Never omit the `Gaidrid` prefix or the theme** in a release title.
+
 ## Bugs and Features
 
 - Bugs: use the [bug report template](.github/ISSUE_TEMPLATE/bug_report.md). Include reproduction steps and environment details.
