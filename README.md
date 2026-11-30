@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/gaidrid-logotype.svg" alt="Gaidrid" width="320" height="74">
+  <img src="gaidrid-logotype-readme.svg" alt="Gaidrid" width="320" height="74">
 </p>
 
 <p align="center">
