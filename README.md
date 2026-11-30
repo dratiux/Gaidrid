@@ -9,7 +9,16 @@
 
 > Privacy-first MV3 new-tab page: multi-engine search, shortcuts, weather, sports, RSS news, and extras — offline-first, no accounts or trackers.
 
-Current version: **2.5.0**.
+Current version: **2.6.0**.
+
+**What's new in 2.6.0:** the offline page now detects real outages, not just
+browser network state — unplug the cable or lose your ISP connection and the
+dino game appears. While it runs, only the game and the clock stay: bookmarks,
+workspaces, the "Today" dashboard and the tool buttons step aside. The search
+bar also settled into one layout across desktop and small screens, with a
+hairline between the engine name and the mode tag and the voice button beside
+the mode reel. Under the hood the code is split into focused modules and the
+store zip ships from a strict allowlist.
 
 **What's new in 2.5.0 — "Open Field":** a ground-up visual redesign of the new
 tab. The selected engine's logo stays a large, centered watermark while the

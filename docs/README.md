@@ -7,7 +7,7 @@
 
 > Privacy-first MV3 new-tab page: multi-engine search, shortcuts, weather, sports, RSS news, and extras — offline-first, no accounts or trackers.
 
-Current version: **2.5.0** — the "Open Field" redesign.
+Current version: **2.6.0** — real-outage detection and a cleaner offline screen.
 
 ## Features
 

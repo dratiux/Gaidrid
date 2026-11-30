@@ -17,7 +17,7 @@ jobs:
           cache: npm
       - run: npm ci
       # Full local suite: syntax over all of js/, shipped-boundary validation,
-      # logic checks, and the 237 unit tests.
+      # logic checks, and the unit tests.
       - run: npm run test
       - run: npm run check:audit
       - run: npm run build

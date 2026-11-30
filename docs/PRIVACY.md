@@ -1,6 +1,6 @@
 # Gaidrid — Privacy Policy
 
-**Effective date: 4 October 2026** · **Last updated: 4 October 2026**
+**Effective date: 4 October 2026** · **Last updated: 27 November 2026**
 
 Published at: <https://dratiux.github.io/Gaidrid/PRIVACY>
 
@@ -12,7 +12,8 @@ Published at: <https://dratiux.github.io/Gaidrid/PRIVACY>
 - Your settings, shortcuts, notes, history and theme live on your device
   (synced across your browsers via `chrome.storage.sync`).
 - Network requests happen only for the features you turn on or directly use,
-  and only to the third-party services listed below.
+  plus one automatic, anonymous connectivity check (below). That check sends
+  no settings, identifiers or search text — only your browser's own IP.
 
 ---
 
@@ -33,6 +34,13 @@ not ours):
 - Custom shortcuts and their tile colors
 - Focus-timer preferences and session notes
 - Search history (used only to populate the local suggestion list)
+- Named tab workspaces (titles and web URLs of the tabs you chose to save).
+  Workspaces are **local-only**: they are included in your own JSON backup but
+  are never written to browser sync storage.
+- Bookmarks are never copied into Gaidrid: the bookmark tiles read your
+  browser's bookmark tree live, with no remote favicon requests.
+- The optional "Today" dashboard only counts data already listed above; it
+  performs no network requests of its own.
 
 Uninstalling Gaidrid deletes all of the above. Clearing the browser
 profile's synced data also removes the synced copy.
@@ -45,8 +53,16 @@ exact feature. We never send your local settings, shortcuts, notes,
 or search history. HTTP requests include no personal identifiers added
 by us; the source IP is that of your own browser, not a proxy we operate.
 
+One automatic request is the exception to "only when you use a feature":
+on each new-tab load and once a minute while the tab is visible, Gaidrid asks
+a neutral, cookie-free endpoint whether the internet is reachable. No data,
+identifiers or preferences are attached — a failure is only used to show the
+offline page when a cable is unplugged or the ISP connection drops, cases the
+browser's own `navigator.onLine` cannot detect.
+
 | When | We send | To | For what |
 |---|---|---|---|
+| Automatic connectivity check | Nothing — a cookie-free request, no identifiers | Cloudflare (`cp.cloudflare.com`) | Detecting real outages so the offline page appears |
 | Search / results | Your query or URL | The search engine you selected (Google, Bing, DuckDuckGo, Brave, Yahoo, Ecosia, YouTube) | Loading results or suggestions |
 | Live suggestions | Partial search text while you type | The suggestion service of that same engine (Google, Bing, DuckDuckGo, Brave, Ecosia) | Showing autocomplete |
 | Weather — custom city | City name | Open-Meteo geocoding API | Resolving coordinates |
@@ -76,10 +92,18 @@ Gaidrid requests the minimum:
   in to RSS/news or shortcut favicons from arbitrary domains. Remote
   responses are rendered as data, never executed as code; Gaidrid follows the
   browser's remote-code policy and ships all of its own JavaScript locally.
-- **`tabs` + `bookmarks`** (optional, requested only the first time you open
-  the command palette with Ctrl+K) — to search open tabs and jump to a
-  bookmark from the palette. Titles and URLs never leave your browser; denying
-  only hides those two result groups.
+- **`bookmarks`** (optional, requested only when you enable Visual Bookmarks
+  in Settings) — to display and manage your bookmark tiles in place. Bookmark
+  data is read locally and never copied into Gaidrid storage or sent anywhere.
+- **`tabs`** (optional, requested only when you enable Tab Workspaces in
+  Settings) — to capture the titles and URLs of open web tabs when you save a
+  workspace, and to restore them later. Titles and URLs never leave your
+  browser; denying only disables workspace capture.
+- **`tabs` + `bookmarks` for the palette** (optional, requested only when you
+  turn on "Tabs & bookmarks in palette" in Settings) — to add open tabs and
+  bookmarked links as extra Ctrl+K result groups. Opening the palette never
+  requests a permission and reads this data only while that setting is on;
+  denying or switching it off simply hides those two groups.
 - **Host access to Open-Meteo** — only for the weather widget.
 
 Denying any optional permission simply disables that feature; the rest of
@@ -91,6 +115,9 @@ Gaidrid keeps working.
   off in Settings at any time. Off means no network requests from that feed.
 - **Sports**: only fetches ESPN when its window is open, auto-refresh can be
   set to Off, and stops entirely when window closes or tab hidden.
+- **Bookmarks, workspaces, palette browser data**: each is off until you
+  enable it explicitly in Settings; switching it off stops the corresponding
+  reads immediately. Workspace snapshots remain on this device only.
 - **Offline mode**: everything except live data keeps working; the tab also
   shows a calm offline state.
 - **Clearing your data**: uninstall Gaidrid, or clear extension storage via
