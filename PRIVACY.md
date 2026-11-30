@@ -12,7 +12,8 @@ Published at: <https://dratiux.github.io/Gaidrid/PRIVACY>
 - Your settings, shortcuts, notes, history and theme live on your device
   (synced across your browsers via `chrome.storage.sync`).
 - Network requests happen only for the features you turn on or directly use,
-  and only to the third-party services listed below.
+  plus one automatic, anonymous connectivity check (below). That check sends
+  no settings, identifiers or search text — only your browser's own IP.
 
 ---
 
@@ -52,8 +53,16 @@ exact feature. We never send your local settings, shortcuts, notes,
 or search history. HTTP requests include no personal identifiers added
 by us; the source IP is that of your own browser, not a proxy we operate.
 
+One automatic request is the exception to "only when you use a feature":
+on each new-tab load and once a minute while the tab is visible, Gaidrid asks
+a neutral, cookie-free endpoint whether the internet is reachable. No data,
+identifiers or preferences are attached — a failure is only used to show the
+offline page when a cable is unplugged or the ISP connection drops, cases the
+browser's own `navigator.onLine` cannot detect.
+
 | When | We send | To | For what |
 |---|---|---|---|
+| Automatic connectivity check | Nothing — a cookie-free request, no identifiers | Cloudflare (`cp.cloudflare.com`) | Detecting real outages so the offline page appears |
 | Search / results | Your query or URL | The search engine you selected (Google, Bing, DuckDuckGo, Brave, Yahoo, Ecosia, YouTube) | Loading results or suggestions |
 | Live suggestions | Partial search text while you type | The suggestion service of that same engine (Google, Bing, DuckDuckGo, Brave, Ecosia) | Showing autocomplete |
 | Weather — custom city | City name | Open-Meteo geocoding API | Resolving coordinates |

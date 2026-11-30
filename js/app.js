@@ -1895,9 +1895,42 @@ function applyOfflineMode(off) {
     dinoWatermark = false;
   }
 }
+/* navigator.onLine only says the browser has a live interface: an unplugged
+   cable with Wi-Fi still up, or an ISP outage, both leave it true and fire no
+   event. Probe a tiny cookie-free HTTPS endpoint to decide real reachability.
+   The response body is never read — only whether the network answered. */
+const CONNECTIVITY_ENDPOINT = 'https://cp.cloudflare.com/generate_204';
+let connectivity = navigator.onLine;   // last decided state (fast path)
+let connectivityCheck = null;          // in-flight probe, so ticks never stack
+
+function probeConnectivity() {
+  if (connectivityCheck) return connectivityCheck;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+  connectivityCheck = fetch(CONNECTIVITY_ENDPOINT + '?_=' + Date.now(), {
+    mode: 'no-cors',
+    cache: 'no-store',
+    credentials: 'omit',
+    signal: controller.signal,
+  }).then(() => true, () => false).then((ok) => {
+    clearTimeout(timer);
+    connectivityCheck = null;
+    if (ok !== connectivity) {
+      connectivity = ok;
+      applyOfflineMode(!ok);
+    }
+    return ok;
+  });
+  return connectivityCheck;
+}
+
 window.addEventListener('offline', () => applyOfflineMode(true));
-window.addEventListener('online', () => applyOfflineMode(false));
+window.addEventListener('online', () => probeConnectivity());
 applyOfflineMode(!navigator.onLine);
+probeConnectivity(); // reachability on load; navigator.onLine alone is not enough
+setInterval(() => {
+  if (document.visibilityState === 'visible') probeConnectivity();
+}, 60000);
 
 /* ---- About modal (logo-first) ---- */
 function openAbout() { modalShow('aboutModal'); }
