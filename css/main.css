@@ -57,6 +57,21 @@ body {
         html.offline-mode #newsBtn {
             display: none !important;
         }
+        /* The dino screen is just the game and the clock: every optional
+           widget and tool disappears, leaving only settings, weather and
+           About (the footer and the gear) available. */
+        html.offline-mode #favMatchChip,
+        html.offline-mode #bookmarksWrap,
+        html.offline-mode #workspacesWrap,
+        html.offline-mode #dashboardWrap,
+        html.offline-mode #ofScrollUp,
+        html.offline-mode #ofScrollDown,
+        html.offline-mode #navSecondary,
+        html.offline-mode #navOverflowWrap,
+        html.offline-mode #navDock > .w-px,
+        html.offline-mode #appsDrawerBtn {
+            display: none !important;
+        }
         #dinoFrame {
             display: block;
             width: 100%;
