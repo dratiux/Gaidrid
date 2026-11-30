@@ -1239,9 +1239,6 @@ header button,
   #activeModeBadge {
     order: 3;
   }
-  .of-divider {
-    display: none;
-  }
   #searchInput {
     order: 10;
     flex: 1 0 100%;
@@ -1693,20 +1690,30 @@ header button,
   #arrowDown {
     display: none !important;
   }
-  /* No framed chips: just two hairline separators between the three controls. */
+}
+
+/* Small screens — the device-toolbar layout is the canonical one, whether or
+   not the browser reports a hover-capable pointer. One top row holds the
+   engine name, a hairline, the mode tag, then — pushed to the far edge — the
+   voice button, a second hairline and the mode reel. The input occupies the
+   row beneath it. The two hairlines are the same ones as on the desktop bar. */
+@media (max-width: 640px) {
   #engineReelWrap,
   .of-mode-reel {
     flex-direction: row;
     height: 32px;
   }
   #engineReelWrap {
-    padding-inline-end: 12px;
-    border-inline-end: 1px solid var(--nt-border);
+    order: 1;
+    padding-inline-end: 8px;
   }
-  /* The mode tag sits immediately after the engine separator; the mode icon
-     moves to the far edge with no separator of its own. */
-  #activeModeBadge {
+  #engineModeDivider {
     order: 2;
+    display: block;
+    height: 20px;
+  }
+  #activeModeBadge {
+    order: 3;
     display: inline-flex;
     align-items: center;
     height: 32px;
@@ -1714,9 +1721,22 @@ header button,
     border: 0;
     background: transparent;
   }
-  .of-mode-reel {
-    order: 3;
+  #voiceSearchBtn {
+    order: 4;
+    display: flex;
+    width: 32px;
+    height: 32px;
     margin-inline-start: auto;
+    margin-inline-end: 0;
+  }
+  #voiceModeDivider {
+    order: 5;
+    display: block;
+    height: 20px;
+  }
+  .of-mode-reel {
+    order: 6;
+    margin-inline-start: 0;
     padding-inline-end: 0;
     border-inline-end: 0;
   }
