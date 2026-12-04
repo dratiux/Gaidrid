@@ -11,7 +11,6 @@ en: {
   search_ph_videos: 'Search {engine} Videos...',
   reel_engine_title: 'Scroll or Drag up/down to change search engine',
   reel_mode_title: 'Scroll or Drag up/down to change mode',
-  mode_all: 'Search', mode_news: 'News', mode_maps: 'Maps', mode_images: 'Images', mode_videos: 'Videos',
   news_all: 'All',
   greet_morning: 'Good Morning', greet_afternoon: 'Good Afternoon', greet_evening: 'Good Evening',
   top_sites: 'Frequently visited', top_sites_enable: 'Enable frequently visited',
@@ -207,7 +206,6 @@ ar: {
   search_ph_videos: 'ابحث في فيديو {engine}...',
   reel_engine_title: 'مرر أو اسحب لتغيير محرك البحث',
   reel_mode_title: 'مرر أو اسحب لتغيير نوع البحث',
-  mode_all: 'البحث', mode_news: 'أخبار', mode_maps: 'خرائط', mode_images: 'صور', mode_videos: 'فيديو',
   news_all: 'الكل',
   greet_morning: 'صباح الخير', greet_afternoon: 'مساء الخير', greet_evening: 'مساء الخير',
   top_sites: 'الأكثر زيارة', top_sites_enable: 'تفعيل الأكثر زيارة',
@@ -492,10 +490,6 @@ function applyI18n() {
   try { if (typeof paintPomoStats === 'function') paintPomoStats(); } catch (e) {}
   try { if (typeof paintTasks === 'function') paintTasks(); } catch (e) {}
   try { if (typeof paintMarquee === 'function') paintMarquee(); } catch (e) {}
-  try {
-    const bd = document.getElementById('activeModeBadge');
-    if (bd && typeof state !== 'undefined' && state.searchMode && state.searchMode !== 'all' && typeof modeName === 'function') bd.textContent = modeName(state.searchMode);
-  } catch (e) {}
   try {
     const si = document.getElementById('searchInput');
     if (si && typeof engineConfig !== 'undefined' && typeof state !== 'undefined') {

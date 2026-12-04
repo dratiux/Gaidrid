@@ -88,17 +88,6 @@ const state = {
         // Engine table, modes and bangs live in js/search.js (loaded first).
         let visibleModes = modesList;
 
-        // Mode Colors Map
-        const modeColors = {
-            // Mode identity colors are fixed (paired with the fixed circle backgrounds
-            // in the mode reel); only site chrome follows the accent color.
-            all: { bg: 'bg-[#1a73e8]/10', text: 'text-[#1a73e8]' },
-            news: { bg: 'bg-google-yellow/10', text: 'text-google-yellow' },
-            maps: { bg: 'bg-google-green/10', text: 'text-google-green' },
-            images: { bg: 'bg-[#1a73e8]/10', text: 'text-[#1a73e8]' },
-            videos: { bg: 'bg-google-red/10', text: 'text-google-red' }
-        };
-
         // DOM Elements Initialization
         const bgWatermarkImg = document.getElementById('bgWatermark');
         let offlineMode = false;       // true while the connection is down (dino screen)
@@ -125,7 +114,6 @@ const state = {
         const modeReel = document.getElementById('modeReel');
         const arrowUp = document.getElementById('arrowUp');
         const arrowDown = document.getElementById('arrowDown');
-        const activeModeBadge = document.getElementById('activeModeBadge');
         const suggestionsBox = document.getElementById('suggestionsBox');
         const suggestionsList = document.getElementById('suggestionsList');
         const appsDrawerBtn = document.getElementById('appsDrawerBtn');
@@ -675,13 +663,6 @@ const state = {
             
             // Update Placeholder
             updateInputPlaceholder();
-
-            // Update Badge — every mode gets a tag, including the search icon
-            // ("Search"), so the label vocabulary matches Maps / Videos / News.
-            const badgeColors = modeColors[mode] || modeColors.all;
-            activeModeBadge.textContent = modeName(mode);
-            activeModeBadge.className = `text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full me-1 transition-all ${badgeColors.bg} ${badgeColors.text}`;
-            activeModeBadge.classList.remove('hidden');
 
             // Update arrow limits
             updateReelArrows();
@@ -3106,11 +3087,6 @@ function observeDinoMoon() {
     d.__moonObserved = true;
     new MutationObserver(readDinoMoon).observe(d.documentElement, { attributes: true, attributeFilter: ['class'] });
   } catch (e) {}
-}
-// Search mode display name (badge), localized.
-function modeName(m) {
-  const map = { all: t('mode_all'), news: t('mode_news'), maps: t('mode_maps'), images: t('mode_images'), videos: t('mode_videos') };
-  return map[m] || m;
 }
 // Localize Western digits (Arabic-Indic in Arabic). Digits live in the dict
 // so app.js stays Arabic-free for the audit gate.
