@@ -9,8 +9,6 @@
 
 > Privacy-first MV3 new-tab page: multi-engine search, shortcuts, weather, sports, RSS news, and extras — offline-first, no accounts or trackers.
 
-Current version: **2.6.1**.
-
 **What's new in 2.6.1:** the search bar trimmed one more element. The hairline
 between the engine name and the mode tag is gone, along with the tag itself —
 "Google · Search" is now just "Google", on every screen size. The mode reel
