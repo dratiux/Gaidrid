@@ -1,11 +1,23 @@
-<p align="center">
-  <img src="gaidrid-logotype-readme.svg" alt="Gaidrid" width="320" height="74">
-</p>
+<div align="center">
 
-<p align="center">
-  <a href="https://github.com/dratiux/Gaidrid/actions/workflows/validate.yml"><img src="https://github.com/dratiux/Gaidrid/actions/workflows/validate.yml/badge.svg" alt="Validate"></a>
-  <a href="https://github.com/dratiux/Gaidrid/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT"></a>
-</p>
+<a href="https://dratiux.github.io/Gaidrid/">
+  <img src="gaidrid-logotype-readme.svg" alt="Gaidrid" width="320" height="74" />
+</a>
+
+<p>&nbsp;</p>
+
+**Privacy-First MV3 New-Tab Workspace — Multi-Engine Search, Widgets, Sports & RSS News**
+
+[![Validate](https://img.shields.io/github/actions/workflow/status/dratiux/Gaidrid/validate.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=Validate)](https://github.com/dratiux/Gaidrid/actions/workflows/validate.yml)
+[![Manifest V3](https://img.shields.io/badge/Manifest-V3-1A2332?style=flat&logo=googlechrome&logoColor=white)](./manifest.json)
+[![Offline-First](https://img.shields.io/badge/Offline-First-1A2332?style=flat)](./PRIVACY.md)
+[![License](https://img.shields.io/badge/License-MIT-1A2332?style=flat)](https://github.com/dratiux/Gaidrid/blob/main/LICENSE)
+
+[Website](https://dratiux.github.io/Gaidrid/) · [Repository](https://github.com/dratiux/Gaidrid) · [Privacy](./PRIVACY.md)
+
+</div>
+
+---
 
 > Privacy-first MV3 new-tab page: multi-engine search, shortcuts, weather, sports, RSS news, and extras — offline-first, no accounts or trackers.
 
