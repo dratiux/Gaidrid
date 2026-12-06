@@ -1,11 +1,11 @@
 # AGENTS.md
 
-## AI context
+## Project context
 
-Before substantial changes, read [AI-CONTEXT.md](AI-CONTEXT.md). It declares this repository's stable project ID, the central AI-Memory location, the selective loading order, and the required behavior when memory is unavailable. Load central AI-Memory only through that procedure; never duplicate the Vault into this repository. For tasks that may benefit from a Skill, follow the **Skill Intelligence** section of [AI-CONTEXT.md](AI-CONTEXT.md): search the central registry, load only relevant knowledge, read the original `SKILL.md` before use, and never install without approval.
+If an `AI-CONTEXT.md` file exists locally for this machine, read it before substantial work.
 
 ## Project rules
 
-- Treat this repository — README, manifests, source, and Git state — as authoritative for current implementation details, dependencies, and commands.
+- Treat this repository — README, `manifest.json`, source, and Git state — as authoritative for current implementation details, dependencies, and commands.
 - Verify commands from the repository's own configuration before running them; do not assume commands from another project.
-- Keep changes consistent with existing conventions. Stop and ask when a product, security, or memory-mapping decision is needed.
+- Keep changes consistent with existing conventions. Stop and ask when a product or security decision is needed.
