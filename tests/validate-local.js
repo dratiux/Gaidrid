@@ -63,7 +63,52 @@ if (pk !== 'gaidrid-prefs-v1' || mk !== 'gaidrid-prefs-v1') fail('prefs storage 
 
 const notice = fs.existsSync(R + 'NOTICE') ? fs.readFileSync(R + 'NOTICE', 'utf8') : '';
 if (!notice) fail('NOTICE missing');
+// Rights documents must survive into the distribution zip: the ship
+// inventory, the NOTICE attributions, and the actual archive are checked.
+if (!inv.SHIP_ROOT.includes('LICENSE')) fail('LICENSE not in SHIP_ROOT (absent from store zip)');
+if (!inv.REQUIRED.includes('LICENSE')) fail('LICENSE not in REQUIRED zip entries');
+for (const lic of ['vendor/fontawesome/LICENSE.txt', 'vendor/Apache-2.0.txt', 'dino-scripts/LICENSE', 'assets/fonts/OFL.txt']) {
+  if (!fs.existsSync(R + lic)) fail('required license text missing: ' + lic);
+}
 if (!notice.includes('Readability')) fail('NOTICE missing Readability entry');
+if (!notice.includes('Arc90')) fail('NOTICE missing Readability Arc90 attribution');
+if (!notice.includes('Mozilla')) fail('NOTICE missing Readability Mozilla attribution');
 if (!notice.includes('dino-scripts')) fail('NOTICE missing dino-scripts (Chromium) entry');
+if (!notice.includes('offline-game.html')) fail('NOTICE missing offline-game.html (Chromium) attribution');
+if (!notice.includes('dino.svg')) fail('NOTICE missing assets/dino.svg (Chromium) attribution');
+if (!notice.includes('CC BY 4.0')) fail('NOTICE missing Font Awesome CC BY 4.0 attribution');
+if (!notice.includes('SIL')) fail('NOTICE missing Font Awesome SIL OFL attribution');
+
+// Build the store zip, then verify the actual archive carries every
+// rights document (pack.js is the single packaging path; bsdtar zip).
+const { execFileSync } = require('child_process');
+try {
+  execFileSync(process.execPath, [R + 'build/pack.js'], { cwd: path.resolve(__dirname, '..'), stdio: 'pipe' });
+} catch (e) {
+  fail('pack.js failed: ' + (e.stderr ? e.stderr.toString().trim().split('\n').pop() : e.message));
+}
+const zipPath = R + 'dist/gaidrid-' + m.version + '.zip';
+const archiveTool = process.platform === 'win32' ? 'tar' : 'bsdtar';
+try {
+  const entries = execFileSync(archiveTool, ['-tf', zipPath], { encoding: 'utf8' })
+    .split(/\r?\n/).map((e) => e.replace(/\\/g, '/').replace(/^\.\//, '')).filter(Boolean);
+  const zipText = (entry) => execFileSync(archiveTool, ['-x', '-O', '-f', zipPath, './' + entry], { encoding: 'utf8' });
+  for (const req of ['LICENSE', 'NOTICE', 'PRIVACY.md', 'vendor/fontawesome/LICENSE.txt', 'vendor/Apache-2.0.txt', 'dino-scripts/LICENSE', 'assets/fonts/OFL.txt']) {
+    if (!entries.includes(req)) fail('zip missing ' + req);
+  }
+  if (entries.includes('LICENSE')) {
+    const lic = zipText('LICENSE');
+    if (!lic.includes('MIT License') || !lic.includes('Permission is hereby granted')) fail('zip LICENSE is not the full MIT text');
+  }
+  if (entries.includes('NOTICE')) {
+    const nz = zipText('NOTICE');
+    if (!nz.includes('Arc90') || !nz.includes('offline-game.html')) fail('zip NOTICE missing required attributions');
+  }
+  if (entries.includes('vendor/Apache-2.0.txt') && !zipText('vendor/Apache-2.0.txt').includes('Apache License')) fail('zip Apache-2.0 text invalid');
+  if (entries.includes('dino-scripts/LICENSE') && !zipText('dino-scripts/LICENSE').includes('Redistribution and use in source and binary forms')) fail('zip Chromium BSD text invalid');
+  if (entries.includes('vendor/fontawesome/LICENSE.txt') && !zipText('vendor/fontawesome/LICENSE.txt').includes('SIL OPEN FONT LICENSE')) fail('zip Font Awesome license text invalid');
+} catch (e) {
+  if (!process.exitCode) fail('zip inspection failed: ' + e.message);
+}
 
 console.log(process.exitCode ? 'validate: FAILED' : `validate: OK v${m.version}, desc ${m.description.length} chars, ${new Set(refs).size} local refs`);

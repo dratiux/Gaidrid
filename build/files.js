@@ -14,6 +14,7 @@ const SHIP_ROOT = [
   'sidepanel.html',
   'offline-game.html',
   'PRIVACY.md',
+  'LICENSE',
   'NOTICE',
 ];
 
@@ -29,6 +30,7 @@ const REQUIRED = [
   'js/app.js',
   'js/background.js',
   'PRIVACY.md',
+  'LICENSE',
   'NOTICE',
   'offline-game.html',
   'dino-scripts/s8.js',
