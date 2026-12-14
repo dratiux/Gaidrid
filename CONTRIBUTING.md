@@ -51,21 +51,30 @@ A misplaced tag is not a load error — it is a silent runtime bug.
 
 `build/pack.js` ships a **positive inventory**: the root files
 (`manifest.json`, `newtab.html`, `sidepanel.html`, `offline-game.html`,
-`PRIVACY.md`, `NOTICE`) plus the `js/ css/ assets/ vendor/ dino-scripts/`
+`PRIVACY.md`, `LICENSE`, `NOTICE`) plus the `js/ css/ assets/ vendor/ dino-scripts/`
 directories — anything else at the repo root is excluded automatically. Every
 vendored third-party component must carry a NOTICE entry (validate-local
 asserts this for Readability and the Chromium dino game).
 
+ZIP creation and inspection use the dependency-free writer/reader in
+`build/zip.js`, so no `bsdtar` / platform-specific `tar` is required on
+Windows, macOS or Linux. Archives are byte-for-byte reproducible.
+
 ## Before pushing
 
 ```sh
-npm test        # syntax over all js/, shipped-boundary checks, logic, 237 unit tests
+npm test        # syntax, shipped-boundary + ZIP checks, logic, 241 unit tests
 npm run build   # regenerate css/app.css + rebuild dist/gaidrid-X.Y.Z.zip
+git diff --exit-code -- css/app.css   # committed CSS must match a clean rebuild
 ```
 
-(`tests/` is tracked in git and needs no install for the node suite; only the browser-based checks in `tests/responsive-ui.js` need `cd tests && npm install`.)
+(`tests/` is tracked in git and needs no install for the node suite. The
+browser smoke test uses the existing `playwright-core`; set it up once with
+`cd tests && npm ci && node node_modules/playwright-core/cli.js install chromium`,
+then run `npm run test:browser` from the repo root. The legacy
+`tests/responsive-ui.js` check still needs a locally installed Edge/Chromium.)
 
-Then reload the unpacked extension (🔄 on the extension card) and refresh the tab. CI runs the same checks (minus the browser ones) on every push/PR.
+Then reload the unpacked extension (🔄 on the extension card) and refresh the tab. CI runs the node suite, the CSS drift guard, the build and the headless browser smoke test on every push/PR.
 
 ## Pull Requests
 
