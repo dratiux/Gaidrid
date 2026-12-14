@@ -4,6 +4,22 @@ body {
   font-family: var(--gaidrid-font);
 }
 
+/* Light-mode contrast floor. Tailwind's gray-300/400/500 are decorative on
+   white, but Gaidrid uses them for small secondary text and icons on the
+   #EEEEEE page surface, where they fall below WCAG AA. :where() keeps the
+   specificity equal to the utility class (so hover/state variants still win)
+   and the stylesheet loads after app.css. Dark mode is untouched: its own
+   dark:text-* utilities keep their existing appearance. */
+:where(html:not(.dark)) .text-gray-300,
+:where(html:not(.dark)) .text-gray-400,
+:where(html:not(.dark)) .text-gray-500 {
+  color: var(--nt-text-muted);
+}
+:where(html:not(.dark)) input::placeholder,
+:where(html:not(.dark)) textarea::placeholder {
+  color: var(--nt-text-muted);
+}
+
 ::selection {
   background: transparent;
   color: inherit;
