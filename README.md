@@ -21,6 +21,12 @@
 
 > Privacy-first MV3 new-tab page: multi-engine search, shortcuts, weather, sports, RSS news, and extras — offline-first, no accounts or trackers.
 
+**What's new in 2.6.2:** accessibility and release-quality refinements —
+higher-contrast muted text in light mode, accessible names for icon-only
+controls, About-window links to the license, notices and privacy policy, a
+portable reproducible store ZIP with all rights documents included, and
+headless browser smoke tests in CI. No new-tab workflow changes.
+
 **What's new in 2.6.1:** the search bar trimmed one more element. The hairline
 between the engine name and the mode tag is gone, along with the tag itself —
 "Google · Search" is now just "Google", on every screen size. The mode reel

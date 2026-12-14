@@ -6,6 +6,9 @@ const fail = (msg) => { console.log('FAIL ' + msg); process.exitCode = 1; };
 
 if (m.manifest_version !== 3) fail('not MV3');
 if (!/^\d+\.\d+\.\d+$/.test(m.version)) fail('bad version ' + m.version);
+// One authoritative version across package metadata and the About fallback.
+const pkg = JSON.parse(fs.readFileSync(R + 'package.json', 'utf8'));
+if (pkg.version !== m.version) fail('package.json ' + pkg.version + ' != manifest ' + m.version);
 if (!((m.optional_permissions || []).includes('topSites'))) fail('topSites not optional');
 if (!((m.optional_permissions || []).includes('notifications'))) fail('notifications not optional');
 if (!((m.optional_permissions || []).includes('tabs'))) fail('tabs not optional');
@@ -29,6 +32,13 @@ for (const d of inv.SHIP_DIRS) if (!fs.statSync(R + d).isDirectory()) fail('ship
 const html = fs.readFileSync(R + 'newtab.html', 'utf8');
 const aboutV = (html.match(/Version (\d+\.\d+\.\d+)/) || [])[1];
 if (aboutV !== m.version) fail('manifest ' + m.version + ' != About ' + aboutV);
+const fallbackV = (html.match(/data-ver="([^"]+)"/) || [])[1];
+if (fallbackV !== m.version) fail('manifest ' + m.version + ' != About data-ver ' + fallbackV);
+// At runtime the About version must come from the installed extension
+// manifest, so a stale hardcoded value can never be displayed.
+if (!fs.readFileSync(R + 'js/i18n.js', 'utf8').includes('chrome.runtime.getManifest')) {
+  fail('About version is not sourced from chrome.runtime.getManifest()');
+}
 if (/<script[^>]*src="https?:\/\//.test(html)) fail('remote script');
 if (/<link[^>]*href="https?:\/\//.test(html)) fail('remote stylesheet');
 if (/\son\w+\s*=\s*"/.test(html.replace(/\sdata-\w+\s*=\s*"[^"]*"/g, ''))) console.log('note: inline on* handlers present');

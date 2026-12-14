@@ -7,7 +7,7 @@
 
 > Privacy-first MV3 new-tab page: multi-engine search, shortcuts, weather, sports, RSS news, and extras — offline-first, no accounts or trackers.
 
-Current version: **2.6.1** — a leaner search bar: no hairline or mode tag next to the engine name.
+Current version: **2.6.2** — accessibility, packaging and rights documentation refinements with no changes to the new-tab workflow.
 
 ## Features
 

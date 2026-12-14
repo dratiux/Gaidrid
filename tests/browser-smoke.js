@@ -58,6 +58,8 @@ const check = (name, ok, detail) => {
     if (!sw) sw = await context.waitForEvent('serviceworker', { timeout: 20000 });
     const id = new URL(sw.url()).host;
     check('service worker loaded', !!id, id);
+    const manifestVersion = await sw.evaluate(() => chrome.runtime.getManifest().version);
+    check('manifest version available', /^\d+\.\d+\.\d+$/.test(manifestVersion), manifestVersion);
     // First-run onboarding covers the workspace; mark it complete in the
     // test profile so the checks exercise the normal new-tab UI.
     await sw.evaluate(() => new Promise((resolve) => chrome.storage.local.set(
@@ -91,11 +93,13 @@ const check = (name, ok, detail) => {
     await page.click('button[data-langopt="ar"]');
     await page.waitForTimeout(250);
     check('Arabic switches RTL', await page.evaluate(() => document.documentElement.dir === 'rtl' && document.documentElement.lang === 'ar'));
+    check('Arabic About shows manifest version', (await page.locator('#aboutVersion').textContent()).includes(manifestVersion), manifestVersion);
     await page.click('#langField');
     await page.waitForSelector('button[data-langopt="en"]', { state: 'visible' });
     await page.click('button[data-langopt="en"]');
     await page.waitForTimeout(250);
     check('English restores LTR', await page.evaluate(() => document.documentElement.dir === 'ltr'));
+    check('English About shows manifest version', (await page.locator('#aboutVersion').textContent()).includes(manifestVersion), manifestVersion);
 
     await page.click('#closeSettingsBtn');
     await page.waitForTimeout(350);
@@ -112,6 +116,7 @@ const check = (name, ok, detail) => {
     // About dialog (including the rights links added in Phase 1).
     await page.click('#infoBtn');
     await page.waitForTimeout(300);
+    check('About displays manifest version', (await page.locator('#aboutVersion').textContent()).includes(manifestVersion), manifestVersion);
     check('About links resolve', await page.evaluate(() => ['LICENSE', 'NOTICE', 'PRIVACY.md']
       .every((p) => { const a = document.querySelector('#aboutModal a[href="' + p + '"]'); return a && a.textContent.trim(); })));
 

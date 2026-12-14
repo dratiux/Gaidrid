@@ -472,7 +472,18 @@ function applyI18n() {
   try { document.title = t('doc_title'); } catch (e) {}
   try {
     const av = document.getElementById('aboutVersion');
-    if (av) av.textContent = t('version_label') + ' ' + (av.getAttribute('data-ver') || '');
+    if (av) {
+      // The installed extension manifest is the authoritative runtime source;
+      // data-ver is only a fallback for non-extension contexts (tests/docs).
+      let runtimeVersion = '';
+      try {
+        if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.getManifest) {
+          runtimeVersion = (chrome.runtime.getManifest() || {}).version || '';
+        }
+      } catch (e) {}
+      if (!runtimeVersion) runtimeVersion = av.getAttribute('data-ver') || '';
+      av.textContent = t('version_label') + ' ' + runtimeVersion;
+    }
   } catch (e) {}
   document.querySelectorAll('[data-i18n]').forEach((el) => {
     try { el.innerHTML = t(el.getAttribute('data-i18n')); } catch (e) {}
