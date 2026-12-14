@@ -80,33 +80,33 @@ if (!notice.includes('CC BY 4.0')) fail('NOTICE missing Font Awesome CC BY 4.0 a
 if (!notice.includes('SIL')) fail('NOTICE missing Font Awesome SIL OFL attribution');
 
 // Build the store zip, then verify the actual archive carries every
-// rights document (pack.js is the single packaging path; bsdtar zip).
+// rights document. Both writing and reading use build/zip.js: no bsdtar
+// or platform-specific tar is needed on any OS.
 const { execFileSync } = require('child_process');
+const { readZip } = require(path.resolve(__dirname, '..', 'build', 'zip.js'));
 try {
   execFileSync(process.execPath, [R + 'build/pack.js'], { cwd: path.resolve(__dirname, '..'), stdio: 'pipe' });
 } catch (e) {
   fail('pack.js failed: ' + (e.stderr ? e.stderr.toString().trim().split('\n').pop() : e.message));
 }
 const zipPath = R + 'dist/gaidrid-' + m.version + '.zip';
-const archiveTool = process.platform === 'win32' ? 'tar' : 'bsdtar';
 try {
-  const entries = execFileSync(archiveTool, ['-tf', zipPath], { encoding: 'utf8' })
-    .split(/\r?\n/).map((e) => e.replace(/\\/g, '/').replace(/^\.\//, '')).filter(Boolean);
-  const zipText = (entry) => execFileSync(archiveTool, ['-x', '-O', '-f', zipPath, './' + entry], { encoding: 'utf8' });
+  const zip = readZip(zipPath);
+  const zipText = (entry) => String(zip.get(entry));
   for (const req of ['LICENSE', 'NOTICE', 'PRIVACY.md', 'vendor/fontawesome/LICENSE.txt', 'vendor/Apache-2.0.txt', 'dino-scripts/LICENSE', 'assets/fonts/OFL.txt']) {
-    if (!entries.includes(req)) fail('zip missing ' + req);
+    if (!zip.has(req)) fail('zip missing ' + req);
   }
-  if (entries.includes('LICENSE')) {
+  if (zip.has('LICENSE')) {
     const lic = zipText('LICENSE');
     if (!lic.includes('MIT License') || !lic.includes('Permission is hereby granted')) fail('zip LICENSE is not the full MIT text');
   }
-  if (entries.includes('NOTICE')) {
+  if (zip.has('NOTICE')) {
     const nz = zipText('NOTICE');
     if (!nz.includes('Arc90') || !nz.includes('offline-game.html')) fail('zip NOTICE missing required attributions');
   }
-  if (entries.includes('vendor/Apache-2.0.txt') && !zipText('vendor/Apache-2.0.txt').includes('Apache License')) fail('zip Apache-2.0 text invalid');
-  if (entries.includes('dino-scripts/LICENSE') && !zipText('dino-scripts/LICENSE').includes('Redistribution and use in source and binary forms')) fail('zip Chromium BSD text invalid');
-  if (entries.includes('vendor/fontawesome/LICENSE.txt') && !zipText('vendor/fontawesome/LICENSE.txt').includes('SIL OPEN FONT LICENSE')) fail('zip Font Awesome license text invalid');
+  if (zip.has('vendor/Apache-2.0.txt') && !zipText('vendor/Apache-2.0.txt').includes('Apache License')) fail('zip Apache-2.0 text invalid');
+  if (zip.has('dino-scripts/LICENSE') && !zipText('dino-scripts/LICENSE').includes('Redistribution and use in source and binary forms')) fail('zip Chromium BSD text invalid');
+  if (zip.has('vendor/fontawesome/LICENSE.txt') && !zipText('vendor/fontawesome/LICENSE.txt').includes('SIL OPEN FONT LICENSE')) fail('zip Font Awesome license text invalid');
 } catch (e) {
   if (!process.exitCode) fail('zip inspection failed: ' + e.message);
 }

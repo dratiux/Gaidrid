@@ -19,7 +19,7 @@ This product bundles third-party components. Their licenses are as follows:
    Location: assets/fonts/
 
 3. Tailwind CSS
-   MIT License
+   MIT License — Copyright (c) Tailwind Labs, Inc.
    Build-time toolchain only (npm devDependency); the compiled utility
    stylesheet ships as css/app.css. No Tailwind runtime is bundled.
 
@@ -46,6 +46,12 @@ This product bundles third-party components. Their licenses are as follows:
    SVG files obtained from theSVG open brand library
    (https://github.com/glincker/thesvg), per-icon licenses as recorded
    in its registry: CC0-1.0, except Bing (MIT License).
+   Gaidrid's Bing file is byte-identical to the minified SVG published by
+   theSVG (glincker/thesvg); its geometry and gradient values correspond to
+   the Bing asset in gilbarbara/logos
+   (https://github.com/gilbarbara/logos, CC0-1.0). The MIT entry in the
+   thesvg registry is submitter-declared metadata, not an independently
+   verified grant.
    YouTube, DuckDuckGo, and Yahoo marks were modified (rescaled/
    re-exported) from those files; the rest are unmodified.
    All marks are trademarks of their respective owners, used only to

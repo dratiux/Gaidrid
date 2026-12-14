@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
-const { execSync } = require('child_process');
 const { SHIP_ROOT, SHIP_DIRS, REQUIRED } = require('./files.js');
+const { createZip, readZip } = require('./zip.js');
 
 const ext = path.resolve(__dirname, '..');
 const dist = path.join(ext, 'dist');
@@ -13,27 +13,34 @@ fs.rmSync(zipPath, { force: true });
 // Ship inventory (positive allowlist, defined in build/files.js). Everything
 // NOT under a SHIP_DIR at the repo root, and not in SHIP_ROOT, is excluded.
 // This makes the store boundary honest: adding a dev file (agent config,
-// notes, review reports) at the root can never leak into a zip.
+// notes, review reports) at the repo root can never leak into a zip.
 
-// Exclude every repo-root entry that is not allowed to ship (derived from the
-// filesystem, so new dev files are covered automatically).
-const rootEntries = new Set(fs.readdirSync(ext));
-const excluded = [...rootEntries].filter((name) => !SHIP_DIRS.includes(name) && !SHIP_ROOT.includes(name));
-const excludes = excluded.map((name) => `--exclude=${name}`).join(' ');
+// Walk only the allowed directories so newly added dev files can never leak.
+const files = [...SHIP_ROOT];
+const dirs = [];
+const walk = (dir) => {
+  for (const entry of fs.readdirSync(path.join(ext, dir), { withFileTypes: true })) {
+    const rel = dir + '/' + entry.name;
+    if (entry.isDirectory()) { dirs.push(rel + '/'); walk(rel); }
+    else if (entry.isFile()) files.push(rel);
+  }
+};
+for (const dir of SHIP_DIRS) { dirs.push(dir + '/'); walk(dir); }
+files.sort();
+dirs.sort();
 
-// GNU tar ignores `-a` for .zip and writes a TAR archive with a .zip name —
-// store validators reject it ("not a valid ZIP"). Windows tar.exe is bsdtar,
-// which does write real ZIPs; use bsdtar explicitly everywhere else.
-const archiveTool = process.platform === 'win32' ? 'tar' : 'bsdtar';
-execSync(`${archiveTool} -a -c -f "${zipPath}" -C "${ext}" ${excludes} .`, { stdio: 'inherit' });
+// Portable, dependency-free ZIP creation (build/zip.js): identical output on
+// Windows, macOS and Linux. bsdtar is no longer required anywhere.
+createZip(zipPath, ext, files, dirs);
 
 // Fail loudly instead of shipping a mislabeled TAR to the store.
 const head = fs.readFileSync(zipPath).subarray(0, 2).toString('ascii');
 if (head !== 'PK') {
-  throw new Error(`${zipPath} is not a ZIP archive (install bsdtar or build on Windows)`);
+  throw new Error(`${zipPath} is not a ZIP archive`);
 }
 
-const raw = execSync(`${archiveTool} -tf "${zipPath}"`).toString().split(/\r?\n/).filter(Boolean);
+const raw = [...readZip(zipPath).keys()];
+// Normalize for comparison with the inventory (which has no "./" prefix).
 const entry = raw.map((e) => e.replace(/\\/g, '/').replace(/^\.\//, ''));
 
 // 1. Excluded dirs must not appear at all (defense in depth against bad flags).
@@ -59,5 +66,6 @@ for (const old of zips.slice(0, Math.max(0, zips.length - KEEP + 1))) {
 }
 
 const size = Math.round(fs.statSync(zipPath).size / 1024);
-console.log(`packed ${zipPath}  (${size} KB, ${entry.length} entries; excluded ${excluded.length} root entries: ${excluded.join(', ')})`);
+const excluded = [...new Set(fs.readdirSync(ext))].filter((name) => !SHIP_DIRS.includes(name) && !SHIP_ROOT.includes(name));
+console.log(`packed ${zipPath}  (${size} KB, ${entry.length} entries; excluded ${excluded.length} root entries)`);
 console.log('CHECK OK');

@@ -154,5 +154,5 @@ listing description, and the hosted [`PRIVACY.md`](PRIVACY.md) URL.
 ---
 
 <p align="center">
-  © 2026 <a href="https://github.com/dratiux">Abdullah K.</a> • Released under the MIT License
+  © 2026 <a href="https://github.com/dratiux">dratiux (Abdullah K.)</a> · <a href="LICENSE">MIT License</a> · <a href="NOTICE">Third-party notices</a>
 </p>

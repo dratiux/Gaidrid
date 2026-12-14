@@ -21,6 +21,14 @@ jobs:
       - run: npm run test
       - run: npm run check:audit
       - run: npm run build
+      # The committed stylesheet must match a clean rebuild. This fails
+      # loudly on drift; it never rewrites the file itself.
+      - run: git diff --exit-code -- css/app.css
+      # Headless extension smoke test (uses the existing playwright-core in
+      # tests/; the full Chromium channel is required to load MV3 extensions).
+      - run: npm ci --prefix tests
+      - run: node tests/node_modules/playwright-core/cli.js install chromium
+      - run: npm run test:browser
       - uses: actions/upload-artifact@v4
         with:
           name: gaidrid-zip
