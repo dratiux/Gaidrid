@@ -848,6 +848,17 @@ html.theme-swap body * {
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.03em;
   line-height: 1.02;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.16em;
+}
+#digitalClock .clock-period {
+  font-size: 0.3em;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1;
+  white-space: nowrap;
 }
 #digitalGreeting {
   font-weight: 500;

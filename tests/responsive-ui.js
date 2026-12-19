@@ -285,6 +285,33 @@ const rect = (page, sel) => page.evaluate((s) => {
     await context.close();
   }
 
+  // --- Arabic clock: the day-period marker is its own small span ---
+  for (const [w, h] of [[1440, 900], [768, 1024], [390, 844], [320, 640]]) {
+    const { context, page } = await openPage(browser, port, w, h);
+    await check(`Arabic clock ${w}px: small marker, one clean line`, async () => {
+      const m = await page.evaluate(() => {
+        state.lang = 'ar';
+        applyI18n();
+        updateClock();
+        const c = document.getElementById('digitalClock');
+        const p = c.querySelector('.clock-period');
+        const r = c.getBoundingClientRect();
+        return {
+          text: c.textContent.trim(),
+          period: p ? p.textContent.trim() : '',
+          clock: parseFloat(getComputedStyle(c).fontSize),
+          mark: p ? parseFloat(getComputedStyle(p).fontSize) : 0,
+          left: r.left, right: r.right, scroll: c.scrollWidth, client: c.clientWidth
+        };
+      });
+      assert.ok(m.period.length > 0, 'day-period marker is missing');
+      assert.ok(m.mark <= m.clock * 0.5, `marker ${m.mark}px vs clock ${m.clock}px`);
+      assert.ok(m.left >= 0 && m.right <= w + 1, 'clock outside the viewport');
+      assert.ok(m.scroll <= m.client + 1, 'clock line overflows');
+    });
+    await context.close();
+  }
+
   // --- Short viewport: panel content scrolls instead of overflowing ---
   {
     const { context, page } = await openPage(browser, port, 320, 400);

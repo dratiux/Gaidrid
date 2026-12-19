@@ -344,20 +344,18 @@ const state = {
 
         function updateClock() {
             const now = new Date();
-            let hours = now.getHours();
-            const minutes = String(now.getMinutes()).padStart(2, '0');
-            const seconds = String(now.getSeconds()).padStart(2, '0');
-            
-            let timeStr = '';
-            if (!state.use24Hour) {
-                const ampm = ' ' + dayPeriod(hours);
-                hours = hours % 12 || 12;
-                timeStr = `${String(hours).padStart(2, '0')}:${minutes}${state.showSeconds ? ':' + seconds : ''}${ampm}`;
-            } else {
-                timeStr = `${String(hours).padStart(2, '0')}:${minutes}${state.showSeconds ? ':' + seconds : ''}`;
+            // Latin digits and a separate period span: Arabic-Indic digits stay
+            // for other readouts, but the clock reads cleanly in both languages.
+            const c = formatClock(now.getHours(), now.getMinutes(), now.getSeconds(),
+                state.use24Hour, state.showSeconds);
+            digitalClock.textContent = c.time;
+            if (c.period) {
+                const period = document.createElement('span');
+                period.className = 'clock-period';
+                period.dir = 'rtl';
+                period.textContent = t(c.period);
+                digitalClock.appendChild(period);
             }
-
-            digitalClock.textContent = localizeDigits(timeStr);
 
             // Date Visibility
             if (state.showDate) {

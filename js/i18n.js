@@ -432,6 +432,17 @@ function t(k) {
   const e = (I18N.en || {})[k];
   return e !== undefined ? e : k;
 }
+// Split a clock reading into the digits and the day-period key. The UI renders
+// the period in its own, much smaller span; concatenating it into the display-
+// sized time made the Arabic marker as large as the digits.
+function formatClock(hours, minutes, seconds, use24Hour, showSeconds) {
+  const h = ((Number(hours) % 24) + 24) % 24;
+  const mm = String(Number(minutes) || 0).padStart(2, '0');
+  const ss = String(Number(seconds) || 0).padStart(2, '0');
+  const tail = showSeconds ? ':' + ss : '';
+  if (use24Hour) return { time: String(h).padStart(2, '0') + ':' + mm + tail, period: '' };
+  return { time: String(h % 12 || 12).padStart(2, '0') + ':' + mm + tail, period: h < 12 ? 'day_am' : 'day_pm' };
+}
 function localeTag() {
   return gaidridLang() === 'ar' ? 'ar-u-nu-latn' : 'en-US';
 }
