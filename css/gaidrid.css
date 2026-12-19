@@ -9,6 +9,75 @@ body {
 .overlay-divider { border-block-start: 1px solid var(--nt-divider); }
 .overlay-divider-b { border-block-end: 1px solid var(--nt-divider); }
 
+/* One size ladder: 32 dense, 36 default, 44 touch/icon-only. */
+.nt-control {
+  min-height: var(--nt-control-h);
+  border-radius: var(--nt-radius-control);
+}
+.nt-control-dense {
+  min-height: var(--nt-control-h-dense);
+  border-radius: var(--nt-radius-chip);
+}
+.nt-control-touch {
+  min-height: var(--nt-control-h-touch);
+  border-radius: var(--nt-radius-control);
+}
+.nt-card {
+  border-radius: var(--nt-radius-card);
+  border-color: var(--nt-border-content);
+}
+/* Every modal shell shares the overlay radius and the chrome border. */
+[role="dialog"][aria-modal="true"] > div {
+  border-radius: var(--nt-radius-overlay);
+  border-color: var(--nt-border);
+}
+
+/* Named controls on the ladder. Text links stay links. */
+#userNameInput, #weatherLocationInput, #newsFeedInput, #promptInput,
+#paletteInput, #tasksInput, #newsSearchInput, #tmSearch, #langField,
+#weatherRefreshBtn, #tasksAddBtn, #newsFeedAdd, #exportBtn, #importBtn,
+#tmGroupBtn, #tmSelectAllBtn, #tmClearSelBtn, #tmSaveBtn, #tmSaveCloseBtn,
+#tmCloseSelBtn, #tmSettingsBtn, #pomoToggle, #pomoReset {
+  min-height: var(--nt-control-h);
+  border-radius: var(--nt-radius-control);
+}
+#tmSettingsBtn { padding-inline: 14px; }
+.settings-tab, #sportsTabMatches, #sportsTabTable, #sportsTabFav,
+#tasksClearBtn, #newsMarkRead, #newsFeedsReset {
+  min-height: var(--nt-control-h-dense);
+  border-radius: var(--nt-radius-chip);
+}
+#tasksClearBtn { padding-inline: 8px; }
+#pomoToggle, #pomoReset { display: flex; align-items: center; justify-content: center; }
+#sportsTabMatches, #sportsTabTable, #sportsTabFav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--nt-control-h-dense);
+  min-height: var(--nt-control-h-dense);
+  white-space: nowrap;
+}
+#sportsLeagues {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+  gap: 6px;
+}
+#sportsLeagues [data-league] {
+  min-height: var(--nt-control-h-dense);
+  border-radius: var(--nt-radius-chip);
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+/* Section headings keep the accent hue but meet 4.5:1 on the modal surface. */
+[role="dialog"][aria-modal="true"] h4[data-i18n^="sec_"] {
+  color: color-mix(in srgb, rgb(var(--accent-rgb)) 60%, #0f172a);
+}
+.dark [role="dialog"][aria-modal="true"] h4[data-i18n^="sec_"] {
+  color: color-mix(in srgb, rgb(var(--accent-rgb)) 65%, white);
+}
+
 /* Light-mode contrast floor. Tailwind's gray-300/400/500 are decorative on
    white, but Gaidrid uses them for small secondary text and icons on the
    #EEEEEE page surface, where they fall below WCAG AA. :where() keeps the

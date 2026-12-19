@@ -28,3 +28,33 @@ test('dividers: no overlay keeps a raw Tailwind border rule', () => {
   assert.match(html, /id="settingsTabs"[^>]*class="settings-tab-strip/);
   assert.ok((html.match(/overlay-divider(?!-b)/g) || []).length >= 9, 'overlay footers/headers use the shared class');
 });
+
+test('controls: the ladder has three heights and four radii', () => {
+  assert.match(tokens, /--nt-control-h-dense:\s*32px/);
+  assert.match(tokens, /--nt-control-h:\s*36px/);
+  assert.match(tokens, /--nt-control-h-touch:\s*44px/);
+  assert.match(tokens, /--nt-radius-chip:\s*8px/);
+  assert.match(tokens, /--nt-radius-control:\s*12px/);
+  assert.match(tokens, /--nt-radius-card:\s*16px/);
+  assert.match(tokens, /--nt-radius-overlay:\s*20px/);
+  for (const cls of ['.nt-control', '.nt-control-dense', '.nt-control-touch', '.nt-card']) {
+    assert.ok(css.includes(cls + ' {'), 'missing ' + cls);
+  }
+});
+
+test('controls: named modal controls use the ladder, not one-off heights', () => {
+  for (const id of ['#tmSettingsBtn', '#tasksClearBtn', '#sportsTabMatches', '.settings-tab']) {
+    assert.ok(css.includes(id), 'no ladder rule for ' + id);
+  }
+});
+
+test('settings: the mobile tab strip keeps 20px end padding', () => {
+  assert.match(css, /@media \(max-width: 640px\)\s*\{[\s\S]*?#settingsTabs\s*\{[\s\S]*?padding-inline-end:\s*20px/);
+});
+
+test('rtl: directional icons mirror with the rtl variant', () => {
+  assert.match(html, /id="sportsPrevDay"[\s\S]*?fa-chevron-left[^"]*rtl:rotate-180/);
+  assert.match(html, /id="sportsNextDay"[\s\S]*?fa-chevron-right[^"]*rtl:rotate-180/);
+  assert.match(html, /id="newsBackBtn"[\s\S]*?fa-arrow-left[^"]*rtl:rotate-180/);
+  assert.match(html, /id="paletteHint" dir="ltr"/);
+});

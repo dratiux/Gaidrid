@@ -15,8 +15,13 @@
   --nt-border-content: rgba(17, 24, 39, 0.10);
   --nt-text-muted: #5b6470;
   --nt-text-faint: #8a929c;
-  --nt-radius-control: 14px;
+  --nt-radius-chip: 8px;
+  --nt-radius-control: 12px;
+  --nt-radius-card: 16px;
   --nt-radius-overlay: 20px;
+  --nt-control-h-dense: 32px;
+  --nt-control-h: 36px;
+  --nt-control-h-touch: 44px;
   --nt-duration: 200ms;
   --nt-ease: cubic-bezier(0.16, 1, 0.3, 1);
 
