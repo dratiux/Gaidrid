@@ -162,6 +162,16 @@ const check = (name, ok, detail) => {
       window.__removeCalls.length === 1 && window.__removeCalls[0].origins[0] === 'https://api.open-meteo.com/*'),
       JSON.stringify(await page.evaluate(() => window.__removeCalls)));
 
+    const syncNotice = await page.evaluate(() => {
+      const before = { warned: syncNoticeWarned, text: document.getElementById('syncNotice').textContent.trim() };
+      syncWriteFailed({ message: 'QUOTA_BYTES_PER_ITEM quota exceeded' });
+      const el = document.getElementById('syncNotice');
+      const shown = !el.classList.contains('hidden') && el.textContent.trim().length > 0;
+      document.getElementById('syncNoticeClose').click();
+      return { before, shown, hiddenAfter: el.classList.contains('hidden'), after: { warned: syncNoticeWarned, text: el.textContent.trim() } };
+    });
+    check('sync quota rejection shows a dismissible notice', syncNotice.shown && syncNotice.hiddenAfter, JSON.stringify(syncNotice));
+
     await page.click('#closeSettingsBtn');
     await page.waitForTimeout(350);
     check('settings modal closes', await page.evaluate(() => document.getElementById('settingsModal').classList.contains('pointer-events-none')));

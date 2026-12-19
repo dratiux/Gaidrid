@@ -11,7 +11,7 @@ const { loadScript } = require('./lib.js');
 const R = path.resolve(__dirname, '..', '..') + '/';
 const appSrc = fs.readFileSync(R + 'js/app.js', 'utf8');
 const PREFS = loadScript('js/prefs.js', [
-  'PREFS_KEY', 'SYNC_KEYS', 'pickSyncPrefs', 'mergePrefsSnapshots'
+  'PREFS_KEY', 'SYNC_KEYS', 'SYNC_BULK_KEY', 'pickSyncPrefs', 'pickSyncBulkPrefs', 'mergePrefsSnapshots'
 ]);
 const plain = (v) => JSON.parse(JSON.stringify(v));
 
@@ -74,8 +74,8 @@ function makeStore(opts) {
   return { chrome, localStorage, local, sync, mirror };
 }
 
-function buildMem(store, withSync) {
-  const ctx = vm.createContext({
+function buildMem(store, withSync, extras) {
+  const ctx = vm.createContext(Object.assign({
     chrome: store.chrome,
     localStorage: store.localStorage,
     KEY: PREFS.PREFS_KEY,
@@ -83,7 +83,7 @@ function buildMem(store, withSync) {
     syncStore: withSync === false ? null : store.chrome.storage.sync,
     pickSyncPrefs: PREFS.pickSyncPrefs,
     mergePrefsSnapshots: PREFS.mergePrefsSnapshots
-  });
+  }, extras || {}));
   vm.runInContext(extractMemSource() + '\n;globalThis.__mem = mem;', ctx,
     { filename: 'app.js:storage-adapter' });
   return ctx.__mem;
@@ -98,6 +98,48 @@ test('storage: set writes an eligible flat Sync subset and the full Local snapsh
     { themeMode: 'dark', lang: 'ar', accent: 'teal' }, 'Sync keeps only eligible settings');
   assert.deepStrictEqual(JSON.parse(store.mirror[PREFS.PREFS_KEY]), full,
     'pre-paint mirror matches the Local snapshot');
+});
+
+test('storage: a total payload past 8KB syncs as bounded items', async () => {
+  const store = makeStore();
+  const history = Array.from({ length: 160 }, (_, i) => 'a much longer search query number ' + i);
+  const tasks = Array.from({ length: 60 }, (_, i) => ({ id: i, title: 'a task title that repeats', done: false }));
+  const full = { themeMode: 'dark', tasks, history };
+  await buildMem(store, true, {
+    SYNC_BULK_KEY: PREFS.SYNC_BULK_KEY,
+    pickSyncBulkPrefs: PREFS.pickSyncBulkPrefs
+  }).set({ [PREFS.PREFS_KEY]: full });
+  assert.ok(JSON.stringify(full).length > 8192, 'the combined write is past the old per-item limit');
+  assert.deepStrictEqual(plain(store.sync[PREFS.PREFS_KEY]), { themeMode: 'dark', tasks });
+  assert.deepStrictEqual(plain(store.sync[PREFS.SYNC_BULK_KEY]), { history });
+  assert.ok(JSON.stringify(store.sync[PREFS.PREFS_KEY]).length < 8192, 'settings/tasks item stays under 8KB');
+  assert.ok(JSON.stringify(store.sync[PREFS.SYNC_BULK_KEY]).length < 8192, 'bulk item stays under 8KB');
+  assert.deepStrictEqual(plain(store.local[PREFS.PREFS_KEY]), full, 'Local keeps the full snapshot');
+});
+
+test('storage: bulk Sync data is merged back on read', async () => {
+  const store = makeStore();
+  store.local[PREFS.PREFS_KEY] = { themeMode: 'light' };
+  store.sync[PREFS.PREFS_KEY] = { themeMode: 'dark', tasks: [{ id: 1 }] };
+  store.sync[PREFS.SYNC_BULK_KEY] = { history: ['from another device'] };
+  const got = plain(await buildMem(store, true, {
+    SYNC_BULK_KEY: PREFS.SYNC_BULK_KEY,
+    pickSyncBulkPrefs: PREFS.pickSyncBulkPrefs
+  }).get(PREFS.PREFS_KEY));
+  assert.deepStrictEqual(got, { themeMode: 'light', tasks: [{ id: 1 }], history: ['from another device'] });
+});
+
+test('storage: a Sync quota rejection is surfaced and Local still commits', async () => {
+  const store = makeStore({ syncWriteFails: true });
+  const errors = [];
+  const full = { themeMode: 'dark', notes: 'keep' };
+  await buildMem(store, true, {
+    SYNC_BULK_KEY: PREFS.SYNC_BULK_KEY,
+    pickSyncBulkPrefs: PREFS.pickSyncBulkPrefs,
+    syncWriteFailed: (err) => errors.push(err && err.message)
+  }).set({ [PREFS.PREFS_KEY]: full });
+  assert.deepStrictEqual(plain(store.local[PREFS.PREFS_KEY]), full, 'Local committed');
+  assert.deepStrictEqual(errors, ['sync write failed'], 'rejection reported exactly once');
 });
 
 test('storage: repeated saves keep Local and Sync snapshots consistent', async () => {

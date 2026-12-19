@@ -7,13 +7,13 @@ const { loadScript } = require('./lib.js');
 
 const {
   collectPrefs, restorePrefs, sanitizePrefs, pickSyncPrefs, mergePrefsSnapshots,
-  SYNC_KEYS, LIVE_KEYS, PREFS_KEY,
+  SYNC_KEYS, SYNC_BULK_KEY, SYNC_BULK_KEYS, pickSyncBulkPrefs, LIVE_KEYS, PREFS_KEY,
   FA_ICON_ALLOWLIST, FA_ICON_DEFAULT, SHORTCUT_COLORS, SHORTCUT_COLOR_DEFAULT,
   NIGHT_TIME_RE, isValidNightTime, isHttpUrl, parseIconIdentifier,
   normalizeShortcutColor, shortcutViewModel, migrateShortcutIcons
 } = loadScript('js/prefs.js', [
   'collectPrefs', 'restorePrefs', 'sanitizePrefs', 'pickSyncPrefs', 'mergePrefsSnapshots',
-  'SYNC_KEYS', 'LIVE_KEYS', 'PREFS_KEY',
+  'SYNC_KEYS', 'SYNC_BULK_KEY', 'SYNC_BULK_KEYS', 'pickSyncBulkPrefs', 'LIVE_KEYS', 'PREFS_KEY',
   'FA_ICON_ALLOWLIST', 'FA_ICON_DEFAULT', 'SHORTCUT_COLORS', 'SHORTCUT_COLOR_DEFAULT',
   'NIGHT_TIME_RE', 'isValidNightTime', 'isHttpUrl', 'parseIconIdentifier',
   'normalizeShortcutColor', 'shortcutViewModel', 'migrateShortcutIcons'
@@ -155,6 +155,25 @@ test('prefs: pickSyncPrefs handles empty, partial and malformed snapshots', () =
   for (const bad of [null, undefined, [], 'bad', 42]) {
     assert.strictEqual(pickSyncPrefs(bad), null, 'rejected: ' + String(bad));
   }
+});
+
+test('prefs: bulk sync data lives under its own key, not with settings and tasks', () => {
+  assert.strictEqual(SYNC_BULK_KEY, 'gaidrid-prefs-bulk-v1');
+  same(SYNC_BULK_KEYS, ['history']);
+  const sync = JSON.parse(JSON.stringify(SYNC_KEYS));
+  for (const k of SYNC_BULK_KEYS) assert.ok(!sync.includes(k), k + ' must not also be in the settings key');
+  const full = { themeMode: 'dark', tasks: [{ id: 1 }], history: ['a', 'b'], notes: 'local' };
+  same(pickSyncBulkPrefs(full), { history: ['a', 'b'] });
+  assert.strictEqual(pickSyncBulkPrefs(null), null);
+  assert.strictEqual(pickSyncBulkPrefs('bad'), null);
+});
+
+test('prefs: bulk sync snapshot seeds keys missing from Local', () => {
+  same(mergePrefsSnapshots(null, { themeMode: 'dark' }, { history: ['a'] }),
+    { themeMode: 'dark', history: ['a'] });
+  same(mergePrefsSnapshots({ themeMode: 'light' }, { themeMode: 'dark' }, { history: ['a'] }),
+    { themeMode: 'light', history: ['a'] });
+  assert.strictEqual(mergePrefsSnapshots(null, null, null), null);
 });
 
 test('prefs: mergePrefsSnapshots keeps Local authoritative over stale Sync', () => {

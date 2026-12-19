@@ -1403,19 +1403,25 @@ const state = {
   // Sync subset and Local/Sync precedence live in js/prefs.js helpers.
   const mem = {
     get: (k) => new Promise((res) => {
+      const bulkKey = (typeof SYNC_BULK_KEY === 'string') ? SYNC_BULK_KEY : null;
       const fromLocal = (cb) => {
         if (hasChromeStorage) chrome.storage.local.get(k, (r) => cb(r && r[k]));
         else { try { cb(JSON.parse(localStorage.getItem(k) || 'null')); } catch (e) { cb(null); } }
       };
-      const fromSync = (syncValue) => fromLocal((localValue) => {
-        res(mergePrefsSnapshots(localValue, syncValue));
+      const fromSync = (syncValue, bulkValue) => fromLocal((localValue) => {
+        res(mergePrefsSnapshots(localValue, syncValue, bulkValue));
       });
-      if (syncStore) {
-        try { syncStore.get(k, (r) => {
-          if (chrome.runtime && chrome.runtime.lastError) fromSync(null);
-          else fromSync(r && r[k]);
-        }); } catch (e) { fromSync(null); }
-      } else fromSync(null);
+      if (!syncStore) { fromSync(null, null); return; }
+      const read = (key, done) => {
+        try { syncStore.get(key, (r) => {
+          if (chrome.runtime && chrome.runtime.lastError) done(null);
+          else done(r && r[key]);
+        }); } catch (e) { done(null); }
+      };
+      read(k, (syncValue) => {
+        if (!bulkKey) { fromSync(syncValue, null); return; }
+        read(bulkKey, (bulkValue) => fromSync(syncValue, bulkValue));
+      });
     }),
     set: (obj) => new Promise((res) => {
       try { for (const k of Object.keys(obj)) { try { localStorage.setItem(k, JSON.stringify(obj[k])); } catch (e) {} } } catch (e) {}
@@ -1423,15 +1429,31 @@ const state = {
         if (hasChromeStorage) chrome.storage.local.set(obj, () => res());
         else { try { for (const k of Object.keys(obj)) localStorage.setItem(k, JSON.stringify(obj[k])); } catch (e) {} res(); }
       };
-      if (syncStore) {
-        const subset = pickSyncPrefs(obj[KEY]);
-        if (subset && Object.keys(subset).length) {
-          try { syncStore.set({ [KEY]: subset }, () => {
-            void (chrome.runtime && chrome.runtime.lastError);
-            writeLocal();
-          }); } catch (e) { writeLocal(); }
-        } else writeLocal();
-      } else writeLocal();
+      if (!syncStore) { writeLocal(); return; }
+      const bulkKey = (typeof SYNC_BULK_KEY === 'string') ? SYNC_BULK_KEY : null;
+      const payloads = [];
+      const subset = pickSyncPrefs(obj[KEY]);
+      if (subset && Object.keys(subset).length) payloads.push({ [KEY]: subset });
+      const bulk = (bulkKey && typeof pickSyncBulkPrefs === 'function') ? pickSyncBulkPrefs(obj[KEY]) : null;
+      if (bulk && Object.keys(bulk).length) payloads.push({ [bulkKey]: bulk });
+      if (!payloads.length) { writeLocal(); return; }
+      let left = payloads.length;
+      let reported = false;
+      const done = () => { if (--left === 0) writeLocal(); };
+      const report = (err) => {
+        if (reported) return;
+        reported = true;
+        try { if (typeof syncWriteFailed === 'function') syncWriteFailed(err); } catch (e) {}
+      };
+      payloads.forEach((payload) => {
+        try {
+          syncStore.set(payload, () => {
+            const err = chrome.runtime && chrome.runtime.lastError;
+            if (err) report(err);
+            done();
+          });
+        } catch (e) { report(e); done(); }
+      });
     })
   };
   // Serialization core is collectPrefs() in js/prefs.js (unit-tested); the
@@ -2422,6 +2444,39 @@ function wsNotify(msg) {
   if (el.__wsT) clearTimeout(el.__wsT);
   el.__wsT = setTimeout(() => el.classList.add('opacity-0', 'pointer-events-none'), 2400);
 }
+
+/* Dismissible Sync warning. The storage adapter calls syncWriteFailed() only
+   when chrome.storage.sync reports an error. A quota rejection is the one the
+   user can act on; the Local copy has already been committed either way. */
+let syncNoticeWarned = false;
+function showSyncNotice(msg) {
+  const el = document.getElementById('syncNotice');
+  const txt = document.getElementById('syncNoticeText');
+  if (!el || !txt) return;
+  txt.textContent = msg;
+  el.classList.remove('hidden');
+  el.classList.add('flex');
+}
+function hideSyncNotice() {
+  const el = document.getElementById('syncNotice');
+  if (!el) return;
+  el.classList.add('hidden');
+  el.classList.remove('flex');
+}
+function syncWriteFailed(err) {
+  const msg = String((err && err.message) || err || '');
+  if (!/quota|QUOTA_BYTES|MAX_ITEMS|MAX_WRITE/i.test(msg)) {
+    console.warn('[Gaidrid] Sync write failed:', msg);
+    return;
+  }
+  if (syncNoticeWarned) return;
+  syncNoticeWarned = true;
+  showSyncNotice(t('sync_quota_msg'));
+}
+document.addEventListener('click', (e) => {
+  const b = e.target && e.target.closest ? e.target.closest('#syncNoticeClose') : null;
+  if (b) hideSyncNotice();
+});
 (function gaidridWorkspaces() {
   const wrap = document.getElementById('workspacesWrap');
   const list = document.getElementById('wsList');

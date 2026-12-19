@@ -1254,5 +1254,14 @@
 
     <!-- Non-blocking status toast (workspace save/restore feedback) -->
     <div id="wsToast" role="status" aria-live="polite" class="pointer-events-none fixed bottom-6 left-1/2 -translate-x-1/2 z-50 opacity-0 transition-opacity duration-200 px-4 py-2 rounded-full bg-gray-900/90 dark:bg-white/90 text-xs font-medium text-white dark:text-gray-900 shadow-lg max-w-[80vw] truncate"></div>
+
+    <!-- Dismissible Sync warning (shown only when a Sync write is rejected) -->
+    <div id="syncNotice" role="alert" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-50 w-[min(92vw,26rem)] items-start gap-3 px-4 py-3 rounded-2xl bg-amber-50 dark:bg-amber-950/70 border border-amber-200 dark:border-amber-900/60 text-amber-800 dark:text-amber-200 shadow-lg">
+        <i class="fa-solid fa-cloud-arrow-up mt-0.5 text-xs" aria-hidden="true"></i>
+        <span id="syncNoticeText" class="flex-1 text-xs leading-relaxed"></span>
+        <button type="button" id="syncNoticeClose" data-i18n-aria="sync_dismiss" class="w-6 h-6 rounded-full flex items-center justify-center text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-colors shrink-0">
+            <i class="fa-solid fa-xmark text-[10px]"></i>
+        </button>
+    </div>
 </body>
 </html>

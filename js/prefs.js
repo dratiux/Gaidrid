@@ -7,6 +7,11 @@
 // Storage key for the whole prefs object (sync + local stores).
 const PREFS_KEY = 'gaidrid-prefs-v1';
 
+// Bulk, quota-hungry data gets its own Sync item so it cannot push the
+// settings/tasks item over chrome.storage.sync's 8KB per-item limit.
+const SYNC_BULK_KEY = 'gaidrid-prefs-bulk-v1';
+const SYNC_BULK_KEYS = ['history'];
+
 // LocalStorage mirror key used by theme-init.js for pre-paint restore.
 // Keep in sync with theme-init.js.
 const PREFS_MIRROR_KEY = 'gaidrid-prefs-v1';
@@ -20,7 +25,7 @@ const LIVE_KEYS = ['tempC', 'weatherCode', 'isDay'];
    the UI treats as a setting syncs across devices. */
 const SYNC_KEYS = ['use24Hour', 'showSeconds', 'showDate', 'showGreeting', 'showWeather', 'showCondition',
   'weatherLocation', 'isCelsius', 'userName', 'useGeolocation', 'geoLat', 'geoLon', 'geoAt',
-  'history', 'showTopSites', 'themeMode', 'accent', 'autoNight', 'autoNightStart', 'autoNightEnd',
+  'showTopSites', 'themeMode', 'accent', 'autoNight', 'autoNightStart', 'autoNightEnd',
   'sportsLeague', 'sportsFav', 'sportsAuto', 'sportsShowFinished', 'pomoNotify',
   'newsFeeds', 'newsAuto', 'newsFilter', 'newsFontStep',
   'lang', 'sectionOrder', 'showClock', 'showSearch', 'showQuote', 'showBookmarks', 'showWorkspaces', 'showDashboard',
@@ -115,10 +120,20 @@ function sanitizePrefs(p) {
 // Local keeps the full snapshot. Deriving the subset here gives the key
 // partition one authority instead of repeating it in the storage adapter.
 function pickSyncPrefs(prefs) {
+  return pickKeys(prefs, SYNC_KEYS);
+}
+
+// Bulk Sync partition (history and other quota-hungry data). Same shape as
+// pickSyncPrefs but written under SYNC_BULK_KEY instead of PREFS_KEY.
+function pickSyncBulkPrefs(prefs) {
+  return pickKeys(prefs, SYNC_BULK_KEYS);
+}
+
+function pickKeys(prefs, keys) {
   const stored = sanitizePrefs(prefs);
   if (!stored) return null;
   const subset = {};
-  SYNC_KEYS.forEach((k) => {
+  keys.forEach((k) => {
     if (Object.prototype.hasOwnProperty.call(stored, k) && stored[k] !== undefined) subset[k] = stored[k];
   });
   return subset;
@@ -127,11 +142,13 @@ function pickSyncPrefs(prefs) {
 // No snapshot revision exists. Local is the device's working state, so it
 // always wins; Sync only seeds keys missing from a partial or first-run Local.
 // Sync-over-Local precedence would let an old device shadow newer changes.
-function mergePrefsSnapshots(localSnapshot, syncSnapshot) {
+// The optional bulk snapshot is the second Sync item (same precedence).
+function mergePrefsSnapshots(localSnapshot, syncSnapshot, bulkSnapshot) {
   const localPrefs = sanitizePrefs(localSnapshot);
   const syncPrefs = pickSyncPrefs(syncSnapshot);
-  if (!localPrefs && !syncPrefs) return null;
-  const merged = Object.assign({}, syncPrefs || {}, localPrefs || {});
+  const bulkPrefs = pickSyncBulkPrefs(bulkSnapshot);
+  if (!localPrefs && !syncPrefs && !bulkPrefs) return null;
+  const merged = Object.assign({}, bulkPrefs || {}, syncPrefs || {}, localPrefs || {});
   return Object.keys(merged).length ? merged : null;
 }
 
