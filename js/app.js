@@ -34,7 +34,11 @@ const state = {
             geoAt: 0,
             notes: '',
             history: [],
-            showTopSites: true,
+            // Permission-backed home widgets start off: a fresh install must
+            // not show dashed "Enable…" placeholders for sections it never
+            // turned on. Each is opt-in from Settings (which asks for its
+            // permission) or a workspace template.
+            showTopSites: false,
             themeMode: 'auto',
             accent: 'blue',
             bgStyle: 'auto', bgWatermark: true, bgOpacity: 0.08,
@@ -57,8 +61,8 @@ const state = {
             showClock: true,
             showSearch: true,
             showQuote: true,
-            showBookmarks: true,
-            showWorkspaces: true,
+            showBookmarks: false,
+            showWorkspaces: false,
             showDashboard: false,
             workspaces: [],
             tasks: [],
@@ -1534,6 +1538,9 @@ const state = {
     if (!p) {
       if (typeof applyTheme === 'function') applyTheme();
       if (typeof applyBgStyle === 'function') applyBgStyle();
+      // Fresh install: paint the settings controls from the in-memory
+      // defaults so toggles cannot disagree with the hidden sections.
+      if (typeof syncSettingsUI === 'function') syncSettingsUI();
       if (typeof applyI18n === 'function') applyI18n();
       return;
     }

@@ -20,9 +20,10 @@ const PREFS_MIRROR_KEY = 'gaidrid-prefs-v1';
 // prefs before Object.assign, and never collected).
 const LIVE_KEYS = ['tempC', 'weatherCode', 'isDay'];
 
-/* chrome.storage.sync caps (8KB/item, 100KB total): bulky/ephemeral keys
-   (notes, read history, transient view offsets) stay local-only; everything
-   the UI treats as a setting syncs across devices. */
+/* chrome.storage.sync caps (8KB/item, 100KB total): bulky keys (search
+   history) go to the separate SYNC_BULK_KEY item; everything the UI treats
+   as a setting or task syncs under PREFS_KEY. Notes, read history and
+   transient view offsets stay local-only. */
 const SYNC_KEYS = ['use24Hour', 'showSeconds', 'showDate', 'showGreeting', 'showWeather', 'showCondition',
   'weatherLocation', 'isCelsius', 'userName', 'useGeolocation', 'geoLat', 'geoLon', 'geoAt',
   'showTopSites', 'themeMode', 'accent', 'autoNight', 'autoNightStart', 'autoNightEnd',

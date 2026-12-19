@@ -9,8 +9,8 @@ const { chromium } = require('playwright-core');
 
 const ROOT = path.resolve(__dirname, '..');
 const VIEWPORTS = [
-  [320, 640], [375, 812], [430, 932], [768, 1024],
-  [1024, 768], [1280, 800], [1440, 900], [1920, 1080]
+  [280, 653], [320, 640], [375, 812], [430, 932], [768, 1024],
+  [1024, 768], [1280, 800], [1440, 900], [1920, 1080], [2560, 1440]
 ];
 const MID = [340, 350, 360, 364, 370, 390];
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json' };

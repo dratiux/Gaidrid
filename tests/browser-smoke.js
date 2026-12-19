@@ -76,6 +76,25 @@ const check = (name, ok, detail) => {
       .every((s) => !!document.querySelector(s))));
     check('no failed extension resources', failedExtensionResources.length === 0, failedExtensionResources.join(' | '));
 
+    // First run: permission-backed widgets are off, so no dashed placeholder
+    // is rendered for a section the user never enabled.
+    const firstRun = await page.evaluate(() => {
+      renderTopSites();
+      renderBookmarks();
+      renderWorkspaces();
+      const placeholders = ['topSitesEnable', 'bkmEnable', 'wsEnable'].filter((id) => {
+        const el = document.getElementById(id);
+        return el && el.getClientRects().length > 0;
+      });
+      const pressed = ['showTopBtn', 'showBkmBtn', 'showWsBtn']
+        .map((id) => document.getElementById(id).getAttribute('aria-pressed'));
+      return { top: state.showTopSites, bkm: state.showBookmarks, ws: state.showWorkspaces, placeholders, pressed };
+    });
+    check('fresh defaults match the rendered placeholders',
+      firstRun.top === false && firstRun.bkm === false && firstRun.ws === false
+        && firstRun.placeholders.length === 0 && firstRun.pressed.every((p) => p === 'false'),
+      JSON.stringify(firstRun));
+
     // Live suggestions: first use asks only for the selected engine's origin.
     await page.route('https://suggestqueries.google.com/**', (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(['cat', ['cats', 'cat pictures']]) }));
