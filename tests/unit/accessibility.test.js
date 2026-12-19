@@ -8,44 +8,19 @@ const path = require('node:path');
 
 const R = path.resolve(__dirname, '..', '..') + '/';
 const html = fs.readFileSync(R + 'newtab.html', 'utf8');
-const tokens = fs.readFileSync(R + 'css/tokens.css', 'utf8');
 
-const LIGHT_BG = '#EEEEEE'; // body bg-[#EEEEEE]
-const DARK_BG = '#212832';  // body dark:bg-[#212832]
-
-function channel(c) {
-  c /= 255;
-  return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
-}
-function luminance(hex) {
-  const h = hex.replace('#', '');
-  const r = parseInt(h.slice(0, 2), 16);
-  const g = parseInt(h.slice(2, 4), 16);
-  const b = parseInt(h.slice(4, 6), 16);
-  return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
-}
-function contrast(a, b) {
-  const la = luminance(a);
-  const lb = luminance(b);
-  const hi = Math.max(la, lb);
-  const lo = Math.min(la, lb);
-  return (hi + 0.05) / (lo + 0.05);
-}
-
-test('accessibility: greeting text reaches 4.5:1 on both backdrops', () => {
+test('accessibility: the greeting colour comes from the CSS rule that wins', () => {
+  // The computed contrast for every accent is asserted in the browser smoke
+  // test. Here we pin the source: the HTML must not set a colour the CSS
+  // overrides, and both theme rules must darken/lighten the accent.
   const m = html.match(/<div id="digitalGreeting"[^>]*class="([^"]*)"/);
   assert.ok(m, 'digitalGreeting not found');
-  const cls = m[1];
-  const dark = (cls.match(/dark:text-\[#([0-9a-f]{6})\]/i) || [])[1];
-  const lightCls = cls.replace(/dark:text-\[#[0-9a-f]{6}\]/i, '');
-  const lightHex = (lightCls.match(/text-\[#([0-9a-f]{6})\]/i) || [])[1];
-  const token = (tokens.match(/--google-blue:\s*(#[0-9a-f]{6})/i) || [])[1];
-  const light = lightHex ? '#' + lightHex : (lightCls.includes('text-google-blue') ? token : null);
-  assert.ok(light && dark, 'greeting needs an explicit light and dark text color');
-  assert.ok(contrast(light, LIGHT_BG) >= 4.5,
-    'light greeting ' + light + ' on ' + LIGHT_BG + ' is ' + contrast(light, LIGHT_BG).toFixed(2) + ':1');
-  assert.ok(contrast('#' + dark, DARK_BG) >= 4.5,
-    'dark greeting #' + dark + ' on ' + DARK_BG + ' is ' + contrast('#' + dark, DARK_BG).toFixed(2) + ':1');
+  assert.ok(!/text-\[#|text-google-blue/.test(m[1]), 'HTML must not set a competing colour');
+  const css = fs.readFileSync(R + 'css/gaidrid.css', 'utf8');
+  assert.match(css, /#digitalGreeting\s*\{[\s\S]*?color:\s*color-mix\(in srgb, rgb\(var\(--accent-rgb\)\) 60%, #0f172a\)/i,
+    'light rule must mix the accent toward ink');
+  assert.match(css, /\.dark #digitalGreeting\s*\{[\s\S]*?color:\s*color-mix\(in srgb, rgb\(var\(--accent-rgb\)\) 65%, white\)/i,
+    'dark rule must mix the accent toward white');
 });
 
 test('accessibility: the prompt dialog input has an accessible name', () => {

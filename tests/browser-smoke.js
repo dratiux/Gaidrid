@@ -76,6 +76,42 @@ const check = (name, ok, detail) => {
       .every((s) => !!document.querySelector(s))));
     check('no failed extension resources', failedExtensionResources.length === 0, failedExtensionResources.join(' | '));
 
+    // Computed contrast, every accent, both themes (the HTML class is not proof).
+    const greetingContrast = await page.evaluate(() => {
+      const rgb = (s) => {
+        const n = (s.match(/-?\d*\.?\d+/g) || []).map(Number);
+        return /^color\(srgb/.test(s) ? n.slice(0, 3).map((v) => v * 255) : n.slice(0, 3);
+      };
+      const ch = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+      const lum = (c) => 0.2126 * ch(c[0]) + 0.7152 * ch(c[1]) + 0.0722 * ch(c[2]);
+      const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+      const el = document.getElementById('digitalGreeting');
+      el.style.transition = 'none';
+      document.body.style.transition = 'none';
+      const prev = { themeMode: state.themeMode, accent: state.accent };
+      const out = {};
+      for (const theme of ['light', 'dark']) {
+        state.themeMode = theme;
+        for (const accent of ['blue', 'teal', 'green', 'purple', 'pink', 'orange', 'red', 'navy']) {
+          state.accent = accent;
+          applyTheme();
+          out[theme + ':' + accent] = Math.round(ratio(rgb(getComputedStyle(el).color), rgb(getComputedStyle(document.body).backgroundColor)) * 100) / 100;
+        }
+      }
+      Object.assign(state, prev);
+      applyTheme();
+      el.style.transition = '';
+      document.body.style.transition = '';
+      return out;
+    });
+    check('greeting contrast reaches 4.5:1 for every accent',
+      Object.values(greetingContrast).every((v) => v >= 4.5), JSON.stringify(greetingContrast));
+
+    check('About control names Gaidrid', await page.evaluate(() => {
+      const b = document.getElementById('infoBtn');
+      return (b.getAttribute('title') || '').includes('Gaidrid') && (b.getAttribute('aria-label') || '').includes('Gaidrid');
+    }));
+
     // Command palette: the pill advertises the shortcut and onboarding
     // mentions it, so a new user can discover it without being told.
     const paletteHint = await page.evaluate(() => {
@@ -87,6 +123,19 @@ const check = (name, ok, detail) => {
       JSON.stringify(paletteHint));
     await page.click('#paletteHint');
     check('palette hint opens the palette', await page.evaluate(() => window.GaidridModals.isOpen('paletteModal')));
+    const paletteGroups = await page.evaluate(async () => {
+      const titles = () => [...document.querySelectorAll('#paletteList .pal-group-h span')].map((s) => s.textContent.trim());
+      await new Promise((r) => setTimeout(r, 50));
+      const base = titles();
+      await renderPalette('cats');
+      await new Promise((r) => setTimeout(r, 50));
+      const query = titles();
+      return { base, query };
+    });
+    check('palette groups are Open/Search, with search last',
+      paletteGroups.base.includes('Open') && !paletteGroups.base.includes('Workspace')
+        && paletteGroups.query[paletteGroups.query.length - 1] === 'Search',
+      JSON.stringify(paletteGroups));
     await page.keyboard.press('Escape');
 
     // First run: permission-backed widgets are off, so no dashed placeholder
@@ -116,8 +165,11 @@ const check = (name, ok, detail) => {
     await page.click('#closeAddAppBtn');
 
     // Live suggestions: first use asks only for the selected engine's origin.
-    await page.route('https://suggestqueries.google.com/**', (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(['cat', ['cats', 'cat pictures']]) }));
+    await page.route('https://suggestqueries.google.com/**', (route) => {
+      const q = new URL(route.request().url()).searchParams.get('q') || '';
+      const body = q === 'zzzz' ? ['zzzz', []] : ['cat', ['cats', 'cat pictures']];
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    });
     const permPatch = await page.evaluate(() => {
       window.__permCalls = [];
       try {
@@ -134,6 +186,11 @@ const check = (name, ok, detail) => {
     }), JSON.stringify(await page.evaluate(() => window.__permCalls)));
     check('live suggestions render', await page.evaluate(() =>
       [...document.querySelectorAll('#suggestionsList .suggestion-item')].some((el) => /cats/.test(el.textContent))));
+    await page.fill('#searchInput', 'zzzz');
+    await page.waitForTimeout(500);
+    check('suggestions stay closed when only a repeat row would show', await page.evaluate(() =>
+      document.getElementById('suggestionsBox').classList.contains('hidden')));
+    await page.fill('#searchInput', '');
     // Declining hides the panel and explains why instead of leaving a dead row.
     await page.evaluate(() => {
       window.__permCalls = [];
@@ -166,6 +223,21 @@ const check = (name, ok, detail) => {
       [...document.querySelectorAll('[data-settings-group]')].filter((g) => !g.classList.contains('hidden')).map((g) => g.getAttribute('data-settings-group')).join() === 'home'
       && document.getElementById('sectionRows').getClientRects().length > 0));
     await page.click('[data-settings-tab="appearance"]');
+    const touchSizes = await page.evaluate(() => {
+      const r = (el) => { const b = el.getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height)]; };
+      return {
+        close: r(document.getElementById('closeSettingsBtn')),
+        swatches: [...document.querySelectorAll('#accentSwatches button')].map(r),
+        info: r(document.getElementById('infoBtn')),
+        markReadMin: getComputedStyle(document.getElementById('newsMarkRead')).minHeight
+      };
+    });
+    check('touch targets are at least 44px',
+      touchSizes.close[0] >= 44 && touchSizes.close[1] >= 44
+        && touchSizes.swatches.every(([w, h]) => w >= 44 && h >= 44)
+        && touchSizes.info[0] >= 44 && touchSizes.info[1] >= 44
+        && parseFloat(touchSizes.markReadMin) >= 44,
+      JSON.stringify(touchSizes));
     await page.click('#themeLight');
     await page.waitForTimeout(150);
     check('light theme applies', await page.evaluate(() => !document.documentElement.classList.contains('dark')));
@@ -229,13 +301,49 @@ const check = (name, ok, detail) => {
     await page.waitForTimeout(350);
     check('settings modal closes', await page.evaluate(() => document.getElementById('settingsModal').classList.contains('pointer-events-none')));
 
-    // Shortcuts drawer.
+    const homeDefects = await page.evaluate(() => {
+      chrome.permissions.contains = (o, cb) => cb(true);
+      try { chrome.bookmarks.getTree = (cb) => cb([]); } catch (e) {}
+      window.__bkmTree = { items: [], folders: [] };
+      state.showBookmarks = true;
+      renderBookmarks();
+      const bkmHidden = document.getElementById('bookmarksWrap').classList.contains('hidden');
+      state.showWorkspaces = true;
+      state.workspaces = [];
+      renderWorkspaces();
+      const wsEmpty = document.getElementById('wsEmpty').classList.contains('hidden');
+      const wsHead = document.querySelector('#workspacesWrap .workspaces-head .nt-section-label').classList.contains('hidden');
+      state.tasks = [{ id: 'a', title: 'A', done: false }, { id: 'b', title: 'B', done: true }];
+      state.pomoStats = {}; state.newsRead = []; state.workspaces = []; state.showDashboard = true;
+      renderDashboard();
+      const cells = [...document.querySelectorAll('#dashboardRows [data-dash-tool]')].map((b) => ({ tool: b.dataset.dashTool, text: b.textContent.trim() }));
+      const tasksCell = document.querySelector('#dashboardRows [data-dash-tool="tasks"]');
+      if (tasksCell) tasksCell.click();
+      const opened = window.GaidridModals.isOpen('tasksModal');
+      const ct = document.getElementById('closeTasksBtn');
+      if (ct) ct.click();
+      return { bkmHidden, wsEmpty, wsHead, cells, opened };
+    });
+    check('empty sections hide their heading and empty text',
+      homeDefects.bkmHidden && homeDefects.wsEmpty && homeDefects.wsHead, JSON.stringify(homeDefects));
+    check('Today cells are actionable and say what they mean',
+      !homeDefects.cells.some((c) => c.tool === 'pomo')
+        && homeDefects.cells.some((c) => c.tool === 'tasks' && /left/.test(c.text) && !/\d+\/\d+/.test(c.text))
+        && homeDefects.opened,
+      JSON.stringify(homeDefects.cells));
+
+    // Shortcuts drawer: closed means inert, so Tab cannot enter it.
+    check('closed shortcuts drawer is inert', await page.evaluate(() => document.getElementById('appsDrawer').inert === true));
     await page.click('#appsDrawerBtn');
     await page.waitForTimeout(400);
-    check('shortcuts drawer opens', await page.evaluate(() => !document.getElementById('appsDrawer').classList.contains('translate-x-full')));
+    check('shortcuts drawer opens', await page.evaluate(() =>
+      !document.getElementById('appsDrawer').classList.contains('translate-x-full')
+      && document.getElementById('appsDrawer').inert === false));
     await page.click('#closeDrawerBtn');
     await page.waitForTimeout(350);
-    check('shortcuts drawer closes', await page.evaluate(() => document.getElementById('appsDrawer').classList.contains('translate-x-full')));
+    check('shortcuts drawer closes inert', await page.evaluate(() =>
+      document.getElementById('appsDrawer').classList.contains('translate-x-full')
+      && document.getElementById('appsDrawer').inert === true));
 
     // About dialog (including the rights links added in Phase 1).
     await page.click('#infoBtn');

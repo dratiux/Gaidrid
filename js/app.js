@@ -69,15 +69,11 @@ const state = {
             activeTask: null,
             pomoStats: {},
             palettePerm: 'unknown',
+            // Three real defaults; the drawer's editor adds the rest.
             apps: [
                 { id: '1', title: 'YouTube', url: 'https://youtube.com', icon: 'fa-brands fa-youtube', color: 'bg-red-50 text-google-red dark:bg-red-950/40' },
                 { id: '2', title: 'GitHub', url: 'https://github.com', icon: 'fa-brands fa-github', color: 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-100' },
-                { id: '3', title: 'X / Twitter', url: 'https://x.com', icon: 'fa-brands fa-x-twitter', color: 'bg-gray-100 text-gray-900 dark:bg-gray-800 dark:text-gray-100' },
-                { id: '6', title: 'Reddit', url: 'https://reddit.com', icon: 'fa-brands fa-reddit-alien', color: 'bg-orange-50 text-orange-600 dark:bg-orange-950/40' },
-                { id: '8', title: 'Spotify', url: 'https://spotify.com', icon: 'fa-brands fa-spotify', color: 'bg-green-50 text-google-green dark:bg-green-950/40' },
-                { id: '9', title: 'Amazon', url: 'https://amazon.com', icon: 'fa-brands fa-amazon', color: 'bg-yellow-50 text-amber-600 dark:bg-yellow-950/40' },
-                { id: '10', title: 'LinkedIn', url: 'https://linkedin.com', icon: 'fa-brands fa-linkedin-in', color: 'bg-blue-50 text-[#1a73e8] dark:bg-blue-950/40' },
-                { id: '12', title: 'Stack Overflow', url: 'https://stackoverflow.com', icon: 'fa-brands fa-stack-overflow', color: 'bg-orange-50 text-orange-500 dark:bg-orange-950/40' }
+                { id: '3', title: 'X / Twitter', url: 'https://x.com', icon: 'fa-brands fa-x-twitter', color: 'bg-gray-100 text-gray-900 dark:bg-gray-800 dark:text-gray-100' }
             ]
         };
 
@@ -1067,7 +1063,11 @@ const state = {
             if (groups.length) {
                 renderSuggGroups(groups, query);
             } else {
-                renderSuggGroups([{ title: t('sugg_grp_quick'), rows: [rowFromText(query + t('sugg_search_for') + suggEngineName(), query)] }], query);
+                // Nothing worth showing yet. A lone "search what you typed"
+                // row only repeats Enter, so keep the panel closed and let
+                // live suggestions open it if they arrive.
+                suggestionsBox.classList.add('hidden');
+                if (suggestionsList) suggestionsList.innerHTML = '';
             }
             refreshLiveSuggestions(query);
         }
@@ -1125,12 +1125,20 @@ const state = {
             try { return document.documentElement.dir === 'rtl' ? '-translate-x-full' : 'translate-x-full'; } catch (e) { return 'translate-x-full'; }
         }
         function openDrawer() {
-            if (appsDrawer) appsDrawer.classList.remove('translate-x-full', '-translate-x-full');
+            if (appsDrawer) {
+                appsDrawer.classList.remove('translate-x-full', '-translate-x-full');
+                appsDrawer.removeAttribute('inert');
+                appsDrawer.removeAttribute('aria-hidden');
+            }
             if (appsOverlay) appsOverlay.classList.remove('opacity-0', 'pointer-events-none');
         }
 
         function closeDrawer() {
-            if (appsDrawer) appsDrawer.classList.add(drawerHiddenCls());
+            if (appsDrawer) {
+                appsDrawer.classList.add(drawerHiddenCls());
+                appsDrawer.setAttribute('inert', '');
+                appsDrawer.setAttribute('aria-hidden', 'true');
+            }
             if (appsOverlay) appsOverlay.classList.add('opacity-0', 'pointer-events-none');
         }
 
@@ -2198,10 +2206,13 @@ function renderBookmarks() {
     return;
   }
   const paintState = (mode, items) => {
+    // An empty section is not content: keep the heading and "No … yet" off
+    // the page until there is something to show.
+    if (mode === 'empty') { wrap.classList.add('hidden'); return; }
     wrap.classList.remove('hidden');
     if (en) en.classList.toggle('hidden', mode !== 'prompt');
     if (grid) { grid.classList.toggle('hidden', mode !== 'grid'); }
-    if (empty) empty.classList.toggle('hidden', mode !== 'empty');
+    if (empty) empty.classList.add('hidden');
     if (sel) sel.classList.toggle('hidden', mode !== 'grid');
     if (grid && mode === 'grid') {
       grid.innerHTML = items.map((it, i) => bkmTileHTML(it, i)).join('');
@@ -2403,7 +2414,11 @@ function renderWorkspaces() {
     wrap.classList.remove('hidden');
     if (en) en.classList.toggle('hidden', mode !== 'prompt');
     if (list) list.classList.toggle('hidden', mode !== 'list');
-    if (empty) empty.classList.toggle('hidden', mode !== 'empty');
+    // No heading or "No workspaces yet" when empty: the Save button is the
+    // one real action, so the section reads as a single "+" row.
+    const head = wrap.querySelector('.workspaces-head .nt-section-label');
+    if (head) head.classList.toggle('hidden', mode === 'empty');
+    if (empty) empty.classList.add('hidden');
     if (list && mode === 'list') {
       list.innerHTML = workspaces.map((ws) => wsRowCardHTML(ws)).join('');
     }
@@ -2944,22 +2959,39 @@ function renderDashboard() {
     tasks: state.tasks, pomoStats: state.pomoStats,
     newsRead: state.newsRead, workspaces: state.workspaces
   }, pomoDayStr(new Date()));
-  const cell = (label, value) =>
-    '<div class="px-3 py-2 rounded-xl bg-gray-50 dark:bg-white/[0.06] border border-gray-100 dark:border-white/10">'
+  const cell = (tool, label, value) =>
+    '<button type="button" data-dash-tool="' + tool + '" class="text-start px-3 py-2 rounded-xl bg-gray-50 dark:bg-white/[0.06] border border-gray-100 dark:border-white/10 hover:bg-gray-100 dark:hover:bg-white/10 transition-colors">'
     /* min-w-0: grid columns default to a 1fr min-content floor, which lets a
        long label push the whole card past the column (and the 2-col grid
        off the 375px viewport). */
     + '<div class="text-[10px] text-gray-400 truncate min-w-0">' + escHtml(label) + '</div>'
-    + '<div class="text-sm font-semibold text-gray-700 dark:text-gray-200 tabular-nums">' + value + '</div>'
-    + '</div>';
-  box.innerHTML = [
-    cell(t('dash_focus'), s.focusToday),
-    cell(t('dash_tasks'), s.tasksOpen + '/' + (s.tasksOpen + s.tasksDone)),
-    cell(t('dash_news'), s.newsRead),
-    cell(t('dash_workspaces'), s.workspaces)
-  ].join('');
+    + '<div class="text-sm font-semibold text-gray-700 dark:text-gray-200 tabular-nums">' + escHtml(value) + '</div>'
+    + '</button>';
+  const cells = [];
+  // Zero focus minutes are not a stat; hide the cell until there is history.
+  if (s.focusToday > 0) cells.push(cell('pomo', t('dash_focus'), String(s.focusToday)));
+  cells.push(cell('tasks', t('dash_tasks'),
+    s.tasksOpen ? t('dash_tasks_left').replace('{n}', String(s.tasksOpen))
+      : t('dash_tasks_done').replace('{n}', String(s.tasksDone))));
+  if (s.newsRead > 0) cells.push(cell('news', t('dash_news'), String(s.newsRead)));
+  if (s.workspaces > 0) cells.push(cell('workspaces', t('dash_workspaces'), String(s.workspaces)));
+  box.innerHTML = cells.join('');
 }
 (function gaidridDashboard() {
+  const rows = document.getElementById('dashboardRows');
+  if (rows) rows.addEventListener('click', (e) => {
+    const b = e.target && e.target.closest ? e.target.closest('[data-dash-tool]') : null;
+    if (!b) return;
+    const tool = b.getAttribute('data-dash-tool');
+    if (tool === 'workspaces') {
+      const w = document.getElementById('workspacesWrap');
+      if (w) { w.classList.remove('hidden'); w.scrollIntoView({ block: 'center' }); }
+      return;
+    }
+    const id = { pomo: 'pomoBtn', tasks: 'tasksBtn', news: 'newsBtn' }[tool];
+    const target = id ? document.getElementById(id) : null;
+    if (target) target.click();
+  });
   const btn = document.getElementById('showDashBtn');
   if (btn) btn.addEventListener('click', () => {
     state.showDashboard = state.showDashboard !== true;
@@ -3733,7 +3765,7 @@ function paletteActionGroups() {
       ]
     },
     {
-      group: 'workspace', label: t('pal_gr_workspace'), icon: 'fa-solid fa-list-check',
+      group: 'open', label: t('pal_gr_open'), icon: 'fa-solid fa-list-check',
       rows: [
         { kind: 'action', icon: 'fa-solid fa-stopwatch', label: t('pal_act_pomo'), sub: t('pal_sub_pomo'), run: () => clickBtn('pomoBtn') },
         { kind: 'action', icon: 'fa-solid fa-note-sticky', label: t('pal_act_notes'), run: () => clickBtn('notesBtn') },

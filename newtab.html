@@ -100,7 +100,7 @@
 
             <!-- LIVE CLOCK & DATE DISPLAY -->
             <div id="clockBlock" class="of-clock text-center mb-6">
-                <div id="digitalGreeting" class="text-xs sm:text-sm font-medium text-[#1565C0] dark:text-[#8AB4F8] mb-2 transition-all">
+                <div id="digitalGreeting" class="text-xs sm:text-sm font-medium mb-2 transition-all">
                     Good Morning
                 </div>
                 <div id="digitalClock" class="text-[3.5rem] sm:text-[4.5rem] md:text-[5.25rem] font-normal text-[#212832] dark:text-[#EEEEEE] transition-all duration-300">
@@ -245,7 +245,7 @@
 
                         <!-- Mobile submit: next to the text it submits. -->
                         <button type="submit" id="searchSubmitBtn" data-i18n-aria="search_submit" aria-label="Search" class="items-center justify-center rounded-full bg-google-blue text-white hover:bg-blue-600 transition-colors shrink-0">
-                            <i class="fa-solid fa-magnifying-glass text-xs"></i>
+                            <i class="fa-solid fa-arrow-right text-xs rtl:rotate-180"></i>
                         </button>
 
                         <!-- Command palette hint: discoverable, clickable, quiet. -->
@@ -265,8 +265,12 @@
 
             </div>
 
+            <!-- OPEN FIELD widgets: a bounded, fading scroll region that never
+                 crosses the centred search field. -->
+            <div id="ofLower" class="no-scrollbar">
+
             <!-- FIRST RUN: one quiet row of real actions, never a settings trip. -->
-            <div id="firstRunRow" class="hidden flex-wrap items-center justify-center gap-2 mt-3 w-full max-w-2xl">
+            <div id="firstRunRow" class="hidden flex-wrap items-center justify-center gap-2 w-full max-w-2xl">
                 <button type="button" id="frAddShortcuts" class="first-run-action">
                     <i class="fa-solid fa-plus text-[10px]" aria-hidden="true"></i>
                     <span data-i18n="fr_add_shortcuts">Add shortcuts</span>
@@ -280,10 +284,6 @@
                     <span data-i18n="fr_save_tabs">Save these tabs</span>
                 </button>
             </div>
-
-            <!-- OPEN FIELD widgets: a bounded, fading scroll region that never
-                 crosses the centred search field. -->
-            <div id="ofLower" class="no-scrollbar">
 
             <!-- FAVORITE TEAM: next match chip (hidden unless your team plays soon) -->
             <button id="favMatchChip" type="button" class="of-chip hidden mx-auto mt-4 max-w-2xl items-center justify-center gap-2 px-4 py-1.5 rounded-full bg-white/70 dark:bg-white/[0.06] border border-gray-200 dark:border-white/10 text-xs text-gray-600 dark:text-gray-300 hover:border-amber-400/60 transition-all">
@@ -358,7 +358,7 @@
             </button>
 
             <!-- Bottom Right Extension Info Icon -->
-            <button id="infoBtn" class="self-stretch aspect-square rounded-full flex items-center justify-center bg-white/70 dark:bg-white/[0.07] border border-gray-200/50 dark:border-white/10 text-gray-500 hover:text-gray-800 dark:hover:text-white shadow-sm backdrop-blur-md transition-all" data-i18n-title="about_title" title="About Gaidrid">
+            <button id="infoBtn" class="self-stretch aspect-square rounded-full flex items-center justify-center bg-white/70 dark:bg-white/[0.07] border border-gray-200/50 dark:border-white/10 text-gray-500 hover:text-gray-800 dark:hover:text-white shadow-sm backdrop-blur-md transition-all" data-i18n-title="about_title" data-i18n-aria="about_title" title="About Gaidrid">
                 <i class="fa-solid fa-info text-xs"></i>
             </button>
         </footer>
@@ -405,7 +405,7 @@
     <!-- RIGHT SIDE GOOGLE APPS DRAWER SIDEBAR -->
     <div id="appsOverlay" class="fixed inset-0 bg-black/20 dark:bg-black/40 backdrop-blur-xs z-40 opacity-0 pointer-events-none transition-opacity duration-300"></div>
 
-    <aside id="appsDrawer" class="fixed top-0 end-0 bottom-0 w-80 sm:w-96 bg-white/95 dark:bg-[#232c38]/95 border-s border-gray-200/80 dark:border-white/10 shadow-drawer z-50 transform translate-x-full transition-transform duration-300 ease-out flex flex-col justify-between overflow-hidden backdrop-blur-2xl">
+    <aside id="appsDrawer" inert aria-hidden="true" class="fixed top-0 end-0 bottom-0 w-80 sm:w-96 bg-white/95 dark:bg-[#232c38]/95 border-s border-gray-200/80 dark:border-white/10 shadow-drawer z-50 transform translate-x-full transition-transform duration-300 ease-out flex flex-col justify-between overflow-hidden backdrop-blur-2xl">
         <!-- Drawer Header -->
         <div class="p-6 flex items-center justify-between">
             <div class="flex items-center gap-2">
@@ -663,15 +663,15 @@
                         <div class="text-sm font-medium text-gray-700 dark:text-gray-200" data-i18n="accent_title">Accent color</div>
                         <div class="text-xs text-gray-400" data-i18n="accent_desc">Links, toggles and highlights</div>
                     </div>
-                    <div id="accentSwatches" class="flex items-center gap-1.5 shrink-0">
-                        <button type="button" data-accent="blue" data-i18n-aria="accent_blue" aria-label="Blue accent" class="w-5 h-5 rounded-full bg-[#1a73e8] border border-black/10 dark:border-white/20 transition-transform hover:scale-110"></button>
-                        <button type="button" data-accent="teal" data-i18n-aria="accent_teal" aria-label="Teal accent" class="w-5 h-5 rounded-full bg-[#0d9488] border border-black/10 dark:border-white/20 transition-transform hover:scale-110"></button>
-                        <button type="button" data-accent="green" data-i18n-aria="accent_green" aria-label="Green accent" class="w-5 h-5 rounded-full bg-[#16a34a] border border-black/10 dark:border-white/20 transition-transform hover:scale-110"></button>
-                        <button type="button" data-accent="purple" data-i18n-aria="accent_purple" aria-label="Purple accent" class="w-5 h-5 rounded-full bg-[#7c3aed] border border-black/10 dark:border-white/20 transition-transform hover:scale-110"></button>
-                        <button type="button" data-accent="pink" data-i18n-aria="accent_pink" aria-label="Pink accent" class="w-5 h-5 rounded-full bg-[#db2777] border border-black/10 dark:border-white/20 transition-transform hover:scale-110"></button>
-                        <button type="button" data-accent="orange" data-i18n-aria="accent_orange" aria-label="Orange accent" class="w-5 h-5 rounded-full bg-[#ea580c] border border-black/10 dark:border-white/20 transition-transform hover:scale-110"></button>
-                        <button type="button" data-accent="red" data-i18n-aria="accent_red" aria-label="Red accent" class="w-5 h-5 rounded-full bg-[#dc2626] border border-black/10 dark:border-white/20 transition-transform hover:scale-110"></button>
-                        <button type="button" data-accent="navy" data-i18n-aria="accent_navy" aria-label="Navy accent" class="w-5 h-5 rounded-full bg-[#212832] border border-black/10 dark:border-white/20 transition-transform hover:scale-110"></button>
+                    <div id="accentSwatches" class="flex flex-wrap items-center justify-end gap-0 shrink-0 max-w-[55%]">
+                        <button type="button" data-accent="blue" data-i18n-aria="accent_blue" aria-label="Blue accent" class="accent-swatch"><span class="bg-[#1a73e8]"></span></button>
+                        <button type="button" data-accent="teal" data-i18n-aria="accent_teal" aria-label="Teal accent" class="accent-swatch"><span class="bg-[#0d9488]"></span></button>
+                        <button type="button" data-accent="green" data-i18n-aria="accent_green" aria-label="Green accent" class="accent-swatch"><span class="bg-[#16a34a]"></span></button>
+                        <button type="button" data-accent="purple" data-i18n-aria="accent_purple" aria-label="Purple accent" class="accent-swatch"><span class="bg-[#7c3aed]"></span></button>
+                        <button type="button" data-accent="pink" data-i18n-aria="accent_pink" aria-label="Pink accent" class="accent-swatch"><span class="bg-[#db2777]"></span></button>
+                        <button type="button" data-accent="orange" data-i18n-aria="accent_orange" aria-label="Orange accent" class="accent-swatch"><span class="bg-[#ea580c]"></span></button>
+                        <button type="button" data-accent="red" data-i18n-aria="accent_red" aria-label="Red accent" class="accent-swatch"><span class="bg-[#dc2626]"></span></button>
+                        <button type="button" data-accent="navy" data-i18n-aria="accent_navy" aria-label="Navy accent" class="accent-swatch"><span class="bg-[#212832]"></span></button>
                     </div>
                 </div>
 

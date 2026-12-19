@@ -39,3 +39,13 @@ test('first run: permission-backed widgets start off', () => {
 test('first run: dashboard stays opt-in', () => {
   assert.strictEqual(stateDefaults().showDashboard, false);
 });
+
+test('first run: three real shortcuts, not a filled-in demo grid', () => {
+  const apps = stateDefaults().apps;
+  assert.strictEqual(apps.length, 3);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(apps.map((a) => a.title))),
+    ['YouTube', 'GitHub', 'X / Twitter']);
+  for (const filler of ['Amazon', 'LinkedIn', 'Stack Overflow', 'Reddit']) {
+    assert.ok(!apps.some((a) => a.title === filler), filler + ' is filler, not a default');
+  }
+});

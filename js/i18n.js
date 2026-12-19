@@ -16,7 +16,7 @@ en: {
   greet_morning: 'Good Morning', greet_afternoon: 'Good Afternoon', greet_evening: 'Good Evening',
   top_sites: 'Frequently visited', top_sites_enable: 'Enable frequently visited',
   fav_chip_today: 'Today', fav_chip_tomorrow: 'Tomorrow',
-  weather_refresh: 'Click to refresh weather', about_title: 'About Extension',
+  weather_refresh: 'Click to refresh weather', about_title: 'About Gaidrid',
   weather_details: 'Weather details', weather_close: 'Close weather details',
   weather_refresh_now: 'Refresh weather', weather_feels_like: 'Feels like',
   weather_humidity: 'Humidity', weather_high: 'High', weather_low: 'Low',
@@ -133,7 +133,7 @@ en: {
   pal_ph: 'Type a command, or search…', pal_hint: 'Tabs · Bookmarks · Actions · Enter searches',
   pal_actions: 'Actions', pal_tabs: 'Tabs', pal_bookmarks: 'Bookmarks', pal_history: 'History',
   pal_search_for: 'Search {engine} for "{q}"',
-  pal_gr_quick: 'Quick', pal_gr_content: 'Content', pal_gr_workspace: 'Workspace', pal_gr_search: 'Search',
+  pal_gr_quick: 'Quick', pal_gr_content: 'Content', pal_gr_open: 'Open', pal_gr_search: 'Search',
   pal_sub_settings: 'Appearance, layout, engines, privacy',
   pal_sub_theme: 'Light / Dark / Auto',
   pal_sub_sports: 'Scores, tables, fixtures',
@@ -213,6 +213,7 @@ en: {
   ws_rename: 'Rename workspace',
   dash_title: 'Today', dash_sett_title: 'Daily dashboard', dash_sett_desc: 'A summary of today, from data already on this device',
   dash_focus: 'Focus', dash_tasks: 'Tasks', dash_news: 'News read', dash_workspaces: 'Workspaces',
+  dash_tasks_left: '{n} tasks left', dash_tasks_done: '{n} done',
 },
 ar: {
   nav_settings: 'الإعدادات', nav_sports: 'الرياضة', nav_news: 'الأخبار',
@@ -228,7 +229,7 @@ ar: {
   greet_morning: 'صباح الخير', greet_afternoon: 'مساء الخير', greet_evening: 'مساء الخير',
   top_sites: 'الأكثر زيارة', top_sites_enable: 'تفعيل الأكثر زيارة',
   fav_chip_today: 'اليوم', fav_chip_tomorrow: 'غداً',
-  weather_refresh: 'اضغط لتحديث الطقس', about_title: 'عن الإضافة',
+  weather_refresh: 'اضغط لتحديث الطقس', about_title: 'حول Gaidrid',
   weather_details: 'تفاصيل الطقس', weather_close: 'إغلاق تفاصيل الطقس',
   weather_refresh_now: 'تحديث الطقس', weather_feels_like: 'يبدو كـ',
   weather_humidity: 'الرطوبة', weather_high: 'العظمى', weather_low: 'الصغرى',
@@ -346,7 +347,7 @@ ar: {
   pal_ph: 'اكتب أمراً أو ابحث...', pal_hint: 'تبويبات · إشارات · أوامر · Enter يبحث',
   pal_actions: 'أوامر', pal_tabs: 'تبويبات', pal_bookmarks: 'إشارات مرجعية', pal_history: 'السجل',
   pal_search_for: 'ابحث في {engine} عن "{q}"',
-  pal_gr_quick: 'سريع', pal_gr_content: 'المحتوى', pal_gr_workspace: 'المساحة', pal_gr_search: 'البحث',
+  pal_gr_quick: 'سريع', pal_gr_content: 'المحتوى', pal_gr_open: 'فتح', pal_gr_search: 'البحث',
   pal_sub_settings: 'المظهر، التصميم، محركات البحث، الخصوصية',
   pal_sub_theme: 'فاتح / داكن / تلقائي',
   pal_sub_sports: 'نتائج، جداول، مباريات',
@@ -426,6 +427,7 @@ ar: {
   ws_rename: 'إعادة تسمية مساحة العمل',
   dash_title: 'اليوم', dash_sett_title: 'لوحة اليوم', dash_sett_desc: 'ملخص لليوم من بيانات مخزنة على هذا الجهاز',
   dash_focus: 'التركيز', dash_tasks: 'المهام', dash_news: 'أخبار مقروءة', dash_workspaces: 'مساحات العمل',
+  dash_tasks_left: 'بقيت {n} مهام', dash_tasks_done: 'أُنجز {n}',
 }};
 
 function gaidridLang() {

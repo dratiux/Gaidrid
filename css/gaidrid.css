@@ -623,6 +623,37 @@ html.theme-swap body * {
   background: rgb(var(--accent-rgb) / 0.12);
   color: rgb(var(--accent-rgb));
 }
+
+/* Touch targets: the visual stays small, the hit area is 44px. */
+button[id^="close"] {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+}
+#newsMarkRead {
+  min-height: 2.75rem;
+  padding-inline: 0.5rem;
+}
+#infoBtn {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+}
+.accent-swatch {
+  width: 2.75rem;
+  height: 2.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  transition: transform var(--nt-duration) var(--nt-ease);
+}
+.accent-swatch:hover { transform: scale(1.08); }
+.accent-swatch > span {
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+}
+.dark .accent-swatch > span { border-color: rgba(255, 255, 255, 0.2); }
 .nav-dock-item {
   min-width: 2.75rem;
   min-height: 2.75rem;
@@ -930,10 +961,12 @@ html.theme-swap body * {
 #digitalGreeting {
   font-weight: 500;
   letter-spacing: 0.01em;
-  color: rgb(var(--accent-rgb));
+  /* Accent hue, darkened enough that every accent reaches 4.5:1 on the
+     light backdrop. The dark rule mixes toward white instead. */
+  color: color-mix(in srgb, rgb(var(--accent-rgb)) 60%, #0f172a);
 }
 .dark #digitalGreeting {
-  color: color-mix(in srgb, rgb(var(--accent-rgb)) 72%, white);
+  color: color-mix(in srgb, rgb(var(--accent-rgb)) 65%, white);
 }
 #digitalDate {
   color: var(--nt-text-muted);
@@ -1816,6 +1849,12 @@ header button,
 #weatherIcon,
 #weatherPanelIcon {
   color: rgb(var(--accent-rgb));
+}
+#weatherWidget.weather-trigger-error #weatherIcon {
+  color: #b45309;
+}
+.dark #weatherWidget.weather-trigger-error #weatherIcon {
+  color: #fbbf24;
 }
 
 /* Touch screens have no hover. Each reel is still a compact chip, but without
