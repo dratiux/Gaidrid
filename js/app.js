@@ -240,8 +240,11 @@ const state = {
             const isDaytime = state.isDay === 1;
             const info = entry[isDaytime ? 'day' : 'night'] || entry.day || { label: 'Clear', icon: 'fa-sun', color: 'text-amber-400' };
             // Never show a condition icon when data is absent, loading or failed.
+            // Failure is its own state (bolt cloud, amber), not a cloudy day.
+            const failed = state.wxStatus === 'error' || state.wxStatus === 'unavailable';
             const neutral = state.wxStatus === 'loading'
                 ? { icon: 'fa-circle-notch animate-spin', color: 'text-gray-400' }
+                : failed ? { icon: 'fa-cloud-bolt', color: 'text-amber-500' }
                 : { icon: 'fa-cloud', color: 'text-gray-400' };
             const view = ready ? info : neutral;
             const label = ready ? wxLabel(info.label) : '';
@@ -249,6 +252,18 @@ const state = {
 
             const conditionEl = document.getElementById('weatherCondition');
             if (conditionEl) conditionEl.textContent = label;
+
+            // Temperature is readable without opening the panel.
+            const compact = document.getElementById('weatherTempCompact');
+            if (compact) {
+                compact.textContent = ready ? temp : '';
+                compact.classList.toggle('hidden', !ready);
+            }
+            const trigger = document.getElementById('weatherWidget');
+            if (trigger) {
+                trigger.setAttribute('data-weather-status', state.wxStatus);
+                trigger.classList.toggle('weather-trigger-error', failed);
+            }
 
             if (typeof GaidridWeatherPanel !== 'undefined') {
                 GaidridWeatherPanel.render({

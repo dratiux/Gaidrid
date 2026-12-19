@@ -145,6 +145,14 @@ const rect = (page, sel) => page.evaluate((s) => {
         assert.ok(Math.abs(p.w - w) < 2, 'mobile sheet not full width');
       }
     });
+    await check(`weather ${w}x${h}: pill shows the temperature without a click`, async () => {
+      const p = await page.evaluate(() => ({
+        temp: (document.getElementById('weatherTempCompact') || {}).textContent || '',
+        status: document.getElementById('weatherWidget').getAttribute('data-weather-status')
+      }));
+      assert.strictEqual(p.status, 'ready', 'ready state is exposed on the trigger');
+      assert.match(p.temp, /28/, 'temperature text next to the icon');
+    });
     await check(`weather ${w}x${h}: Escape closes and restores focus`, async () => {
       await page.keyboard.press('Escape');
       assert.equal(await page.isVisible('#weatherPanel'), false);
@@ -281,6 +289,18 @@ const rect = (page, sel) => page.evaluate((s) => {
       assert.equal(s.condition, '');
       assert.ok(s.icon.includes('fa-cloud') && !s.icon.includes('fa-sun'));
       assert.equal(s.detailsHidden, true);
+    });
+    await check('error state: pill has no temperature and a distinct failure look', async () => {
+      const p = await page.evaluate(() => ({
+        temp: (document.getElementById('weatherTempCompact') || {}).textContent || '',
+        status: document.getElementById('weatherWidget').getAttribute('data-weather-status'),
+        icon: document.getElementById('weatherIcon').className,
+        panelStatus: document.getElementById('weatherStatus').textContent
+      }));
+      assert.strictEqual(p.temp, '', 'no stale temperature');
+      assert.strictEqual(p.status, 'error');
+      assert.ok(p.icon.includes('fa-cloud-bolt'), 'failure icon differs from a cloudy day: ' + p.icon);
+      assert.match(p.panelStatus, /retry/i, 'panel says how to recover');
     });
     await context.close();
   }

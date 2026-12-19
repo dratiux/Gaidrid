@@ -41,7 +41,8 @@
     if (panelIcon) panelIcon.className = 'fa-solid ' + iconClass;
 
     if (tempEl) tempEl.textContent = ready ? (v.temp || '—') : '—';
-    if (conditionEl && ready) conditionEl.textContent = v.condition || '';
+    // Clear a stale condition when a later fetch fails.
+    if (conditionEl) conditionEl.textContent = ready ? (v.condition || '') : '';
     if (locationEl && v.location) locationEl.textContent = v.location;
 
     if (detailsEl) detailsEl.hidden = !ready;
