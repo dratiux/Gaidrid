@@ -158,10 +158,10 @@ textarea::selection {
   font-size: 0.72rem;
   font-weight: 600;
   letter-spacing: 0.02em;
-  color: #9ca3af;
+  color: #5b6470;
 }
 .dark .pal-group-h {
-  color: rgba(255, 255, 255, 0.4);
+  color: rgba(255, 255, 255, 0.66);
 }
 .pal-group-h i {
   font-size: 0.72rem;
@@ -222,13 +222,13 @@ textarea::selection {
 .pal-sub {
   display: block;
   font-size: 0.625rem;
-  color: #9ca3af;
+  color: #5b6470;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .dark .pal-sub {
-  color: rgba(255, 255, 255, 0.4);
+  color: rgba(255, 255, 255, 0.66);
 }
 
 /* Exception: background engine watermark is always flat gray, inverted in dark
@@ -796,6 +796,7 @@ button[id^="close"] {
   padding: 0.5rem 0.75rem;
   border-radius: 0.625rem;
   font-size: 0.8125rem;
+  text-align: start;
 }
 .nav-overflow-menu .nav-secondary-item > i {
   width: 1rem;
@@ -816,14 +817,16 @@ button[id^="close"] {
    One panel everywhere: a floating popover on tablet/desktop, a bottom sheet
    on small screens. Surfaces, radii and shadows match the existing chrome. */
 .weather-trigger {
+  width: auto;
   min-width: 2.75rem;
   min-height: 2.75rem;
-  padding: 0.5rem;
+  padding: 0 10px;
+  gap: 6px;
   line-height: 1;
 }
 .weather-trigger[hidden] { display: none; }
 .weather-temp-compact {
-  margin-inline-start: 0.375rem;
+  margin-inline-start: 0;
   font-size: 0.6875rem;
   font-weight: 600;
   letter-spacing: 0.01em;
@@ -1348,10 +1351,20 @@ header button,
 #navOverflowWrap button {
   border-radius: 12px;
 }
-#weatherWidget,
+#weatherWidget {
+  width: auto;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 10px;
+  gap: 6px;
+  border-radius: 9999px;
+  border: 1px solid var(--nt-border);
+  box-shadow: none;
+  backdrop-filter: none;
+}
 #infoBtn {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border-radius: 9999px;
   border: 1px solid var(--nt-border);
   box-shadow: none;

@@ -76,6 +76,33 @@ const check = (name, ok, detail) => {
       .every((s) => !!document.querySelector(s))));
     check('no failed extension resources', failedExtensionResources.length === 0, failedExtensionResources.join(' | '));
 
+    // Resolve any computed colour form Chromium emits (rgb, color(srgb),
+    // oklab/oklch) to 0-255 sRGB for contrast assertions.
+    await page.evaluate(() => {
+      const oklab = (L, a, b) => {
+        const l_ = L + 0.3963377774 * a + 0.2158037573 * b;
+        const m_ = L - 0.1055613458 * a - 0.0638541728 * b;
+        const s_ = L - 0.0894841775 * a - 1.2914855480 * b;
+        const l = l_ ** 3, m = m_ ** 3, s = s_ ** 3;
+        const lin = [
+          4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+          -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+          -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s
+        ];
+        return lin.map((c) => {
+          c = Math.max(0, Math.min(1, c));
+          return 255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055);
+        });
+      };
+      window.__toRgb = (str) => {
+        const n = (String(str).match(/-?\d*\.?\d+(?:e[-+]?\d+)?/gi) || []).map(Number);
+        if (/^oklab/i.test(str)) return oklab(n[0], n[1], n[2]);
+        if (/^oklch/i.test(str)) { const r = n[2] * Math.PI / 180; return oklab(n[0], n[1] * Math.cos(r), n[1] * Math.sin(r)); }
+        if (/^color\(srgb/i.test(str)) return n.slice(0, 3).map((v) => Math.max(0, Math.min(255, v * 255)));
+        return n.slice(0, 3).map((v) => Math.max(0, Math.min(255, v)));
+      };
+    });
+
     // Computed contrast, every accent, both themes (the HTML class is not proof).
     const greetingContrast = await page.evaluate(() => {
       const rgb = (s) => {
@@ -112,6 +139,27 @@ const check = (name, ok, detail) => {
       return (b.getAttribute('title') || '').includes('Gaidrid') && (b.getAttribute('aria-label') || '').includes('Gaidrid');
     }));
 
+    await page.click('#navOverflowBtn');
+    const toolRows = await page.evaluate(() => [...document.querySelectorAll('#navOverflowMenu .nav-secondary-item')].map((el) => {
+      const label = el.querySelector('.nav-menu-label');
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      return {
+        h: el.getBoundingClientRect().height,
+        align: getComputedStyle(el).textAlign,
+        textStart: Math.round(range.getBoundingClientRect().left)
+      };
+    }));
+    check('tools rows share one left edge and a 44px height',
+      toolRows.length === 6 && toolRows.every((r) => r.align === 'start' && r.h >= 44)
+        && new Set(toolRows.map((r) => r.textStart)).size === 1,
+      JSON.stringify(toolRows));
+    await page.keyboard.press('Escape');
+
+    check('shortcut drawer closed means inert', await page.evaluate(() => document.getElementById('appsDrawer').inert === true));
+    check('engine reel spells DuckDuckGo', await page.evaluate(() =>
+      (document.querySelector('#engineReel [data-engine="duckduckgo"]') || {}).textContent.trim() === 'DuckDuckGo'));
+
     // Command palette: the pill advertises the shortcut and onboarding
     // mentions it, so a new user can discover it without being told.
     const paletteHint = await page.evaluate(() => {
@@ -136,6 +184,41 @@ const check = (name, ok, detail) => {
       paletteGroups.base.includes('Open') && !paletteGroups.base.includes('Workspace')
         && paletteGroups.query[paletteGroups.query.length - 1] === 'Search',
       JSON.stringify(paletteGroups));
+    const paletteMetrics = await page.evaluate(async () => {
+      await renderPalette('');
+      await new Promise((r) => setTimeout(r, 50));
+      const prev = state.themeMode;
+      state.themeMode = 'light';
+      applyTheme();
+      const rgb = (s) => (s.match(/-?\d*\.?\d+/g) || []).map(Number).slice(0, 3);
+      const ch = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+      const lum = (c) => 0.2126 * ch(c[0]) + 0.7152 * ch(c[1]) + 0.0722 * ch(c[2]);
+      const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+      const input = document.getElementById('paletteInput');
+      const list = document.getElementById('paletteList');
+      const card = document.querySelector('#paletteModal > div');
+      const bg = rgb(getComputedStyle(card).backgroundColor);
+      const sub = document.querySelector('.pal-sub');
+      const head = document.querySelector('.pal-group-h');
+      const out = {
+        inputW: input.getBoundingClientRect().width,
+        listW: list.getBoundingClientRect().width,
+        padBottom: parseFloat(getComputedStyle(list).paddingBottom),
+        subColor: getComputedStyle(sub).color,
+        subRatio: Math.round(ratio(rgb(getComputedStyle(sub).color), bg) * 100) / 100,
+        headColor: getComputedStyle(head).color,
+        headRatio: Math.round(ratio(rgb(getComputedStyle(head).color), bg) * 100) / 100
+      };
+      state.themeMode = prev;
+      applyTheme();
+      return out;
+    });
+    check('palette list matches the input width and ends with 8px padding',
+      Math.abs(paletteMetrics.listW - paletteMetrics.inputW) < 0.5 && Math.abs(paletteMetrics.padBottom - 8) < 0.5,
+      JSON.stringify({ input: paletteMetrics.inputW, list: paletteMetrics.listW, pad: paletteMetrics.padBottom }));
+    check('palette secondary text reaches 4.5:1',
+      paletteMetrics.subRatio >= 4.5 && paletteMetrics.headRatio >= 4.5,
+      JSON.stringify({ sub: paletteMetrics.subColor, subRatio: paletteMetrics.subRatio, head: paletteMetrics.headColor, headRatio: paletteMetrics.headRatio }));
     await page.keyboard.press('Escape');
 
     // First run: permission-backed widgets are off, so no dashed placeholder

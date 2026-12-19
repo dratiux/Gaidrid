@@ -352,7 +352,7 @@ const rect = (page, sel) => page.evaluate((s) => {
   }
   {
     const { context, page } = await openPage(browser, port, 375, 812, 'error');
-    await page.waitForFunction(() => document.getElementById('weatherStatus')?.textContent.includes('unavailable'));
+    await page.waitForFunction(() => document.getElementById('weatherStatus')?.textContent.includes("Couldn't load weather"));
     await check('error state: explicit message, no stale condition icon', async () => {
       await page.click('#weatherWidget');
       const s = await page.evaluate(() => ({
@@ -360,25 +360,31 @@ const rect = (page, sel) => page.evaluate((s) => {
         temp: document.getElementById('weatherTemp').textContent,
         condition: document.getElementById('weatherCondition').textContent,
         icon: document.getElementById('weatherIcon').className,
-        detailsHidden: document.getElementById('weatherDetails').hidden
+        detailsHidden: document.getElementById('weatherDetails').hidden,
+        dashes: [...document.querySelectorAll('#weatherDetails strong')].map((el) => el.textContent),
+        retry: (document.querySelector('#weatherRefreshBtn span') || {}).textContent || '',
+        height: document.getElementById('weatherPanel').getBoundingClientRect().height
       }));
-      assert.match(s.status, /unavailable/);
-      assert.equal(s.temp, '—');
+      assert.match(s.status, /Couldn't load weather/);
+      assert.equal(s.temp, '');
       assert.equal(s.condition, '');
       assert.ok(s.icon.includes('fa-cloud') && !s.icon.includes('fa-sun'));
-      assert.equal(s.detailsHidden, true);
+      assert.equal(s.detailsHidden, false, 'details stay for a stable height');
+      assert.ok(s.dashes.length && s.dashes.every((v) => v === '—'));
+      assert.match(s.retry, /Retry/);
+      assert.ok(s.height > 350, 'panel does not collapse on failure (' + s.height + 'px)');
     });
     await check('error state: pill has no temperature and a distinct failure look', async () => {
       const p = await page.evaluate(() => ({
         temp: (document.getElementById('weatherTempCompact') || {}).textContent || '',
         status: document.getElementById('weatherWidget').getAttribute('data-weather-status'),
         icon: document.getElementById('weatherIcon').className,
-        panelStatus: document.getElementById('weatherStatus').textContent
+        retry: (document.querySelector('#weatherRefreshBtn span') || {}).textContent || ''
       }));
       assert.strictEqual(p.temp, '', 'no stale temperature');
       assert.strictEqual(p.status, 'error');
       assert.ok(p.icon.includes('fa-cloud-bolt'), 'failure icon differs from a cloudy day: ' + p.icon);
-      assert.match(p.panelStatus, /retry/i, 'panel says how to recover');
+      assert.match(p.retry, /Retry/i, 'refresh action is relabelled Retry');
     });
     await context.close();
   }

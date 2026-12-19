@@ -40,17 +40,18 @@
     // Panel hero icon uses the same state, never a second data source.
     if (panelIcon) panelIcon.className = 'fa-solid ' + iconClass;
 
-    if (tempEl) tempEl.textContent = ready ? (v.temp || '—') : '—';
+    const failed = status === 'error' || status === 'unavailable';
+    if (tempEl) tempEl.textContent = ready ? (v.temp || '—') : (status === 'loading' ? '—' : '');
     // Clear a stale condition when a later fetch fails.
     if (conditionEl) conditionEl.textContent = ready ? (v.condition || '') : '';
     if (locationEl && v.location) locationEl.textContent = v.location;
 
-    if (detailsEl) detailsEl.hidden = !ready;
-    if (ready && v.details) {
-      Object.keys(fields).forEach((key) => {
-        if (fields[key]) fields[key].textContent = v.details[key] || '—';
-      });
-    }
+    // A failed fetch keeps the detail grid (with dashes) so the panel does not
+    // collapse to a fraction of its height.
+    if (detailsEl) detailsEl.hidden = !(ready || failed);
+    Object.keys(fields).forEach((key) => {
+      if (fields[key] && (ready ? v.details : failed)) fields[key].textContent = ready ? ((v.details || {})[key] || '—') : '—';
+    });
 
     const messages = {
       loading: text('weather_loading'),
@@ -61,8 +62,10 @@
     if (statusEl) {
       statusEl.textContent = message;
       statusEl.hidden = !message;
-      statusEl.classList.toggle('weather-status-error', status === 'error' || status === 'unavailable');
+      statusEl.classList.toggle('weather-status-error', failed);
     }
+    const retryLabel = refreshBtn ? refreshBtn.querySelector('span') : null;
+    if (retryLabel) retryLabel.textContent = failed ? text('weather_retry') : text('weather_refresh_now');
     if (trigger) {
       const label = ready && v.condition && v.temp
         ? v.condition + ', ' + v.temp + ' — ' + text('weather_details')
