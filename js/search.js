@@ -83,6 +83,18 @@ function suggestUrl(engine, q) {
     return null;
 }
 
+// Exact host-permission pattern needed by a live-suggestion feed. Derived
+// from the endpoint itself so a new engine can never get a stale origin.
+// null = no live suggestions for this engine.
+function suggestOrigin(engine) {
+    const probe = suggestUrl(engine, 'q');
+    if (!probe) return null;
+    try {
+        const u = new URL(probe);
+        return u.protocol === 'https:' ? u.origin + '/*' : null;
+    } catch (e) { return null; }
+}
+
 // Parse a live-suggestion feed payload into plain strings (best-effort per engine).
 function parseSuggest(engine, data) {
     try {

@@ -800,7 +800,12 @@ const state = {
                 return;
             }
             if (suggDebounce) clearTimeout(suggDebounce);
-            suggDebounce = setTimeout(function () { suggDebounce = null; showSuggestions(val); }, 150);
+            const engine = state.searchEngine;
+            withSuggestPermission(engine, function (ok) {
+                if (!ok) { suggestPermissionDenied(engine); return; }
+                if (!val.length || searchInput.value !== val) return;
+                suggDebounce = setTimeout(function () { suggDebounce = null; showSuggestions(val); }, 150);
+            });
         });
 
         clearSearchBtn.addEventListener('click', () => {
@@ -813,6 +818,48 @@ const state = {
         let suggActive = -1;
         let suggSeq = 0;
         let suggCtl = null;
+
+        // Live suggestions are cross-origin, so each engine's suggest host is
+        // an optional host permission. It is requested on first use from the
+        // input handler (a user gesture) and never widened to all sites.
+        // Cache per engine: pending requests share one prompt.
+        const suggPerm = Object.create(null);      // engine -> 'pending' | 'granted' | 'denied'
+        const suggPermWait = Object.create(null);  // engine -> queued callbacks
+        const suggPermNotified = Object.create(null);
+        function withSuggestPermission(engine, cb) {
+            const origin = typeof suggestOrigin === 'function' ? suggestOrigin(engine) : null;
+            if (!origin || typeof chrome === 'undefined' || !chrome.permissions || !chrome.permissions.request) {
+                cb(true);
+                return;
+            }
+            const cur = suggPerm[engine];
+            if (cur === 'granted') { cb(true); return; }
+            if (cur === 'denied') { cb(false); return; }
+            if (cur === 'pending') {
+                (suggPermWait[engine] = suggPermWait[engine] || []).push(cb);
+                return;
+            }
+            suggPerm[engine] = 'pending';
+            suggPermWait[engine] = [cb];
+            const settle = function (ok) {
+                suggPerm[engine] = ok ? 'granted' : 'denied';
+                const wait = suggPermWait[engine] || [];
+                suggPermWait[engine] = [];
+                wait.forEach(function (fn) { try { fn(ok); } catch (e) {} });
+            };
+            try {
+                chrome.permissions.request({ origins: [origin] }, function (granted) {
+                    const err = chrome.runtime && chrome.runtime.lastError;
+                    settle(!!granted && !err);
+                });
+            } catch (e) { settle(false); }
+        }
+        function suggestPermissionDenied(engine) {
+            suggestionsBox.classList.add('hidden');
+            if (suggPermNotified[engine]) return;
+            suggPermNotified[engine] = true;
+            if (typeof wsNotify === 'function') wsNotify(t('sugg_perm_denied'));
+        }
 
         // Mouse takes over from keyboard: avoids two highlighted rows at once.
         if (suggestionsList) suggestionsList.addEventListener('mousemove', () => {
@@ -1014,6 +1061,7 @@ const state = {
         async function refreshLiveSuggestions(query) {
             const url = suggestUrl(state.searchEngine, query);
             if (!url) return;
+            if (suggPerm[state.searchEngine] === 'denied') return;
             const seq = ++suggSeq;
             if (suggCtl) suggCtl.abort();
             suggCtl = new AbortController();

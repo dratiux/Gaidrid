@@ -76,6 +76,41 @@ const check = (name, ok, detail) => {
       .every((s) => !!document.querySelector(s))));
     check('no failed extension resources', failedExtensionResources.length === 0, failedExtensionResources.join(' | '));
 
+    // Live suggestions: first use asks only for the selected engine's origin.
+    await page.route('https://suggestqueries.google.com/**', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(['cat', ['cats', 'cat pictures']]) }));
+    const permPatch = await page.evaluate(() => {
+      window.__permCalls = [];
+      try {
+        chrome.permissions.request = (o, cb) => { window.__permCalls.push(o); cb(true); };
+        return true;
+      } catch (e) { return false; }
+    });
+    check('permission stub installs', permPatch);
+    await page.fill('#searchInput', 'cat');
+    await page.waitForTimeout(500);
+    check('suggestions request only the engine origin', await page.evaluate(() => {
+      const c = window.__permCalls;
+      return c.length === 1 && c[0].origins && c[0].origins.length === 1 && c[0].origins[0] === 'https://suggestqueries.google.com/*';
+    }), JSON.stringify(await page.evaluate(() => window.__permCalls)));
+    check('live suggestions render', await page.evaluate(() =>
+      [...document.querySelectorAll('#suggestionsList .suggestion-item')].some((el) => /cats/.test(el.textContent))));
+    // Declining hides the panel and explains why instead of leaving a dead row.
+    await page.evaluate(() => {
+      window.__permCalls = [];
+      chrome.permissions.request = (o, cb) => { window.__permCalls.push(o); cb(false); };
+      state.searchEngine = 'bing';
+      document.getElementById('searchInput').value = '';
+      document.getElementById('suggestionsBox').classList.add('hidden');
+    });
+    await page.fill('#searchInput', 'dog');
+    await page.waitForTimeout(500);
+    check('declined suggestions hide the panel', await page.evaluate(() =>
+      document.getElementById('suggestionsBox').classList.contains('hidden')));
+    check('declined suggestions explain why', await page.evaluate(() =>
+      (document.getElementById('wsToast').textContent || '').trim().length > 0));
+    await page.fill('#searchInput', '');
+
     // Settings modal + theme switching.
     await page.click('#settingsBtn');
     await page.waitForTimeout(400);
