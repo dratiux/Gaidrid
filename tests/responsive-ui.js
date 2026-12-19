@@ -9,7 +9,7 @@ const { chromium } = require('playwright-core');
 
 const ROOT = path.resolve(__dirname, '..');
 const VIEWPORTS = [
-  [280, 653], [320, 640], [375, 812], [430, 932], [768, 1024],
+  [280, 653], [320, 640], [375, 812], [390, 844], [430, 932], [768, 1024],
   [1024, 768], [1280, 800], [1440, 900], [1920, 1080], [2560, 1440]
 ];
 const MID = [340, 350, 360, 364, 370, 390];
@@ -146,6 +146,31 @@ const rect = (page, sel) => page.evaluate((s) => {
         assert.ok(Math.abs(p.w - w) < 2, 'mobile sheet not full width');
       }
     });
+    if (w <= 390) {
+      await check(`search ${w}px: one row with submit beside the text`, async () => {
+        const m = await page.evaluate(() => {
+          const shell = document.querySelector('.nt-search-shell');
+          const input = document.getElementById('searchInput');
+          const submit = document.getElementById('searchSubmitBtn');
+          const kids = [...shell.children].filter((el) => {
+            const s = getComputedStyle(el);
+            return s.display !== 'none' && el.getClientRects().length;
+          });
+          const ir = input.getBoundingClientRect();
+          const sr = submit.getBoundingClientRect();
+          return {
+            shellH: shell.getBoundingClientRect().height,
+            tops: kids.map((el) => Math.round(el.getBoundingClientRect().top)),
+            gap: sr.left - ir.right,
+            submitShown: sr.width > 0
+          };
+        });
+        assert.ok(m.submitShown, 'submit button is visible');
+        assert.ok(m.shellH <= 62, 'search stays one row (' + m.shellH + 'px)');
+        assert.ok(Math.max(...m.tops) - Math.min(...m.tops) <= 2, 'search children share one row: ' + m.tops);
+        assert.ok(m.gap >= -2 && m.gap <= 16, 'submit sits beside the input, gap ' + m.gap);
+      });
+    }
     await check(`weather ${w}x${h}: pill shows the temperature without a click`, async () => {
       const p = await page.evaluate(() => ({
         temp: (document.getElementById('weatherTempCompact') || {}).textContent || '',
