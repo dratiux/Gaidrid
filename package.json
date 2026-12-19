@@ -12,7 +12,7 @@
     "check:audit": "node tests/audit.js",
     "check:logic": "node tests/logic-check.js",
     "check:validate": "node tests/validate-local.js",
-    "test:unit": "node --test tests/unit",
+    "test:unit": "node tests/unit-runner.js",
     "test:responsive": "node tests/responsive-ui.js",
     "test:browser": "node tests/browser-smoke.js",
     "test:onboarding": "node tests/onboarding-persistence.js",

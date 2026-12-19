@@ -9,11 +9,17 @@ jobs:
   build:
     # bsdtar on macOS supports `tar -a` (same as Windows); GNU tar on Ubuntu does not.
     runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The unit command must work on the oldest supported CI Node and on
+        # current Node: a directory argument is rejected on 22/24.
+        node-version: [20, 22]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: ${{ matrix.node-version }}
           cache: npm
       - run: npm ci
       # Full local suite: syntax over all of js/, shipped-boundary validation,
