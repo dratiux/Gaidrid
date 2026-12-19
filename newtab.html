@@ -39,57 +39,55 @@
          compute overflow-y to auto and make this whole wrapper a scroller,
          letting content ride over the fixed side dock on narrow screens. -->
     <div class="flex flex-col h-screen justify-between p-6 relative z-10">
-        <!-- TOP NAVIGATION HEADER -->
-        <header class="flex items-center justify-end w-full relative z-20 shrink-0">
-            <div class="flex items-center gap-3">
-                <!-- Apps Grid Drawer Button -->
-                <button id="appsDrawerBtn" data-i18n-aria="drawer_title" data-i18n-title="drawer_title" class="w-9 h-9 flex items-center justify-center text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white rounded-full hover:bg-gray-200/60 dark:hover:bg-gray-800 transition-all" title="Shortcuts">
-                    <i class="fa-solid fa-grip text-base"></i>
-                </button>
-            </div>
-        </header>
+        <!-- TOP NAVIGATION HEADER (spacer: the dock itself is fixed) -->
+        <header class="w-full relative z-20 shrink-0 h-9"></header>
 
-        <!-- SIDE DOCK (fixed top edge). Settings stays primary; the supporting
-             tools below are relocated as a group into the overflow menu when
-             the dock cannot fit beside the shortcuts button. -->
+        <!-- SIDE DOCK (fixed top edge). Three labelled controls only:
+             Settings, Shortcuts and Tools. The supporting tools live in the
+             labelled Tools menu at every width, so nothing depends on hover. -->
         <div id="navDock" class="fixed start-6 top-6 z-20 flex items-center gap-1">
-            <button type="button" id="settingsBtn" data-i18n-aria="nav_settings" data-i18n-title="nav_settings" class="w-9 h-9 rounded-full flex items-center justify-center text-gray-500 hover:text-gray-800 dark:text-gray-300 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-all" title="Settings">
+            <button type="button" id="settingsBtn" data-i18n-aria="nav_settings" data-i18n-title="nav_settings" class="nav-dock-item" title="Settings">
                 <i class="fa-solid fa-gear text-base"></i>
+                <span class="nav-dock-label" data-i18n="nav_settings">Settings</span>
             </button>
-            <div class="w-px h-5 bg-gray-300 dark:bg-white/15" aria-hidden="true"></div>
-            <div id="navSecondary" class="flex items-center gap-1">
-                <button type="button" id="sportsBtn" data-nav-secondary data-i18n-aria="nav_sports" data-i18n-title="nav_sports" class="nav-secondary-item w-9 h-9 relative rounded-full flex items-center justify-center text-gray-500 hover:text-gray-800 dark:text-gray-300 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-all" title="Sports scores">
+            <button id="appsDrawerBtn" data-i18n-aria="drawer_title" data-i18n-title="drawer_title" class="nav-dock-item" title="Shortcuts">
+                <i class="fa-solid fa-grip text-base"></i>
+                <span class="nav-dock-label" data-i18n="drawer_title">Shortcuts</span>
+            </button>
+            <div id="navSecondary" class="hidden">
+                <button type="button" id="sportsBtn" data-nav-secondary data-i18n-aria="nav_sports" data-i18n-title="nav_sports" class="nav-secondary-item" title="Sports scores">
                     <i class="fa-solid fa-trophy text-base"></i>
                     <span class="nav-menu-label" data-i18n="nav_sports">Sports scores</span>
                     <span id="sportsLiveBadge" class="hidden absolute top-0 end-0 min-w-4 h-4 px-0.5 rounded-full bg-red-500 text-white text-[10px] font-bold items-center justify-center leading-4"></span>
                 </button>
-                <button type="button" id="newsBtn" data-nav-secondary data-i18n-aria="nav_news" data-i18n-title="nav_news" class="nav-secondary-item w-9 h-9 relative rounded-full flex items-center justify-center text-gray-500 hover:text-gray-800 dark:text-gray-300 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-all" title="News / RSS">
+                <button type="button" id="newsBtn" data-nav-secondary data-i18n-aria="nav_news" data-i18n-title="nav_news" class="nav-secondary-item" title="News / RSS">
                     <i class="fa-solid fa-newspaper text-base"></i>
                     <span class="nav-menu-label" data-i18n="nav_news">News / RSS</span>
                     <span id="newsLiveBadge" class="hidden absolute top-0 end-0 min-w-4 h-4 px-0.5 rounded-full bg-red-500 text-white text-[10px] font-bold items-center justify-center leading-4"></span>
                 </button>
-                <button type="button" id="pomoBtn" data-nav-secondary data-i18n-aria="nav_pomo" data-i18n-title="nav_pomo" class="nav-secondary-item w-9 h-9 rounded-full flex items-center justify-center text-gray-500 hover:text-gray-800 dark:text-gray-300 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-all" title="Focus timer">
+                <button type="button" id="pomoBtn" data-nav-secondary data-i18n-aria="nav_pomo" data-i18n-title="nav_pomo" class="nav-secondary-item" title="Focus timer">
                     <i class="fa-solid fa-stopwatch text-base"></i>
                     <span class="nav-menu-label" data-i18n="nav_pomo">Focus timer</span>
                 </button>
-                <button type="button" id="tasksBtn" data-nav-secondary data-i18n-aria="nav_tasks" data-i18n-title="nav_tasks" class="nav-secondary-item w-9 h-9 rounded-full flex items-center justify-center text-gray-500 hover:text-gray-800 dark:text-gray-300 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-all" title="Tasks">
+                <button type="button" id="tasksBtn" data-nav-secondary data-i18n-aria="nav_tasks" data-i18n-title="nav_tasks" class="nav-secondary-item" title="Tasks">
                     <i class="fa-solid fa-list-check text-base"></i>
                     <span class="nav-menu-label" data-i18n="nav_tasks">Tasks</span>
                 </button>
-                <button type="button" id="notesBtn" data-nav-secondary data-i18n-aria="nav_notes" data-i18n-title="nav_notes" class="nav-secondary-item w-9 h-9 rounded-full flex items-center justify-center text-gray-500 hover:text-gray-800 dark:text-gray-300 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-all" title="Quick notes">
+                <button type="button" id="notesBtn" data-nav-secondary data-i18n-aria="nav_notes" data-i18n-title="nav_notes" class="nav-secondary-item" title="Quick notes">
                     <i class="fa-solid fa-note-sticky text-base"></i>
                     <span class="nav-menu-label" data-i18n="nav_notes">Quick notes</span>
                 </button>
-                <button type="button" id="tabsBtn" data-nav-secondary data-i18n-aria="nav_tabs" data-i18n-title="nav_tabs" class="nav-secondary-item w-9 h-9 rounded-full flex items-center justify-center text-gray-500 hover:text-gray-800 dark:text-gray-300 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-all" title="Tab manager">
+                <button type="button" id="tabsBtn" data-nav-secondary data-i18n-aria="nav_tabs" data-i18n-title="nav_tabs" class="nav-secondary-item" title="Tab manager">
                     <i class="fa-solid fa-layer-group text-base"></i>
                     <span class="nav-menu-label" data-i18n="nav_tabs">Tab manager</span>
                 </button>
             </div>
-            <div id="navOverflowWrap" class="nav-overflow relative" hidden>
-                <button type="button" id="navOverflowBtn" class="w-9 h-9 rounded-full flex items-center justify-center text-gray-500 hover:text-gray-800 dark:text-gray-300 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-all" aria-haspopup="true" aria-expanded="false" aria-controls="navOverflowMenu" data-i18n-aria="nav_more" data-i18n-title="nav_more" title="More tools">
-                    <i class="fa-solid fa-ellipsis text-base"></i>
+            <div id="navOverflowWrap" class="nav-overflow relative">
+                <button type="button" id="navOverflowBtn" class="nav-dock-item" aria-haspopup="true" aria-expanded="false" aria-controls="navOverflowMenu" data-i18n-aria="nav_more" data-i18n-title="nav_more" title="Tools">
+                    <i class="fa-solid fa-toolbox text-base"></i>
+                    <span class="nav-dock-label" data-i18n="nav_more">Tools</span>
                 </button>
-                <div id="navOverflowMenu" class="nav-overflow-menu" role="group" data-i18n-aria="nav_more" aria-label="More tools" hidden></div>
+                <div id="navOverflowMenu" class="nav-overflow-menu" role="group" data-i18n-aria="nav_more" aria-label="Tools" hidden></div>
             </div>
         </div>
 

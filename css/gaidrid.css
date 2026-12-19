@@ -604,6 +604,25 @@ html.theme-swap body * {
    this menu. Labels are hidden in the dock and shown here; nothing is cloned.
    Logical inset properties keep the menu anchored correctly in RTL. */
 .nav-menu-label { display: none; }
+.nav-dock-item {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0.25rem 0.375rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border-radius: 0.75rem;
+}
+.nav-dock-label {
+  font-size: 9px;
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+.nav-overflow-menu .nav-dock-item { flex-direction: row; }
 .nav-overflow-menu {
   position: absolute;
   inset-block-start: calc(100% + 0.5rem);
@@ -626,13 +645,28 @@ html.theme-swap body * {
   border-color: rgba(255, 255, 255, 0.1);
   background: rgba(35, 44, 56, 0.96);
 }
+@media (max-width: 640px) {
+  /* Anchoring under the third dock item would push the menu past a 320px
+     viewport. Span the safe width instead. */
+  .nav-overflow-menu {
+    position: fixed;
+    inset-inline: 12px;
+    inset-block-start: 4.5rem;
+    min-width: 0;
+    max-width: none;
+    z-index: 50;
+  }
+}
 .nav-overflow-menu .nav-secondary-item {
+  position: relative;
+  display: flex;
+  align-items: center;
   width: 100%;
   height: auto;
-  min-height: 2.25rem;
+  min-height: 2.75rem;
   justify-content: flex-start;
   gap: 0.625rem;
-  padding: 0.375rem 0.625rem;
+  padding: 0.5rem 0.75rem;
   border-radius: 0.625rem;
   font-size: 0.8125rem;
 }

@@ -112,9 +112,10 @@
     btn.setAttribute('aria-expanded', 'false');
   }
 
+  // The supporting tools always live in the labelled Tools menu: this keeps
+  // one control per action and makes every tool reachable without hover.
   function sync() {
-    if (!natural) measureNatural();
-    apply(availableWidth() < natural);
+    apply(true);
   }
 
   function schedule() {

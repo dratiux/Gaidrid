@@ -102,22 +102,23 @@ const rect = (page, sel) => page.evaluate((s) => {
     const { context, page, counts } = await openPage(browser, port, w, h);
     await check(`header ${w}x${h}: no overlap, no page overflow`, async () => {
       const m = await page.evaluate(() => {
-        const ids = ['settingsBtn', 'sportsBtn', 'newsBtn', 'pomoBtn', 'tasksBtn', 'notesBtn', 'tabsBtn', 'navOverflowBtn', 'appsDrawerBtn'];
+        const ids = ['settingsBtn', 'appsDrawerBtn', 'navOverflowBtn'];
         const boxes = ids.map((id) => {
           const el = document.getElementById(id);
           const r = el.getBoundingClientRect();
           return { id, left: r.left, right: r.right, shown: !!(r.width && r.height) };
         }).filter((b) => b.shown);
-        const lastDock = boxes.filter((b) => b.id !== 'appsDrawerBtn').reduce((a, b) => (b.right > a.right ? b : a));
-        const apps = boxes.find((b) => b.id === 'appsDrawerBtn');
-        return {
-          scrollWidth: document.documentElement.scrollWidth,
-          innerWidth: window.innerWidth,
-          overlap: apps ? lastDock.right > apps.left : false
-        };
+        let overlap = false;
+        for (let i = 0; i < boxes.length; i++) {
+          for (let j = i + 1; j < boxes.length; j++) {
+            if (boxes[i].right > boxes[j].left + 1 && boxes[j].right > boxes[i].left + 1) overlap = true;
+          }
+        }
+        return { scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth, overlap, count: boxes.length };
       });
       assert.equal(m.scrollWidth, m.innerWidth, 'horizontal page overflow');
-      assert.equal(m.overlap, false, 'dock overlaps Shortcuts button');
+      assert.equal(m.count, 3, 'the three primary controls are visible');
+      assert.equal(m.overlap, false, 'primary dock controls overlap');
     });
     await check(`weather ${w}x${h}: icon opens panel with real data inside viewport`, async () => {
       await page.click('#weatherWidget');
@@ -203,6 +204,18 @@ const rect = (page, sel) => page.evaluate((s) => {
       assert.equal(m.sportsInMenu, m.compact);
       assert.equal(m.sportsInDock, !m.compact);
     });
+    await check(`nav ${w}px: three labelled controls with 44px targets`, async () => {
+      const items = await page.evaluate(() => ['settingsBtn', 'appsDrawerBtn', 'navOverflowBtn'].map((id) => {
+        const el = document.getElementById(id);
+        const r = el.getBoundingClientRect();
+        const label = el.querySelector('.nav-dock-label');
+        return { id, label: label ? label.textContent.trim() : '', labelShown: !!label && label.getClientRects().length > 0, w: r.width, h: r.height };
+      }));
+      for (const item of items) {
+        assert.ok(item.labelShown && item.label.length > 0, item.id + ' has no visible label');
+        assert.ok(item.w >= 43.5 && item.h >= 43.5, item.id + ' target ' + item.w + 'x' + item.h + ' is under 44px');
+      }
+    });
     await context.close();
   }
 
@@ -222,6 +235,20 @@ const rect = (page, sel) => page.evaluate((s) => {
       await page.click('#navOverflowBtn');
       await page.mouse.click(160, 400);
       assert.equal(await page.isVisible('#navOverflowMenu'), false);
+    });
+    await check('tools menu: every tool has a visible label and a 44px row', async () => {
+      await page.click('#navOverflowBtn');
+      const rows = await page.evaluate(() => [...document.querySelectorAll('#navOverflowMenu .nav-secondary-item')].map((el) => ({
+        text: (el.querySelector('.nav-menu-label') || {}).textContent || '',
+        shown: !!(el.querySelector('.nav-menu-label') || {}).getClientRects && el.querySelector('.nav-menu-label').getClientRects().length > 0,
+        h: el.getBoundingClientRect().height
+      })));
+      assert.strictEqual(rows.length, 6);
+      for (const row of rows) {
+        assert.ok(row.shown && row.text.trim().length > 0, 'tool label missing');
+        assert.ok(row.h >= 43.5, 'tool row is ' + row.h + 'px tall');
+      }
+      await page.keyboard.press('Escape');
     });
     await check('overflow menu: arrow keys move focus and menu stays in viewport', async () => {
       await page.click('#navOverflowBtn');
