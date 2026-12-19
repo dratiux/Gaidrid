@@ -76,6 +76,19 @@ const check = (name, ok, detail) => {
       .every((s) => !!document.querySelector(s))));
     check('no failed extension resources', failedExtensionResources.length === 0, failedExtensionResources.join(' | '));
 
+    // Command palette: the pill advertises the shortcut and onboarding
+    // mentions it, so a new user can discover it without being told.
+    const paletteHint = await page.evaluate(() => {
+      const b = document.getElementById('paletteHint');
+      const ob = document.querySelector('[data-i18n="ob_4"]');
+      return { shown: !!b && b.getClientRects().length > 0, text: b ? b.textContent.trim() : '', ob: ob ? ob.textContent.trim() : '' };
+    });
+    check('palette shortcut is discoverable', paletteHint.shown && /Ctrl/.test(paletteHint.text) && paletteHint.ob.length > 0,
+      JSON.stringify(paletteHint));
+    await page.click('#paletteHint');
+    check('palette hint opens the palette', await page.evaluate(() => window.GaidridModals.isOpen('paletteModal')));
+    await page.keyboard.press('Escape');
+
     // First run: permission-backed widgets are off, so no dashed placeholder
     // is rendered for a section the user never enabled.
     const firstRun = await page.evaluate(() => {

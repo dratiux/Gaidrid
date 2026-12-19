@@ -819,6 +819,12 @@ const state = {
             searchInput.focus();
         });
 
+        // The pill advertises the palette shortcut; the hint is also a button.
+        const paletteHint = document.getElementById('paletteHint');
+        if (paletteHint) paletteHint.addEventListener('click', () => {
+            if (typeof openPalette === 'function') openPalette();
+        });
+
         let suggActive = -1;
         let suggSeq = 0;
         let suggCtl = null;
