@@ -260,6 +260,22 @@
 
             </div>
 
+            <!-- FIRST RUN: one quiet row of real actions, never a settings trip. -->
+            <div id="firstRunRow" class="hidden flex-wrap items-center justify-center gap-2 mt-3 w-full max-w-2xl">
+                <button type="button" id="frAddShortcuts" class="first-run-action">
+                    <i class="fa-solid fa-plus text-[10px]" aria-hidden="true"></i>
+                    <span data-i18n="fr_add_shortcuts">Add shortcuts</span>
+                </button>
+                <button type="button" id="frShowTopSites" class="first-run-action">
+                    <i class="fa-solid fa-clock-rotate-left text-[10px]" aria-hidden="true"></i>
+                    <span data-i18n="fr_show_top">Show frequently visited</span>
+                </button>
+                <button type="button" id="frSaveTabs" class="first-run-action">
+                    <i class="fa-solid fa-folder-plus text-[10px]" aria-hidden="true"></i>
+                    <span data-i18n="fr_save_tabs">Save these tabs</span>
+                </button>
+            </div>
+
             <!-- OPEN FIELD widgets: a bounded, fading scroll region that never
                  crosses the centred search field. -->
             <div id="ofLower" class="no-scrollbar">

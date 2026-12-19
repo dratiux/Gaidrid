@@ -1560,9 +1560,11 @@ const state = {
       // Fresh install: paint the settings controls from the in-memory
       // defaults so toggles cannot disagree with the hidden sections.
       if (typeof syncSettingsUI === 'function') syncSettingsUI();
+      if (typeof showFirstRunRow === 'function') showFirstRunRow(true);
       if (typeof applyI18n === 'function') applyI18n();
       return;
     }
+    if (typeof showFirstRunRow === 'function') showFirstRunRow(false);
     try {
       // Restore merge (live keys win, dark→themeMode legacy seed) is the pure
       // restorePrefs() in js/prefs.js (unit-tested); corrupt non-object values
@@ -2977,6 +2979,58 @@ function finishOnboarding(onSuccess) {
     console.warn('[Gaidrid] onboarding completion failed:', err);
   });
 }
+
+/* First run: a single quiet row of actions so the page is never an empty room.
+   It is shown only when no portable prefs exist yet and disappears after an
+   action (or on the next load, because the action saved prefs). */
+function showFirstRunRow(show) {
+  const row = document.getElementById('firstRunRow');
+  if (!row) return;
+  row.classList.toggle('hidden', !show);
+  row.classList.toggle('flex', !!show);
+}
+(function gaidridFirstRun() {
+  const row = document.getElementById('firstRunRow');
+  if (!row) return;
+  const dismiss = () => showFirstRunRow(false);
+  const add = document.getElementById('frAddShortcuts');
+  if (add) add.addEventListener('click', () => {
+    const b = document.getElementById('openAddAppBtn');
+    if (b) b.click();
+    dismiss();
+  });
+  const top = document.getElementById('frShowTopSites');
+  if (top) top.addEventListener('click', () => {
+    try {
+      if (typeof chrome === 'undefined' || !chrome.permissions || !chrome.permissions.request) return;
+      chrome.permissions.request({ permissions: ['topSites'] }, (granted) => {
+        if (chrome.runtime && chrome.runtime.lastError) granted = false;
+        if (!granted) return;
+        state.showTopSites = true;
+        if (typeof syncSettingsUI === 'function') syncSettingsUI();
+        if (typeof renderTopSites === 'function') renderTopSites();
+        if (window.GaidridSave) window.GaidridSave();
+        dismiss();
+      });
+    } catch (e) {}
+  });
+  const save = document.getElementById('frSaveTabs');
+  if (save) save.addEventListener('click', () => {
+    try {
+      if (typeof chrome === 'undefined' || !chrome.permissions || !chrome.permissions.request) return;
+      chrome.permissions.request({ permissions: ['tabs'] }, (granted) => {
+        if (chrome.runtime && chrome.runtime.lastError) granted = false;
+        if (!granted) return;
+        state.showWorkspaces = true;
+        if (typeof syncSettingsUI === 'function') syncSettingsUI();
+        if (typeof renderWorkspaces === 'function') renderWorkspaces();
+        const b = document.getElementById('wsSaveBtn');
+        if (b) b.click();
+        dismiss();
+      });
+    } catch (e) {}
+  });
+})();
 
 (function gaidridFeatures() {
   const showTopBtn = document.getElementById('showTopBtn');

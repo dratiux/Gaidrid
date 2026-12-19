@@ -101,12 +101,19 @@ const check = (name, ok, detail) => {
       });
       const pressed = ['showTopBtn', 'showBkmBtn', 'showWsBtn']
         .map((id) => document.getElementById(id).getAttribute('aria-pressed'));
-      return { top: state.showTopSites, bkm: state.showBookmarks, ws: state.showWorkspaces, placeholders, pressed };
+      const row = document.getElementById('firstRunRow');
+      const actions = row ? [...row.querySelectorAll('button')].filter((b) => b.getClientRects().length > 0).map((b) => b.textContent.trim()) : [];
+      return { top: state.showTopSites, bkm: state.showBookmarks, ws: state.showWorkspaces, placeholders, pressed, rowShown: !!row && row.getClientRects().length > 0, actions };
     });
     check('fresh defaults match the rendered placeholders',
       firstRun.top === false && firstRun.bkm === false && firstRun.ws === false
         && firstRun.placeholders.length === 0 && firstRun.pressed.every((p) => p === 'false'),
       JSON.stringify(firstRun));
+    check('first run offers real actions without opening settings',
+      firstRun.rowShown && firstRun.actions.length >= 2, JSON.stringify(firstRun.actions));
+    await page.click('#frAddShortcuts');
+    check('first-run action opens the shortcut editor', await page.evaluate(() => window.GaidridModals.isOpen('addAppModal')));
+    await page.click('#closeAddAppBtn');
 
     // Live suggestions: first use asks only for the selected engine's origin.
     await page.route('https://suggestqueries.google.com/**', (route) =>
