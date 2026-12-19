@@ -4,6 +4,11 @@ body {
   font-family: var(--gaidrid-font);
 }
 
+/* One divider vocabulary for every overlay. The rule is drawn on the element
+   that sits inside the container's padding, so it is inset by construction. */
+.overlay-divider { border-block-start: 1px solid var(--nt-divider); }
+.overlay-divider-b { border-block-end: 1px solid var(--nt-divider); }
+
 /* Light-mode contrast floor. Tailwind's gray-300/400/500 are decorative on
    white, but Gaidrid uses them for small secondary text and icons on the
    #EEEEEE page surface, where they fall below WCAG AA. :where() keeps the
@@ -604,6 +609,9 @@ html.theme-swap body * {
    this menu. Labels are hidden in the dock and shown here; nothing is cloned.
    Logical inset properties keep the menu anchored correctly in RTL. */
 .nav-menu-label { display: none; }
+.settings-tab-strip {
+  border-block-end: 1px solid var(--nt-divider);
+}
 .settings-tab {
   padding: 0.375rem 0.75rem;
   border-radius: 0.5rem;
@@ -907,9 +915,8 @@ button[id^="close"] {
   justify-content: flex-end;
   margin-block-start: 0.75rem;
   padding-block-start: 0.625rem;
-  border-block-start: 1px solid rgba(0, 0, 0, 0.06);
+  border-block-start: 1px solid var(--nt-divider);
 }
-.dark .weather-panel-foot { border-block-start-color: rgba(255, 255, 255, 0.08); }
 .weather-refresh {
   display: inline-flex;
   align-items: center;
@@ -1296,7 +1303,7 @@ header button,
   padding: 10px 0;
   background: transparent;
   border-radius: 0;
-  border-block-start: 1px solid var(--nt-border);
+  border-block-start: 1px solid var(--nt-divider);
 }
 .weather-detail span {
   font-size: 12px;

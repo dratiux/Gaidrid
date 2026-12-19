@@ -9,6 +9,10 @@
      vocabulary. Theme overrides live at the bottom of this file. */
   --nt-surface: #f7f8f9;
   --nt-border: #d5d9df;
+  /* One rule for every divider inside an overlay. */
+  --nt-divider: rgba(17, 24, 39, 0.08);
+  /* Content cards use this instead of the chrome border. */
+  --nt-border-content: rgba(17, 24, 39, 0.10);
   --nt-text-muted: #5b6470;
   --nt-text-faint: #8a929c;
   --nt-radius-control: 14px;
@@ -70,6 +74,8 @@ html.dark[data-accent="navy"] { --accent-rgb: 139 155 180; }
 html.dark {
   --nt-surface: #28313d;
   --nt-border: rgba(255, 255, 255, 0.11);
+  --nt-divider: rgba(255, 255, 255, 0.10);
+  --nt-border-content: rgba(255, 255, 255, 0.12);
   --nt-text-muted: rgba(238, 238, 238, 0.66);
   --nt-text-faint: rgba(238, 238, 238, 0.46);
   --of-field-alpha: 0.06;
