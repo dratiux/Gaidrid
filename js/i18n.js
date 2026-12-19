@@ -6,7 +6,7 @@ en: {
   nav_settings: 'Settings', nav_sports: 'Sports scores', nav_news: 'News / RSS',
   nav_pomo: 'Focus timer', nav_notes: 'Quick notes', nav_tasks: 'Tasks',
   nav_more: 'Tools',
-  search_submit: 'Search',
+  search_submit: 'Search', search_ph_short: 'Search or enter URL',
   search_ph: 'Search {engine} or type a URL', search_ph_news: 'Search {engine} News...',
   search_ph_maps: 'Search {engine} Maps...', search_ph_images: 'Search {engine} Images...',
   search_ph_videos: 'Search {engine} Videos...',
@@ -219,7 +219,7 @@ ar: {
   nav_settings: 'الإعدادات', nav_sports: 'الرياضة', nav_news: 'الأخبار',
   nav_pomo: 'مؤقت التركيز', nav_notes: 'ملاحظات سريعة', nav_tasks: 'المهام',
   nav_more: 'الأدوات',
-  search_submit: 'بحث',
+  search_submit: 'بحث', search_ph_short: 'ابحث أو اكتب رابطاً',
   search_ph: 'ابحث في {engine} أو اكتب رابطاً', search_ph_news: 'ابحث في أخبار {engine}...',
   search_ph_maps: 'ابحث في خرائط {engine}...', search_ph_images: 'ابحث في صور {engine}...',
   search_ph_videos: 'ابحث في فيديو {engine}...',
@@ -552,7 +552,9 @@ function applyI18n() {
     const si = document.getElementById('searchInput');
     if (si && typeof engineConfig !== 'undefined' && typeof state !== 'undefined') {
       const nm = ((engineConfig[state.searchEngine] || {}).name) || 'Google';
-      const map = { all: 'search_ph', news: 'search_ph_news', maps: 'search_ph_maps', images: 'search_ph_images', videos: 'search_ph_videos' };
+      const narrow = typeof window !== 'undefined' && window.matchMedia
+        && window.matchMedia('(max-width: 419px)').matches;
+      const map = { all: narrow ? 'search_ph_short' : 'search_ph', news: 'search_ph_news', maps: 'search_ph_maps', images: 'search_ph_images', videos: 'search_ph_videos' };
       si.placeholder = t(map[state.searchMode] || 'search_ph').replace('{engine}', nm);
     }
   } catch (e) {}

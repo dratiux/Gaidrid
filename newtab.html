@@ -336,7 +336,7 @@
             <!-- DAILY DASHBOARD (opt-in summary of data already stored locally) -->
             <div id="dashboardWrap" class="of-section w-full max-w-2xl mx-auto mt-8 hidden">
                 <div class="nt-section-label text-[11px] mb-2" data-i18n="dash_title">Today</div>
-                <div id="dashboardRows" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+                <div id="dashboardRows" class="grid gap-2"></div>
             </div>
             </div>
          </div>
@@ -358,7 +358,7 @@
             </button>
 
             <!-- Bottom Right Extension Info Icon -->
-            <button id="infoBtn" class="self-stretch aspect-square rounded-full flex items-center justify-center bg-white/70 dark:bg-white/[0.07] border border-gray-200/50 dark:border-white/10 text-gray-500 hover:text-gray-800 dark:hover:text-white shadow-sm backdrop-blur-md transition-all" data-i18n-title="about_title" data-i18n-aria="about_title" title="About Gaidrid">
+            <button id="infoBtn" class="self-stretch aspect-square rounded-full flex items-center justify-center bg-white/70 dark:bg-white/[0.07] border border-gray-200/50 dark:border-white/10 text-gray-500 hover:text-gray-800 dark:hover:text-white hover:bg-white dark:hover:bg-white/10 shadow-sm backdrop-blur-md transition-all" data-i18n-title="about_title" data-i18n-aria="about_title" title="About Gaidrid">
                 <i class="fa-solid fa-info text-xs"></i>
             </button>
         </footer>
@@ -534,7 +534,7 @@
         <div class="bg-white dark:bg-[#232c38] rounded-2xl p-6 max-w-md w-full mx-4 max-h-[85vh] overflow-y-auto no-scrollbar shadow-2xl border border-gray-100 dark:border-gray-700">
             <div class="flex items-center justify-between mb-4">
                 <h3 class="text-base font-semibold text-gray-800 dark:text-gray-100" data-i18n="sett_title">
-                    New Tab Preferences
+                    Gaidrid Settings
                 </h3>
                 <button id="closeSettingsBtn" data-i18n-aria="close_settings" class="w-8 h-8 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-600 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-all">
                     <i class="fa-solid fa-xmark"></i>
@@ -1001,7 +1001,7 @@
             </div>
             <textarea id="notesArea" data-initial-focus rows="8" data-i18n-ph="notes_ph" placeholder="Jot something down..." class="w-full bg-gray-50 dark:bg-white/[0.06] border border-gray-200 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-gray-800 dark:text-gray-100 outline-none transition-all resize-none"></textarea>
             <div class="mt-2 flex items-center">
-                <span id="notesSaved" class="text-[11px] text-gray-400" data-i18n="notes_saved">Saved automatically</span>
+                <span id="notesSaved" class="hidden text-[11px] text-gray-400"></span>
             </div>
         </div>
     </div>

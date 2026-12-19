@@ -509,7 +509,9 @@ const state = {
             const engineName = engineConfig[state.searchEngine]?.name || 'Google';
             const fill = (s) => s.replace('{engine}', engineName);
             if (state.searchMode === 'all') {
-                searchInput.placeholder = fill(t('search_ph'));
+                const narrow = typeof window !== 'undefined' && window.matchMedia
+                    && window.matchMedia('(max-width: 419px)').matches;
+                searchInput.placeholder = narrow ? t('search_ph_short') : fill(t('search_ph'));
             } else if (state.searchMode === 'news') {
                 searchInput.placeholder = fill(t('search_ph_news'));
             } else if (state.searchMode === 'maps') {
@@ -520,6 +522,8 @@ const state = {
                 searchInput.placeholder = fill(t('search_ph_videos'));
             }
         }
+
+        window.addEventListener('resize', updateInputPlaceholder, { passive: true });
 
         function setSearchEngine(engineKey, scrollReel = true) {
             if (!engineConfig[engineKey]) return;
@@ -3124,15 +3128,26 @@ function showFirstRunRow(show) {
   const cn = document.getElementById('closeNotesBtn');
   if (cn) cn.addEventListener('click', closeNotes);
   let notesT = null;
+  let notesSaveState = ''; // '' until the first edit, then saving/saved
   const na = document.getElementById('notesArea');
   const ns = document.getElementById('notesSaved');
+  const paintNotesSave = () => {
+    if (!ns) return;
+    ns.textContent = notesSaveState === 'saving' ? t('notes_saving') : notesSaveState === 'saved' ? t('notes_saved') : '';
+    ns.classList.toggle('hidden', !notesSaveState);
+  };
   if (na) {
     if (state.notes) na.value = state.notes;
     na.addEventListener('input', () => {
       state.notes = na.value;
-      if (ns) ns.textContent = t('notes_saving');
+      notesSaveState = 'saving';
+      paintNotesSave();
       clearTimeout(notesT);
-      notesT = setTimeout(() => { if (window.GaidridSave) window.GaidridSave(); if (ns) ns.textContent = 'Saved automatically'; }, 600);
+      notesT = setTimeout(() => {
+        if (window.GaidridSave) window.GaidridSave();
+        notesSaveState = 'saved';
+        paintNotesSave();
+      }, 600);
     });
   }
 

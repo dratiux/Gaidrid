@@ -255,6 +255,10 @@ function markNewsRead(link) {
 async function fetchNews() {
   const box = document.getElementById('newsList');
   if (!box) return;
+  // Nothing to mark in the permission, empty or failure states. The list
+  // render turns it back on only when unread stories exist.
+  const markRead = document.getElementById('newsMarkRead');
+  if (markRead) markRead.classList.add('hidden');
   if (!(await hasNewsPerm())) {
     box.innerHTML = '<div class="py-6 text-center"><p class="text-sm text-gray-500 dark:text-gray-400 mb-3">' + escHtml(t('news_enable_title')) + '</p>'
       + '<button type="button" id="newsEnableBtn" class="px-4 py-2 rounded-xl bg-google-blue text-white text-xs font-semibold hover:bg-blue-600 transition-all">' + escHtml(t('news_enable_btn')) + '</button></div>';

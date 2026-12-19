@@ -301,6 +301,31 @@ const check = (name, ok, detail) => {
     }));
     check('settings has one visible group per tab', settingsNav.tabs.length === 5 && settingsNav.groups.length === 5
       && settingsNav.visible.length === 1 && settingsNav.visible[0] === 'general', JSON.stringify(settingsNav));
+    const settingsMetrics = await page.evaluate(() => {
+      const tabs = [...document.querySelectorAll('#settingsTabs .settings-tab')].map((b) => Math.round(b.getBoundingClientRect().height));
+      const rgb = window.__toRgb;
+      const ch = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+      const lum = (c) => 0.2126 * ch(c[0]) + 0.7152 * ch(c[1]) + 0.0722 * ch(c[2]);
+      const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+      const h4 = document.querySelector('[data-settings-group="general"] h4[data-i18n="sec_general"]');
+      h4.style.transition = 'none';
+      const prev = { accent: state.accent, themeMode: state.themeMode };
+      state.themeMode = 'light';
+      applyTheme();
+      const bg = rgb(getComputedStyle(document.querySelector('#settingsModal > div')).backgroundColor);
+      const ratios = {};
+      for (const a of ['blue', 'teal', 'green', 'purple', 'pink', 'orange', 'red', 'navy']) {
+        state.accent = a;
+        applyTheme();
+        ratios[a] = Math.round(ratio(rgb(getComputedStyle(h4).color), bg) * 100) / 100;
+      }
+      Object.assign(state, prev);
+      applyTheme();
+      return { tabs, minRatio: Math.min(...Object.values(ratios)), ratios };
+    });
+    check('settings tabs are 32px tall', settingsMetrics.tabs.every((h) => h >= 32), JSON.stringify(settingsMetrics.tabs));
+    check('settings section headings reach 4.5:1', settingsMetrics.minRatio >= 4.5,
+      JSON.stringify(settingsMetrics.ratios));
     await page.click('[data-settings-tab="home"]');
     check('settings tab reaches its group in one click', await page.evaluate(() =>
       [...document.querySelectorAll('[data-settings-group]')].filter((g) => !g.classList.contains('hidden')).map((g) => g.getAttribute('data-settings-group')).join() === 'home'
@@ -400,12 +425,14 @@ const check = (name, ok, detail) => {
       state.pomoStats = {}; state.newsRead = []; state.workspaces = []; state.showDashboard = true;
       renderDashboard();
       const cells = [...document.querySelectorAll('#dashboardRows [data-dash-tool]')].map((b) => ({ tool: b.dataset.dashTool, text: b.textContent.trim() }));
+      const dashBox = document.getElementById('dashboardRows').getBoundingClientRect().width;
+      const dashTiles = [...document.querySelectorAll('#dashboardRows [data-dash-tool]')].reduce((n, el) => n + el.getBoundingClientRect().width, 0);
       const tasksCell = document.querySelector('#dashboardRows [data-dash-tool="tasks"]');
       if (tasksCell) tasksCell.click();
       const opened = window.GaidridModals.isOpen('tasksModal');
       const ct = document.getElementById('closeTasksBtn');
       if (ct) ct.click();
-      return { bkmHidden, wsEmpty, wsHead, cells, opened };
+      return { bkmHidden, wsEmpty, wsHead, cells, opened, dashFill: dashBox ? dashTiles / dashBox : 0 };
     });
     check('empty sections hide their heading and empty text',
       homeDefects.bkmHidden && homeDefects.wsEmpty && homeDefects.wsHead, JSON.stringify(homeDefects));
@@ -414,6 +441,120 @@ const check = (name, ok, detail) => {
         && homeDefects.cells.some((c) => c.tool === 'tasks' && /left/.test(c.text) && !/\d+\/\d+/.test(c.text))
         && homeDefects.opened,
       JSON.stringify(homeDefects.cells));
+    check('two Today tiles fill the row', homeDefects.dashFill > 0.9, 'fill ' + homeDefects.dashFill.toFixed(2));
+
+    // Tab manager: the permission gate is a real button, and the actions that
+    // need a selection are disabled with none.
+    await page.evaluate(() => {
+      chrome.permissions.contains = (o, cb) => cb(false);
+      openTabManager();
+    });
+    await page.waitForTimeout(250);
+    const tmSizes = await page.evaluate(() => {
+      const r = (el) => { const b = el.getBoundingClientRect(); return { w: Math.round(b.width), h: Math.round(b.height) }; };
+      const st = getComputedStyle(document.getElementById('tmSettingsBtn'));
+      return {
+        gate: r(document.getElementById('tmSettingsBtn')),
+        padX: parseFloat(st.paddingLeft),
+        disabled: ['tmSaveBtn', 'tmSaveCloseBtn', 'tmCloseSelBtn'].map((id) => document.getElementById(id).disabled)
+      };
+    });
+    check('tab manager gate is 36px and selection actions are disabled',
+      tmSizes.gate.h >= 36 && tmSizes.padX >= 14 && tmSizes.disabled.every(Boolean), JSON.stringify(tmSizes));
+    await page.click('#tmCloseBtn');
+
+    // Tasks: clear/delete/checkbox targets.
+    await page.evaluate(() => {
+      openTasks();
+      state.tasks = [{ id: '1', text: 'One', done: false }, { id: '2', text: 'Two', done: true }];
+      paintTasks();
+    });
+    await page.waitForTimeout(100);
+    const taskSizes = await page.evaluate(() => {
+      const r = (el) => { const b = el.getBoundingClientRect(); return { w: Math.round(b.width), h: Math.round(b.height) }; };
+      return {
+        clear: r(document.getElementById('tasksClearBtn')),
+        clearPad: parseFloat(getComputedStyle(document.getElementById('tasksClearBtn')).paddingLeft),
+        toggle: r(document.querySelector('[data-tasktoggle]')),
+        del: r(document.querySelector('[data-taskdel]'))
+      };
+    });
+    check('task controls use the ladder',
+      taskSizes.clear.h >= 32 && taskSizes.clearPad >= 8
+        && taskSizes.toggle.w >= 24 && taskSizes.toggle.h >= 24
+        && taskSizes.del.w >= 32 && taskSizes.del.h >= 32, JSON.stringify(taskSizes));
+    await page.click('#closeTasksBtn');
+
+    // Notes: no saved claim before the first edit, then Saving → Saved.
+    await page.evaluate(() => openNotes());
+    const notes0 = await page.evaluate(() => ({
+      text: document.getElementById('notesSaved').textContent,
+      hidden: document.getElementById('notesSaved').classList.contains('hidden')
+    }));
+    check('notes makes no saved claim before typing', notes0.hidden && notes0.text === '', JSON.stringify(notes0));
+    await page.fill('#notesArea', 'hello');
+    const notes1 = await page.evaluate(() => ({
+      text: document.getElementById('notesSaved').textContent,
+      hidden: document.getElementById('notesSaved').classList.contains('hidden')
+    }));
+    check('notes says Saving while a write is in flight', !notes1.hidden && /Saving/i.test(notes1.text), JSON.stringify(notes1));
+    await page.waitForTimeout(800);
+    const notes2 = await page.evaluate(() => document.getElementById('notesSaved').textContent);
+    check('notes says Saved only after the write', /Saved/i.test(notes2), notes2);
+    await page.click('#closeNotesBtn');
+
+    // Focus timer: Start and Reset share the default control height.
+    await page.evaluate(() => document.getElementById('pomoBtn').click());
+    const pomoSizes = await page.evaluate(() => ['pomoToggle', 'pomoReset'].map((id) => Math.round(document.getElementById(id).getBoundingClientRect().height)));
+    check('focus timer controls are both 36px tall', pomoSizes.every((h) => h >= 36), JSON.stringify(pomoSizes));
+    await page.click('#closePomoBtn');
+
+    // Sports: 32px tabs in a 40px strip, league chips on an even grid.
+    await page.evaluate(() => document.getElementById('sportsBtn').click());
+    await page.waitForTimeout(150);
+    const sportsLayout = await page.evaluate(() => {
+      const strip = document.querySelector('#sportsModal [role="tablist"]');
+      const tabs = [...strip.querySelectorAll('[role="tab"]')].map((el) => Math.round(el.getBoundingClientRect().height));
+      const chips = [...document.querySelectorAll('#sportsLeagues [data-league]')].map((el) => {
+        const b = el.getBoundingClientRect();
+        return { w: Math.round(b.width), top: Math.round(b.top) };
+      });
+      return {
+        strip: Math.round(strip.getBoundingClientRect().height),
+        tabs,
+        rows: new Set(chips.map((c) => c.top)).size,
+        widths: new Set(chips.map((c) => c.w)).size
+      };
+    });
+    check('sports tabs are 32px in a 40px strip', sportsLayout.strip >= 40 && sportsLayout.tabs.every((h) => h >= 32),
+      JSON.stringify(sportsLayout));
+    check('sports league chips share one grid', sportsLayout.rows <= 3 && sportsLayout.widths === 1,
+      JSON.stringify({ rows: sportsLayout.rows, widths: sportsLayout.widths }));
+    await page.click('#closeSportsBtn');
+
+    // News: 448px overlay, and no "mark all read" when there is nothing to mark.
+    await page.evaluate(() => document.getElementById('newsBtn').click());
+    await page.waitForTimeout(250);
+    const newsPermState = await page.evaluate(() => ({
+      w: Math.round(document.querySelector('#newsModal > div').getBoundingClientRect().width),
+      markHidden: document.getElementById('newsMarkRead').classList.contains('hidden')
+    }));
+    check('news overlay is 448px and hides mark-all in the permission state',
+      newsPermState.w <= 449 && newsPermState.markHidden, JSON.stringify(newsPermState));
+    await page.evaluate(() => { chrome.permissions.contains = (o, cb) => cb(true); });
+    await page.click('#newsRefreshBtn');
+    await page.waitForTimeout(900);
+    check('mark-all stays hidden when every feed fails',
+      await page.evaluate(() => document.getElementById('newsMarkRead').classList.contains('hidden')));
+    await page.click('#closeNewsBtn');
+
+    // Info pill has the same hover lift as the weather pill.
+    await page.evaluate(() => { state.themeMode = 'light'; applyTheme(); });
+    const infoBefore = await page.evaluate(() => getComputedStyle(document.getElementById('infoBtn')).backgroundColor);
+    await page.hover('#infoBtn');
+    const infoAfter = await page.evaluate(() => getComputedStyle(document.getElementById('infoBtn')).backgroundColor);
+    check('info pill has a hover state', infoAfter !== infoBefore && /255, 255, 255/.test(infoAfter),
+      JSON.stringify({ before: infoBefore, after: infoAfter }));
 
     // Shortcuts drawer: closed means inert, so Tab cannot enter it.
     check('closed shortcuts drawer is inert', await page.evaluate(() => document.getElementById('appsDrawer').inert === true));

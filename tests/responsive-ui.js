@@ -9,7 +9,7 @@ const { chromium } = require('playwright-core');
 
 const ROOT = path.resolve(__dirname, '..');
 const VIEWPORTS = [
-  [280, 653], [320, 640], [375, 812], [390, 844], [430, 932], [768, 1024],
+  [280, 653], [320, 640], [375, 812], [390, 844], [400, 800], [430, 932], [768, 1024],
   [1024, 768], [1280, 800], [1440, 900], [1920, 1080], [2560, 1440]
 ];
 const MID = [340, 350, 360, 364, 370, 390];
@@ -172,7 +172,7 @@ const rect = (page, sel) => page.evaluate((s) => {
         assert.strictEqual(m.covered, false, 'no pill overlaps the scroller');
       });
     }
-    if (w <= 390) {
+    if (w <= 400) {
       await check(`search ${w}px: one row with submit beside the text`, async () => {
         const m = await page.evaluate(() => {
           const shell = document.querySelector('.nt-search-shell');
@@ -188,22 +188,40 @@ const rect = (page, sel) => page.evaluate((s) => {
             shellH: shell.getBoundingClientRect().height,
             tops: kids.map((el) => Math.round(el.getBoundingClientRect().top)),
             gap: sr.left - ir.right,
-            submitShown: sr.width > 0
+            submitShown: sr.width > 0,
+            placeholder: input.placeholder,
+            modeShown: getComputedStyle(document.querySelector('.of-mode-reel')).display !== 'none',
+            submitIcon: submit.querySelector('i').className
           };
         });
         assert.ok(m.submitShown, 'submit button is visible');
         assert.ok(m.shellH <= 62, 'search stays one row (' + m.shellH + 'px)');
         assert.ok(Math.max(...m.tops) - Math.min(...m.tops) <= 2, 'search children share one row: ' + m.tops);
         assert.ok(m.gap >= -2 && m.gap <= 16, 'submit sits beside the input, gap ' + m.gap);
+        assert.strictEqual(m.placeholder, 'Search or enter URL');
+        assert.strictEqual(m.modeShown, false, 'mode reel is hidden below 420');
+        assert.ok(m.submitIcon.includes('fa-magnifying-glass'), 'submit is the only magnifier: ' + m.submitIcon);
       });
     }
-    await check(`weather ${w}x${h}: pill shows the temperature without a click`, async () => {
-      const p = await page.evaluate(() => ({
-        temp: (document.getElementById('weatherTempCompact') || {}).textContent || '',
-        status: document.getElementById('weatherWidget').getAttribute('data-weather-status')
-      }));
+    await check(`weather ${w}x${h}: pill is a capsule that contains its content`, async () => {
+      const p = await page.evaluate(() => {
+        const b = document.getElementById('weatherWidget');
+        const i = document.getElementById('weatherIcon');
+        const t = document.getElementById('weatherTempCompact');
+        const br = b.getBoundingClientRect(), ir = i.getBoundingClientRect(), tr = t.getBoundingClientRect();
+        return {
+          temp: t.textContent || '',
+          status: b.getAttribute('data-weather-status'),
+          w: br.width, h: br.height,
+          overflow: ir.left < br.left - 0.5 || tr.right > br.right + 0.5,
+          gap: tr.left - ir.right
+        };
+      });
       assert.strictEqual(p.status, 'ready', 'ready state is exposed on the trigger');
       assert.match(p.temp, /28/, 'temperature text next to the icon');
+      assert.ok(p.w >= 44 && Math.abs(p.h - 44) < 0.5, 'pill is ' + p.w + 'x' + p.h);
+      assert.strictEqual(p.overflow, false, 'icon/temperature fit inside the pill');
+      assert.ok(p.gap >= 5, 'icon and temperature have a gap (' + p.gap + 'px)');
     });
     await check(`weather ${w}x${h}: Escape closes and restores focus`, async () => {
       await page.keyboard.press('Escape');
