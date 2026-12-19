@@ -360,6 +360,14 @@ const check = (name, ok, detail) => {
     await page.click('button[data-langopt="ar"]');
     await page.waitForTimeout(250);
     check('Arabic switches RTL', await page.evaluate(() => document.documentElement.dir === 'rtl' && document.documentElement.lang === 'ar'));
+    const arPolish = await page.evaluate(() => ({
+      chipDir: document.getElementById('paletteHint').getAttribute('dir'),
+      chipText: document.getElementById('paletteHint').textContent.trim(),
+      dockFont: parseFloat(getComputedStyle(document.querySelector('.nav-dock-label')).fontSize)
+    }));
+    check('Arabic keeps the Ctrl K chip LTR and the dock label readable',
+      arPolish.chipDir === 'ltr' && /^CtrlK/.test(arPolish.chipText) && arPolish.dockFont >= 10,
+      JSON.stringify(arPolish));
     check('Arabic About shows manifest version', (await page.locator('#aboutVersion').textContent()).includes(manifestVersion), manifestVersion);
     await page.click('#langField');
     await page.waitForSelector('button[data-langopt="en"]', { state: 'visible' });

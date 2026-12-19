@@ -750,12 +750,13 @@ button[id^="close"] {
   border-radius: 0.75rem;
 }
 .nav-dock-label {
-  font-size: 9px;
+  font-size: 10px;
   line-height: 1;
   font-weight: 600;
   letter-spacing: 0.01em;
   white-space: nowrap;
 }
+[dir="rtl"] .nav-dock-label { font-size: 11px; }
 .nav-overflow-menu .nav-dock-item { flex-direction: row; }
 .nav-overflow-menu {
   position: absolute;
