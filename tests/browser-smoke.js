@@ -136,6 +136,32 @@ const check = (name, ok, detail) => {
     check('English restores LTR', await page.evaluate(() => document.documentElement.dir === 'ltr'));
     check('English About shows manifest version', (await page.locator('#aboutVersion').textContent()).includes(manifestVersion), manifestVersion);
 
+    // News feeds: adding asks for that feed's origin only; deleting releases it.
+    const feedUrl = 'https://api.open-meteo.com/gaidrid-test-feed.xml';
+    await page.route(feedUrl, (route) => route.fulfill({
+      status: 200, contentType: 'application/xml',
+      body: '<?xml version="1.0"?><rss version="2.0"><channel><title>Gaidrid Test Feed</title>'
+        + '<item><title>One</title><link>https://example.test/one</link></item></channel></rss>'
+    }));
+    await page.evaluate(() => {
+      window.__permCalls = [];
+      window.__removeCalls = [];
+      chrome.permissions.request = (o, cb) => { window.__permCalls.push(o); cb(true); };
+      chrome.permissions.remove = (o, cb) => { window.__removeCalls.push(o); cb(true); };
+    });
+    await page.fill('#newsFeedInput', feedUrl);
+    await page.click('#newsFeedAdd');
+    await page.waitForFunction(() => document.getElementById('newsFeedsList').textContent.includes('Gaidrid Test Feed'));
+    check('adding a feed asks for that feed origin only', await page.evaluate(() => {
+      const c = window.__permCalls;
+      return c.length === 1 && c[0].origins.length === 1 && c[0].origins[0] === 'https://api.open-meteo.com/*';
+    }), JSON.stringify(await page.evaluate(() => window.__permCalls)));
+    await page.locator('#newsFeedsList [data-delfeed]').last().click();
+    await page.waitForFunction(() => !document.getElementById('newsFeedsList').textContent.includes('Gaidrid Test Feed'));
+    check('deleting the last feed releases its origin', await page.evaluate(() =>
+      window.__removeCalls.length === 1 && window.__removeCalls[0].origins[0] === 'https://api.open-meteo.com/*'),
+      JSON.stringify(await page.evaluate(() => window.__removeCalls)));
+
     await page.click('#closeSettingsBtn');
     await page.waitForTimeout(350);
     check('settings modal closes', await page.evaluate(() => document.getElementById('settingsModal').classList.contains('pointer-events-none')));

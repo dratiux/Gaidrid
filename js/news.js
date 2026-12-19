@@ -6,9 +6,38 @@
 // DOMContentLoaded-deferred initial settings paint are the only state
 // touches, and syncSettingsUI() re-paints after the stored-prefs restore.
 
-/* Optional host permission scope for feed fetching (no new permission —
-   this matches what a normal tab can already reach). */
+/* The manifest's declared optional host scope. This is the ceiling only:
+   runtime requests are narrowed to the exact origin of each feed. */
 const NEWS_ORIGINS = ['https://*/*', 'http://*/*'];
+
+/* Exact host-permission pattern for one feed URL (null for non-http(s)).
+   Match patterns carry no port, so only scheme + hostname are used. */
+function newsFeedOrigin(url) {
+  try {
+    const u = new URL(String(url || ''));
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+    return u.protocol + '//' + u.hostname + '/*';
+  } catch (e) { return null; }
+}
+
+/* Unique origins for a list of feeds, in first-seen order. */
+function newsFeedOrigins(feeds) {
+  const seen = new Set();
+  const out = [];
+  (feeds || []).forEach((f) => {
+    const o = newsFeedOrigin(f && f.url);
+    if (o && !seen.has(o)) { seen.add(o); out.push(o); }
+  });
+  return out;
+}
+
+/* Origin to release after a feed is removed: only when no remaining feed
+   still uses it. null means the origin stays needed (or never existed). */
+function newsOriginToRelease(removedUrl, remainingFeeds) {
+  const o = newsFeedOrigin(removedUrl);
+  if (!o) return null;
+  return newsFeedOrigins(remainingFeeds).indexOf(o) === -1 ? o : null;
+}
 
 /* Human name for a feed: its configured name, else the host of its URL. */
 function newsFeedName(f) { return f.name || (f.url || '').replace(/^https?:\/\//, '').split('/')[0]; }
@@ -49,17 +78,41 @@ let newsCtl = null;
 let newsArticleCtl = null;
 let newsItems = [];
 let newsView = 'list';
-function hasNewsPerm() {
+function hasOriginPerm(origin) {
   return new Promise((res) => {
+    if (!origin) { res(true); return; }
     if (typeof chrome === 'undefined' || !chrome.permissions || !chrome.permissions.contains) { res(true); return; }
-    try { chrome.permissions.contains({ origins: NEWS_ORIGINS }, (g) => res(!!g)); } catch (e) { res(false); }
+    try { chrome.permissions.contains({ origins: [origin] }, (g) => res(!!g)); } catch (e) { res(false); }
   });
 }
-function requestNewsPerm() {
+async function hasNewsPerm(feeds) {
+  const origins = newsFeedOrigins(feeds || (typeof state !== 'undefined' ? state.newsFeeds : []));
+  for (const o of origins) if (!(await hasOriginPerm(o))) return false;
+  return true;
+}
+function requestNewsPerm(feeds) {
+  const origins = newsFeedOrigins(feeds || (typeof state !== 'undefined' ? state.newsFeeds : []));
   return new Promise((res) => {
+    if (!origins.length) { res(true); return; }
     if (typeof chrome === 'undefined' || !chrome.permissions || !chrome.permissions.request) { res(true); return; }
-    try { chrome.permissions.request({ origins: NEWS_ORIGINS }, (g) => res(!!g)); } catch (e) { res(false); }
+    try {
+      chrome.permissions.request({ origins }, (g) => {
+        const err = chrome.runtime && chrome.runtime.lastError;
+        res(!!g && !err);
+      });
+    } catch (e) { res(false); }
   });
+}
+function removeOriginPerm(origin) {
+  if (!origin) return;
+  try {
+    if (typeof chrome !== 'undefined' && chrome.permissions && chrome.permissions.remove) {
+      chrome.permissions.remove({ origins: [origin] }, () => { void (chrome.runtime && chrome.runtime.lastError); });
+    }
+  } catch (e) {}
+}
+function releaseNewsPerm(removedUrl) {
+  removeOriginPerm(newsOriginToRelease(removedUrl, typeof state !== 'undefined' ? (state.newsFeeds || []) : []));
 }
 function newsOpen() {
   const m = document.getElementById('newsModal');
@@ -316,6 +369,9 @@ function sanitizeArticle(html, baseUrl) {
 async function openArticle(idx) {
   const item = newsItems[idx];
   if (!item) return;
+  // Reading mode fetches the article origin, which may differ from the feed.
+  // Ask for exactly that origin now, while the click's gesture is still live.
+  const articlePerm = requestNewsPerm([{ url: item.link }]);
   newsView = 'article';
   const list = document.getElementById('newsList');
   const art = document.getElementById('newsArticle');
@@ -338,6 +394,7 @@ async function openArticle(idx) {
   let content = '';
   let title = item.title;
   try {
+    if (!(await articlePerm)) throw new Error('article origin not allowed');
     const res = await fetch(item.link, { signal: newsArticleCtl.signal });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const html = await res.text();
@@ -477,7 +534,8 @@ function paintNewsSettings() {
   if (box) box.addEventListener('click', (e) => {
     const d = e.target && e.target.closest ? e.target.closest('[data-delfeed]') : null;
     if (!d || !box.contains(d)) return;
-    state.newsFeeds.splice(parseInt(d.getAttribute('data-delfeed'), 10), 1);
+    const removed = state.newsFeeds.splice(parseInt(d.getAttribute('data-delfeed'), 10), 1)[0];
+    releaseNewsPerm(removed && removed.url);
     paintNewsSettings();
     if (window.GaidridSave) window.GaidridSave();
     refreshNewsHome();
@@ -496,10 +554,10 @@ function paintNewsSettings() {
     if (state.newsFeeds.some((f) => f.url === u.href)) { input.value = ''; return; }
     if (add) add.disabled = true;
     try {
+      // Ask for this feed's origin only, before any await so the request
+      // still runs inside the click's user gesture.
+      if (!(await requestNewsPerm([{ url: u.href }]))) { sayErr(t('news_err_perm')); return; }
       // Verify the feed is readable before adding, and take its real title.
-      if (!(await hasNewsPerm())) {
-        if (!(await requestNewsPerm())) { sayErr(t('news_err_perm')); return; }
-      }
       const res = await fetch(u.href);
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const xml = await res.text();
@@ -527,7 +585,10 @@ function paintNewsSettings() {
   if (input) input.addEventListener('keydown', (e) => { if (e.key === 'Enter') doAdd(); });
   const rst = document.getElementById('newsFeedsReset');
   if (rst) rst.addEventListener('click', () => {
+    const previousOrigins = newsFeedOrigins(state.newsFeeds);
     state.newsFeeds = JSON.parse(JSON.stringify(NEWS_DEFAULTS));
+    const keptOrigins = newsFeedOrigins(state.newsFeeds);
+    previousOrigins.forEach((o) => { if (keptOrigins.indexOf(o) === -1) removeOriginPerm(o); });
     state.newsFilter = 'all';
     paintNewsSettings();
     if (window.GaidridSave) window.GaidridSave();
