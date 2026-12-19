@@ -146,6 +146,32 @@ const rect = (page, sel) => page.evaluate((s) => {
         assert.ok(Math.abs(p.w - w) < 2, 'mobile sheet not full width');
       }
     });
+    if ((w === 320 && h === 640) || (w === 390 && h === 844)) {
+      await check(`footer ${w}x${h}: corner pills never cover the widget scroller`, async () => {
+        const m = await page.evaluate(() => {
+          state.showTopSites = true;
+          state.showBookmarks = true;
+          state.showWorkspaces = true;
+          state.showDashboard = true;
+          renderTopSites();
+          renderBookmarks();
+          renderWorkspaces();
+          renderDashboard();
+          const lower = document.getElementById('ofLower');
+          lower.scrollTop = lower.scrollHeight;
+          const footer = document.querySelector('footer').getBoundingClientRect();
+          const box = lower.getBoundingClientRect();
+          const pills = ['weatherWidget', 'infoBtn'].map((id) => {
+            const r = document.getElementById(id).getBoundingClientRect();
+            return { top: r.top, bottom: r.bottom, left: r.left, right: r.right };
+          });
+          const covered = pills.some((p) => box.left < p.right && box.right > p.left && box.top < p.bottom && box.bottom > p.top);
+          return { footerTop: footer.top, lowerBottom: box.bottom, covered };
+        });
+        assert.ok(m.lowerBottom <= m.footerTop + 1, 'scroller ends above the pills');
+        assert.strictEqual(m.covered, false, 'no pill overlaps the scroller');
+      });
+    }
     if (w <= 390) {
       await check(`search ${w}px: one row with submit beside the text`, async () => {
         const m = await page.evaluate(() => {

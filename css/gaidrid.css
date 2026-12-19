@@ -1582,7 +1582,9 @@ header button,
 #ofLower {
   position: fixed;
   top: calc(50% + 60px);
-  bottom: 24px;
+  /* Stop above the corner weather/info pills (44px + gap) so scrolled
+     content is never underneath them. */
+  bottom: calc(24px + 3.5rem);
   inset-inline-start: auto;
   inset-inline-end: auto;
   left: 50%;
@@ -1633,7 +1635,8 @@ header button,
   }
   #ofLower {
     top: calc(50% + 60px);
-    bottom: max(16px, env(safe-area-inset-bottom));
+    /* Leave the corner pills their band at the bottom. */
+    bottom: calc(max(16px, env(safe-area-inset-bottom)) + 3.5rem);
     left: calc(16px - var(--scroll-safe-zone));
     right: calc(16px - var(--scroll-safe-zone));
     width: auto;
