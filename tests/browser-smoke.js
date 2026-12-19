@@ -154,6 +154,18 @@ const check = (name, ok, detail) => {
     await page.click('#settingsBtn');
     await page.waitForTimeout(400);
     check('settings modal opens', await page.evaluate(() => !document.getElementById('settingsModal').classList.contains('pointer-events-none')));
+    const settingsNav = await page.evaluate(() => ({
+      tabs: [...document.querySelectorAll('#settingsTabs [role="tab"]')].map((b) => b.textContent.trim()),
+      groups: [...document.querySelectorAll('[data-settings-group]')].map((g) => g.getAttribute('data-settings-group')),
+      visible: [...document.querySelectorAll('[data-settings-group]')].filter((g) => !g.classList.contains('hidden')).map((g) => g.getAttribute('data-settings-group'))
+    }));
+    check('settings has one visible group per tab', settingsNav.tabs.length === 5 && settingsNav.groups.length === 5
+      && settingsNav.visible.length === 1 && settingsNav.visible[0] === 'general', JSON.stringify(settingsNav));
+    await page.click('[data-settings-tab="home"]');
+    check('settings tab reaches its group in one click', await page.evaluate(() =>
+      [...document.querySelectorAll('[data-settings-group]')].filter((g) => !g.classList.contains('hidden')).map((g) => g.getAttribute('data-settings-group')).join() === 'home'
+      && document.getElementById('sectionRows').getClientRects().length > 0));
+    await page.click('[data-settings-tab="appearance"]');
     await page.click('#themeLight');
     await page.waitForTimeout(150);
     check('light theme applies', await page.evaluate(() => !document.documentElement.classList.contains('dark')));
@@ -162,6 +174,7 @@ const check = (name, ok, detail) => {
     check('dark theme applies', await page.evaluate(() => document.documentElement.classList.contains('dark')));
 
     // Language / RTL.
+    await page.click('[data-settings-tab="general"]');
     await page.click('#langField');
     await page.waitForSelector('button[data-langopt="ar"]', { state: 'visible' });
     await page.click('button[data-langopt="ar"]');
@@ -176,6 +189,7 @@ const check = (name, ok, detail) => {
     check('English About shows manifest version', (await page.locator('#aboutVersion').textContent()).includes(manifestVersion), manifestVersion);
 
     // News feeds: adding asks for that feed's origin only; deleting releases it.
+    await page.click('[data-settings-tab="widgets"]');
     const feedUrl = 'https://api.open-meteo.com/gaidrid-test-feed.xml';
     await page.route(feedUrl, (route) => route.fulfill({
       status: 200, contentType: 'application/xml',

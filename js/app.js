@@ -1758,6 +1758,25 @@ function syncSettingsUI() {
   updateClock();
 }
 
+/* Settings navigation: one group visible at a time. Groups are marked in the
+   markup; the first tab is the default so opening Settings is predictable. */
+(function gaidridSettingsTabs() {
+  const tabs = document.getElementById('settingsTabs');
+  if (!tabs) return;
+  const groups = Array.prototype.slice.call(document.querySelectorAll('[data-settings-group]'));
+  function show(name) {
+    tabs.querySelectorAll('[data-settings-tab]').forEach((b) => {
+      b.setAttribute('aria-selected', String(b.getAttribute('data-settings-tab') === name));
+    });
+    groups.forEach((g) => g.classList.toggle('hidden', g.getAttribute('data-settings-group') !== name));
+  }
+  tabs.addEventListener('click', (e) => {
+    const b = e.target && e.target.closest ? e.target.closest('[data-settings-tab]') : null;
+    if (b) show(b.getAttribute('data-settings-tab'));
+  });
+  show('general');
+})();
+
 function fetchByCoords(latitude, longitude) {
   const label = (typeof t === 'function' ? t('weather_cur_loc') : 'Current location');
   setWeatherStatus('loading');

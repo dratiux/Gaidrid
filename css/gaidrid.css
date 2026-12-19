@@ -604,6 +604,25 @@ html.theme-swap body * {
    this menu. Labels are hidden in the dock and shown here; nothing is cloned.
    Logical inset properties keep the menu anchored correctly in RTL. */
 .nav-menu-label { display: none; }
+.settings-tab {
+  padding: 0.375rem 0.75rem;
+  border-radius: 0.5rem;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--nt-text-muted);
+  transition: background-color var(--nt-duration) var(--nt-ease), color var(--nt-duration) var(--nt-ease);
+}
+.settings-tab:hover {
+  background: rgba(0, 0, 0, 0.04);
+}
+.dark .settings-tab:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+.settings-tab[aria-selected="true"] {
+  background: rgb(var(--accent-rgb) / 0.12);
+  color: rgb(var(--accent-rgb));
+}
 .nav-dock-item {
   min-width: 2.75rem;
   min-height: 2.75rem;
