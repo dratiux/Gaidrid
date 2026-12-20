@@ -69,7 +69,7 @@ test('chips: leagues, default leagues and news filters use the one component', (
   assert.match(css, /\.nt-chip\s*\{[\s\S]*?min-height:\s*var\(--nt-control-h-dense\)/);
   assert.match(css, /\.nt-chip\s*\{[\s\S]*?border-radius:\s*var\(--nt-radius-chip\)/);
   assert.match(css, /\.nt-chip\s*\{[\s\S]*?padding:\s*0 var\(--nt-chip-pad\)/);
-  assert.match(css, /\.nt-chip\[aria-pressed="true"\]\s*\{[\s\S]*?box-shadow:\s*inset 0 0 0 2px rgb\(var\(--accent-rgb\)\)/);
+  assert.match(css, /\.nt-chip\[aria-pressed="true"\][^{]*\{[\s\S]*?box-shadow:\s*inset 0 0 0 2px rgb\(var\(--accent-rgb\)\)/);
 });
 
 test('unread: the tools badge and the news dot share one colour and shape', () => {
