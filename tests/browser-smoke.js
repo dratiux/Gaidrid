@@ -401,14 +401,19 @@ const check = (name, ok, detail) => {
       const darkNavy = { border: getComputedStyle(n).borderTopColor, ring: getComputedStyle(n).boxShadow };
       state.themeMode = prev;
       applyTheme();
+      const sb = sel.getBoundingClientRect();
       return {
         w: r.width, h: r.height, gap: parseFloat(getComputedStyle(row).gap),
         ring, dot: dot.width, checked: sel.getAttribute('aria-checked'),
+        selW: sb.width, selH: sb.height,
+        after: getComputedStyle(sel, '::after').content,
         wrap: getComputedStyle(row).flexWrap, darkNavy
       };
     });
     check('accent swatches use the shared 32px tile', swatchMetrics.w === 32 && swatchMetrics.h === 32
       && swatchMetrics.gap === 6 && swatchMetrics.dot === 12 && swatchMetrics.checked === 'true'
+      && swatchMetrics.selW === 32 && swatchMetrics.selH === 32
+      && (swatchMetrics.after === 'none' || swatchMetrics.after === 'normal')
       && swatchMetrics.wrap === 'nowrap', JSON.stringify(swatchMetrics));
     check('selected swatch ring is its own colour, not the accent',
       /219,\s*39,\s*119/.test(swatchMetrics.ring) && !/26,\s*115,\s*232/.test(swatchMetrics.ring),

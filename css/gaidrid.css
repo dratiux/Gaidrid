@@ -811,18 +811,7 @@ button[id^="close"] {
 }
 .color-swatch[aria-checked="true"] {
   box-shadow: inset 0 0 0 2px currentColor;
-}
-.color-swatch[aria-checked="true"]::after {
-  content: '\2713';
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #fff;
-  font-size: 9px;
-  line-height: 1;
-  text-shadow: 0 0 1px rgba(0, 0, 0, 0.45);
+  background: color-mix(in srgb, currentColor 8%, transparent);
 }
 .dark .color-swatch {
   border-color: rgba(255, 255, 255, 0.22);
