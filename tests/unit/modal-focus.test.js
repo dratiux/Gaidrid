@@ -208,7 +208,7 @@ test('modal: a removed trigger falls back to the primary search control', () => 
   assert.strictEqual(f.doc.activeElement, f.search);
 });
 
-test('modal: a child dialog makes its parent inert and restores it on close', () => {
+test('modal: a child dialog stays open together with its parent', () => {
   const f = fixture();
   const child = f.doc.add('promptModal', 'div', { role: 'dialog', 'aria-modal': 'true', tabindex: '-1' });
   f.doc.body.append(child);
@@ -218,7 +218,7 @@ test('modal: a child dialog makes its parent inert and restores it on close', ()
   f.modals.open('settingsModal');
   f.doc.activeElement = f.last;
   f.modals.open('promptModal');
-  assert.strictEqual(f.dialog.getAttribute('inert'), '', 'parent is inert while child is active');
+  assert.strictEqual(f.dialog.hasAttribute('inert'), false, 'parent stays visible while child is active');
   assert.strictEqual(f.doc.activeElement, childInput);
   assert.strictEqual(f.modals.depth(), 2);
   f.modals.closeTop();

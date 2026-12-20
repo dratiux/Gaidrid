@@ -2232,3 +2232,89 @@ header button,
     display: none;
   }
 }
+
+
+/* ---- Window chrome ------------------------------------------------------
+   Every overlay is a floating window: transparent backdrop, visible window
+   controls, draggable header, and several can be open together. */
+[role="dialog"][aria-modal="true"] {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  pointer-events: none;
+}
+[role="dialog"][aria-modal="true"] > div {
+  pointer-events: auto;
+}
+#appsOverlay {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  pointer-events: none !important;
+}
+.window-min {
+  width: 2rem;
+  height: 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  color: var(--nt-text-muted);
+  transition: background-color var(--nt-duration) var(--nt-ease), color var(--nt-duration) var(--nt-ease);
+}
+.window-min:hover {
+  background: rgba(0, 0, 0, 0.05);
+  color: var(--gaidrid-navy);
+}
+.dark .window-min:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #eeeeee;
+}
+.window-tray {
+  position: fixed;
+  inset-inline-start: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 200;
+  display: flex;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid var(--nt-border);
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.22);
+  backdrop-filter: blur(12px);
+}
+.dark .window-tray {
+  background: rgba(35, 44, 56, 0.96);
+}
+.window-tray-chip {
+  min-height: 2rem;
+  padding: 0 0.75rem;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--nt-text-muted);
+  background: rgba(0, 0, 0, 0.04);
+}
+.window-tray-chip:hover { color: rgb(var(--accent-rgb)); }
+
+/* Shortcuts drawer is a window too, not an edge sheet. */
+#appsDrawer {
+  top: 24px;
+  inset-inline-end: 24px;
+  bottom: auto;
+  width: min(22rem, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  border: 1px solid var(--nt-border);
+  border-radius: var(--nt-radius-overlay);
+  box-shadow: 0 20px 48px -24px rgba(0, 0, 0, 0.35);
+  transition: opacity var(--nt-duration) var(--nt-ease), transform var(--nt-duration) var(--nt-ease);
+}
+#appsDrawer.translate-x-full,
+#appsDrawer.-translate-x-full {
+  opacity: 0;
+  pointer-events: none;
+}
+#appsDrawer:not(.translate-x-full):not(.-translate-x-full) {
+  opacity: 1;
+  pointer-events: auto;
+}

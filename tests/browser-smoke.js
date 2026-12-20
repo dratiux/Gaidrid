@@ -194,6 +194,76 @@ const check = (name, ok, detail) => {
     check('engine reel spells DuckDuckGo', await page.evaluate(() =>
       (document.querySelector('#engineReel [data-engine="duckduckgo"]') || {}).textContent.trim() === 'DuckDuckGo'));
 
+    // Windows: several stay open, backdrops are clear, controls drag and minimize.
+    await page.evaluate(() => {
+      document.getElementById('settingsBtn').click();
+      document.getElementById('infoBtn').click();
+    });
+    await page.waitForTimeout(250);
+    const multi = await page.evaluate(() => {
+      const s = document.getElementById('settingsModal');
+      const a = document.getElementById('aboutModal');
+      const st = getComputedStyle(s);
+      return {
+        settingsInert: s.inert, aboutInert: a.inert,
+        bg: st.backgroundColor, blur: st.backdropFilter,
+        sz: Number(s.style.zIndex), az: Number(a.style.zIndex),
+        mins: document.querySelectorAll('#settingsModal .window-min, #aboutModal .window-min').length
+      };
+    });
+    check('multiple windows stay open with no blurred backdrop',
+      !multi.settingsInert && !multi.aboutInert && !/blur/.test(multi.blur || '')
+        && /rgba\(0, 0, 0, 0\)|transparent/.test(multi.bg) && multi.mins === 2,
+      JSON.stringify(multi));
+    check('the newest window is on top', multi.az >= multi.sz, JSON.stringify({ settings: multi.sz, about: multi.az }));
+    const beforeDrag = await page.evaluate(() => document.querySelector('#settingsModal > div').style.translate);
+    const titleBox = await page.locator('#settingsModal h3').boundingBox();
+    await page.mouse.move(titleBox.x + 4, titleBox.y + 4);
+    await page.mouse.down();
+    await page.mouse.move(titleBox.x + 44, titleBox.y + 34, { steps: 4 });
+    await page.mouse.up();
+    const afterDrag = await page.evaluate(() => document.querySelector('#settingsModal > div').style.translate);
+    check('a window can be dragged by its header', beforeDrag !== afterDrag && /px/.test(afterDrag),
+      JSON.stringify({ before: beforeDrag, after: afterDrag }));
+    await page.click('#settingsModal .window-min');
+    await page.waitForTimeout(150);
+    const minimized = await page.evaluate(() => ({
+      inert: document.getElementById('settingsModal').inert,
+      chip: !!document.querySelector('#windowTray [data-win="settingsModal"]')
+    }));
+    check('minimize parks the window in the tray', minimized.inert && minimized.chip, JSON.stringify(minimized));
+    await page.click('#windowTray [data-win="settingsModal"]');
+    await page.waitForTimeout(150);
+    check('the tray restores the window', await page.evaluate(() => document.getElementById('settingsModal').inert === false));
+    await page.evaluate(() => {
+      window.GaidridModals.close('aboutModal');
+      window.GaidridModals.close('settingsModal');
+    });
+
+    // Shortcuts is a window too.
+    await page.click('#appsDrawerBtn');
+    await page.waitForTimeout(200);
+    const drawerWin = await page.evaluate(() => {
+      const d = document.getElementById('appsDrawer');
+      const b = d.getBoundingClientRect();
+      return { min: !!d.querySelector('.window-min'), radius: getComputedStyle(d).borderTopLeftRadius, opacity: getComputedStyle(d).opacity, w: b.width, h: b.height, vw: window.innerWidth, vh: window.innerHeight };
+    });
+    check('shortcuts opens as a window with controls',
+      drawerWin.min && parseFloat(drawerWin.radius) >= 20 && parseFloat(drawerWin.opacity) >= 0.99
+        && drawerWin.w < drawerWin.vw && drawerWin.h < drawerWin.vh,
+      JSON.stringify(drawerWin));
+    const drawerBefore = await page.evaluate(() => document.getElementById('appsDrawer').style.translate);
+    const drawerTitle = await page.locator('#appsDrawer h3').boundingBox();
+    await page.mouse.move(drawerTitle.x + 4, drawerTitle.y + 4);
+    await page.mouse.down();
+    await page.mouse.move(drawerTitle.x - 36, drawerTitle.y + 24, { steps: 4 });
+    await page.mouse.up();
+    const drawerAfter = await page.evaluate(() => document.getElementById('appsDrawer').style.translate);
+    check('the shortcuts window drags', drawerBefore !== drawerAfter && /px/.test(drawerAfter),
+      JSON.stringify({ before: drawerBefore, after: drawerAfter }));
+    await page.click('#closeDrawerBtn');
+    await page.waitForTimeout(150);
+
     // Command palette: the pill advertises the shortcut and onboarding
     // mentions it, so a new user can discover it without being told.
     const paletteHint = await page.evaluate(() => {

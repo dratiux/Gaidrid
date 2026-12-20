@@ -54,16 +54,21 @@
 
   function open(dialogId) {
     const dialog = document.getElementById(dialogId);
-    if (!dialog || stack.some((e) => e.id === dialogId)) return false;
+    if (!dialog) return false;
+    if (stack.some((e) => e.id === dialogId)) {
+      markOpen(dialog);
+      focus(initialTarget(dialog));
+      return true;
+    }
     const trigger = captureTrigger(dialog);
     const parent = stack[stack.length - 1];
-    if (parent) {
-      parent.lastFocus = trigger && parent.dialog.contains(trigger) ? trigger : initialTarget(parent.dialog);
-      markClosed(parent.dialog);
-    }
+    if (parent) parent.lastFocus = trigger && parent.dialog.contains(trigger) ? trigger : initialTarget(parent.dialog);
     markOpen(dialog);
+    // Windows stay open together: the parent is not made inert.
+    try { if (dialog.style) dialog.style.zIndex = String(50 + stack.length); } catch (e) {}
     stack.push({ id: dialogId, dialog: dialog, trigger: trigger, parent: parent, lastFocus: null });
     focus(initialTarget(dialog));
+    try { document.dispatchEvent(new CustomEvent('gaidrid:window-open', { detail: { id: dialogId } })); } catch (e) {}
     return true;
   }
 
@@ -78,7 +83,6 @@
     markClosed(entry.dialog);
     const parent = stack[stack.length - 1];
     if (parent) {
-      markOpen(parent.dialog);
       focus(parent.lastFocus || initialTarget(parent.dialog));
     } else {
       const fallback = document.getElementById('searchInput');
@@ -86,6 +90,14 @@
         ? entry.trigger : fallback;
       focus(target);
     }
+    return true;
+  }
+
+  function raise(dialogId) {
+    const idx = stack.findIndex((e) => e.id === dialogId);
+    if (idx < 0) return false;
+    const entry = stack.splice(idx, 1)[0];
+    stack.push(entry);
     return true;
   }
 
@@ -128,6 +140,7 @@
     open: open,
     close: close,
     closeTop: closeTop,
+    raise: raise,
     focusables: focusables,
     initialTarget: initialTarget,
     isOpen: (id) => stack.some((e) => e.id === id),
