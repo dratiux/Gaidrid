@@ -704,6 +704,48 @@ const check = (name, ok, detail) => {
     check('info pill has a hover state', infoAfter !== infoBefore && /255, 255, 255/.test(infoAfter),
       JSON.stringify({ before: infoBefore, after: infoAfter }));
 
+    // Control inventory: every button in every panel is on the 32/36/44
+    // ladder. Toggle tracks (a knob child) and colour swatches are separate
+    // components with their own rules.
+    const controlAudit = await page.evaluate(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const closeAll = () => { let n = 0; while (window.GaidridModals.depth() && n++ < 12) window.GaidridModals.closeTop(); };
+      const out = {};
+      const openRoot = () => [...document.querySelectorAll('[role="dialog"][aria-modal="true"]')]
+        .find((d) => !d.hasAttribute('inert') && !d.hasAttribute('aria-hidden')) || document;
+      const offenders = [];
+      const audit = (name, root) => {
+        const hs = {};
+        [...(root || document).querySelectorAll('button')].filter((el) => el.getClientRects().length
+          && !el.classList.contains('color-swatch') && !el.querySelector(':scope > div'))
+          .forEach((el) => {
+            const h = Math.round(el.getBoundingClientRect().height);
+            hs[h] = (hs[h] || 0) + 1;
+            if (![32, 36, 44].includes(h)) offenders.push({ panel: name, h, id: el.id, cls: String(el.className).slice(0, 50), text: el.textContent.trim().slice(0, 22) });
+          });
+        out[name] = hs;
+      };
+      audit('page');
+      document.getElementById('settingsBtn').click(); await wait(60); audit('settings', openRoot()); closeAll();
+      openPalette(); await wait(60); audit('palette', openRoot()); closeAll();
+      document.getElementById('sportsBtn').click(); await wait(80); audit('sports', openRoot()); closeAll();
+      document.getElementById('newsBtn').click(); await wait(80); audit('news', openRoot()); closeAll();
+      document.getElementById('tasksBtn').click(); await wait(40); audit('tasks', openRoot()); closeAll();
+      document.getElementById('notesBtn').click(); await wait(40); audit('notes', openRoot()); closeAll();
+      document.getElementById('pomoBtn').click(); await wait(40); audit('focus', openRoot()); closeAll();
+      document.getElementById('openAddAppBtn').click(); await wait(40); audit('add-shortcut', openRoot()); closeAll();
+      openPromptModal({ title: 'Rename', value: 'x' }, () => {}); await wait(40); audit('prompt', openRoot()); closeAll();
+      chrome.permissions.contains = (o, cb) => cb(false);
+      openTabManager(); await wait(120); audit('tab-manager', openRoot()); closeAll();
+      out.offenders = offenders;
+      return out;
+    });
+    const { offenders, ...panels } = controlAudit;
+    const offLadder = Object.entries(panels).flatMap(([panel, hs]) =>
+      Object.keys(hs).filter((h) => ![32, 36, 44].includes(+h)).map((h) => panel + ':' + h + 'px×' + hs[h]));
+    check('every panel control is on the 32/36/44 ladder', offLadder.length === 0,
+      JSON.stringify({ offLadder, offenders }));
+
     // Shortcuts drawer: closed means inert, so Tab cannot enter it.
     check('closed shortcuts drawer is inert', await page.evaluate(() => document.getElementById('appsDrawer').inert === true));
     await page.click('#appsDrawerBtn');
