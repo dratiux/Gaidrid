@@ -536,23 +536,25 @@
     <!-- SETTINGS MODAL -->
     <div id="settingsModal" role="dialog" aria-modal="true" tabindex="-1" data-i18n-aria="sett_title" aria-label="Settings" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300">
         <div class="bg-white dark:bg-[#232c38] rounded-2xl p-6 max-w-md w-full mx-4 max-h-[85vh] overflow-y-auto no-scrollbar shadow-2xl border border-gray-100 dark:border-gray-700">
-            <div class="flex items-center justify-between mb-4">
-                <h3 class="text-base font-semibold text-gray-800 dark:text-gray-100" data-i18n="sett_title">
-                    Gaidrid Settings
-                </h3>
-                <button id="closeSettingsBtn" data-i18n-aria="close_settings" class="w-8 h-8 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-600 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-all">
-                    <i class="fa-solid fa-xmark"></i>
-                </button>
-            </div>
+            <div id="settingsSticky" class="settings-sticky mb-3">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-base font-semibold text-gray-800 dark:text-gray-100" data-i18n="sett_title">
+                        Gaidrid Settings
+                    </h3>
+                    <button id="closeSettingsBtn" data-i18n-aria="close_settings" class="w-8 h-8 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-600 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-all">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
 
-            <!-- Group tabs: one panel at a time, so any setting is two
-                 actions from opening Settings. -->
-            <div id="settingsTabs" role="tablist" aria-label="Settings sections" class="settings-tab-strip sticky top-0 z-10 -mx-6 px-6 py-2 mb-3 bg-white/95 dark:bg-[#232c38]/95 backdrop-blur flex gap-1 overflow-x-auto no-scrollbar">
-                <button type="button" role="tab" data-settings-tab="general" aria-selected="true" data-i18n="sett_tab_general" class="settings-tab">General</button>
-                <button type="button" role="tab" data-settings-tab="appearance" aria-selected="false" data-i18n="sett_tab_appearance" class="settings-tab">Appearance</button>
-                <button type="button" role="tab" data-settings-tab="home" aria-selected="false" data-i18n="sett_tab_home" class="settings-tab">Home</button>
-                <button type="button" role="tab" data-settings-tab="widgets" aria-selected="false" data-i18n="sett_tab_widgets" class="settings-tab">Widgets</button>
-                <button type="button" role="tab" data-settings-tab="data" aria-selected="false" data-i18n="sett_tab_data" class="settings-tab">Data</button>
+                <!-- Group tabs: one panel at a time, so any setting is two
+                     actions from opening Settings. -->
+                <div id="settingsTabs" role="tablist" aria-label="Settings sections" class="settings-tab-strip -mx-6 px-6 py-2 flex gap-1 overflow-x-auto no-scrollbar">
+                    <button type="button" role="tab" data-settings-tab="general" aria-selected="true" data-i18n="sett_tab_general" class="settings-tab">General</button>
+                    <button type="button" role="tab" data-settings-tab="appearance" aria-selected="false" data-i18n="sett_tab_appearance" class="settings-tab">Appearance</button>
+                    <button type="button" role="tab" data-settings-tab="home" aria-selected="false" data-i18n="sett_tab_home" class="settings-tab">Home</button>
+                    <button type="button" role="tab" data-settings-tab="widgets" aria-selected="false" data-i18n="sett_tab_widgets" class="settings-tab">Widgets</button>
+                    <button type="button" role="tab" data-settings-tab="data" aria-selected="false" data-i18n="sett_tab_data" class="settings-tab">Data</button>
+                </div>
             </div>
 
             <!-- One scroller only: the panel above. A nested 65vh scroller

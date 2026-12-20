@@ -434,6 +434,43 @@ const rect = (page, sel) => page.evaluate((s) => {
     await context.close();
   }
 
+  // --- Settings: header and tabs are one sticky block ---
+  for (const [w, h] of [[1440, 900], [390, 844]]) {
+    const { context, page } = await openPage(browser, port, w, h);
+    await page.click('#settingsBtn');
+    await page.waitForTimeout(200);
+    for (const tab of ['appearance', 'home', 'widgets']) {
+      await check(`settings ${w}x${h} ${tab}: header stays above content`, async () => {
+        await page.click(`[data-settings-tab="${tab}"]`);
+        const m = await page.evaluate(() => {
+          const card = document.querySelector('#settingsModal > div');
+          card.scrollTop = card.scrollHeight;
+          const sticky = document.getElementById('settingsSticky');
+          const tabs = document.getElementById('settingsTabs');
+          const close = document.getElementById('closeSettingsBtn');
+          const cr = card.getBoundingClientRect(), sr = sticky.getBoundingClientRect();
+          const tr = tabs.getBoundingClientRect(), xr = close.getBoundingClientRect();
+          const hit = document.elementFromPoint(sr.left + 20, sr.top + 8);
+          return {
+            cardTop: cr.top, stickyTop: sr.top, stickyBottom: sr.bottom,
+            tabsTop: tr.top, closeTop: xr.top, closeBottom: xr.bottom,
+            scrollPad: getComputedStyle(card).scrollPaddingTop,
+            covered: !!(hit && hit.closest('#settingsSticky')),
+            scrollTop: card.scrollTop,
+            canScroll: card.scrollHeight > card.clientHeight + 1
+          };
+        });
+        assert.ok(!m.canScroll || m.scrollTop > 0, 'a scrollable panel actually scrolled');
+        assert.ok(Math.abs(m.stickyTop - m.cardTop) < 2, 'sticky block at the panel top');
+        assert.ok(m.closeTop >= m.cardTop - 1 && m.closeBottom <= m.stickyBottom + 1, 'close stays visible');
+        assert.ok(m.tabsTop >= m.cardTop - 1 && m.tabsTop < m.stickyBottom, 'tabs inside the block');
+        assert.strictEqual(m.scrollPad, '109px');
+        assert.strictEqual(m.covered, true, 'solid block covers the band above the tabs');
+      });
+    }
+    await context.close();
+  }
+
   // --- Short viewport: panel content scrolls instead of overflowing ---
   {
     const { context, page } = await openPage(browser, port, 320, 400);
