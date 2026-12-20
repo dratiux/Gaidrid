@@ -646,15 +646,18 @@
                 </div>
                 <div data-settings-group="appearance" class="space-y-4 hidden">
                 <!-- Appearance -->
-                <div class="flex flex-col gap-2">
+                <div class="flex items-center justify-between gap-3">
                     <div>
                         <div class="text-sm font-medium text-gray-700 dark:text-gray-200" data-i18n="appear_title">Appearance</div>
                         <div class="text-xs text-gray-400" data-i18n="appear_desc">Light, dark, or follow system</div>
                     </div>
-                    <div class="flex bg-gray-100 dark:bg-white/[0.06] p-1 rounded-lg text-xs font-medium">
-                        <button id="themeLight" data-i18n="theme_light" class="nt-segment px-2.5 py-1 rounded-md text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-white">Light</button>
-                        <button id="themeDark" data-i18n="theme_dark" class="nt-segment px-2.5 py-1 rounded-md bg-white dark:bg-white/10 text-gray-800 dark:text-white shadow-xs font-semibold">Dark</button>
-                        <button id="themeAuto" data-i18n="theme_auto" class="nt-segment px-2.5 py-1 rounded-md text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-white">Auto</button>
+                    <div class="relative shrink-0">
+                        <button type="button" id="themeField" data-select-field="theme" class="nt-select-field"><span id="themeFieldLabel">Auto</span><i class="fa-solid fa-chevron-down text-[10px]"></i></button>
+                        <div id="themePanel" data-select-panel="theme" class="nt-select-panel hidden">
+                            <button id="themeLight" data-i18n="theme_light" class="nt-select-option" aria-pressed="false">Light</button>
+                            <button id="themeDark" data-i18n="theme_dark" class="nt-select-option" aria-pressed="false">Dark</button>
+                            <button id="themeAuto" data-i18n="theme_auto" class="nt-select-option" aria-pressed="false">Auto</button>
+                        </div>
                     </div>
                 </div>
 
@@ -769,15 +772,18 @@
                 </div>
 
                 <!-- Workspace template -->
-                <div class="flex flex-col gap-2">
+                <div class="flex items-center justify-between gap-3">
                     <div>
                         <div class="text-sm font-medium text-gray-700 dark:text-gray-200" data-i18n="tpl_title">Workspace template</div>
                         <div class="text-xs text-gray-400" data-i18n="tpl_desc">One tap preset for everything below</div>
                     </div>
-                    <div class="flex bg-gray-100 dark:bg-white/[0.06] p-1 rounded-lg text-xs font-medium">
-                        <button id="tplFull" data-i18n="tpl_full" class="nt-segment px-2.5 py-1 rounded-md text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-white">Full</button>
-                        <button id="tplMinimal" data-i18n="tpl_minimal" class="nt-segment px-2.5 py-1 rounded-md text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-white">Minimal</button>
-                        <button id="tplFocus" data-i18n="tpl_focus" class="nt-segment px-2.5 py-1 rounded-md text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-white">Focus</button>
+                    <div class="relative shrink-0">
+                        <button type="button" id="tplField" data-select-field="tpl" class="nt-select-field"><span id="tplFieldLabel">Template</span><i class="fa-solid fa-chevron-down text-[10px]"></i></button>
+                        <div id="tplPanel" data-select-panel="tpl" class="nt-select-panel hidden">
+                            <button id="tplFull" data-i18n="tpl_full" class="nt-select-option" aria-pressed="false">Full</button>
+                            <button id="tplMinimal" data-i18n="tpl_minimal" class="nt-select-option" aria-pressed="false">Minimal</button>
+                            <button id="tplFocus" data-i18n="tpl_focus" class="nt-select-option" aria-pressed="false">Focus</button>
+                        </div>
                     </div>
                 </div>
 
@@ -885,14 +891,17 @@
                 </div>
 
                 <!-- 3. Temperature Scale -->
-                <div class="flex flex-col gap-2">
+                <div class="flex items-center justify-between gap-3">
                     <div>
                         <div class="text-sm font-medium text-gray-700 dark:text-gray-200" data-i18n="weather_unit">Temperature Scale</div>
                         <div class="text-xs text-gray-400" data-i18n="weather_unit_desc">Celsius (°C) or Fahrenheit (°F)</div>
                     </div>
-                    <div class="flex bg-gray-100 dark:bg-gray-700 p-1 rounded-lg text-xs font-medium">
-                        <button id="unitC" class="nt-segment px-2.5 py-1 rounded-md bg-white dark:bg-white/10 text-gray-800 dark:text-white shadow-xs">°C</button>
-                        <button id="unitF" class="nt-segment px-2.5 py-1 text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-white">°F</button>
+                    <div class="relative shrink-0">
+                        <button type="button" id="unitField" data-select-field="unit" class="nt-select-field"><span id="unitFieldLabel">°C</span><i class="fa-solid fa-chevron-down text-[10px]"></i></button>
+                        <div id="unitPanel" data-select-panel="unit" class="nt-select-panel hidden">
+                            <button id="unitC" class="nt-select-option" aria-pressed="true">°C</button>
+                            <button id="unitF" class="nt-select-option" aria-pressed="false">°F</button>
+                        </div>
                     </div>
                 </div>
 
@@ -975,15 +984,18 @@
                 </div>
 
                 <!-- Export / Import -->
-                <div class="flex flex-col gap-2">
+                <div class="flex items-center justify-between gap-3">
                     <div>
                         <div class="text-sm font-medium text-gray-700 dark:text-gray-200" data-i18n="backup_title">Backup settings</div>
                         <div id="backupStatus" class="text-xs text-gray-400" data-i18n="backup_desc">Export or import a JSON backup</div>
                     </div>
-                    <div class="flex gap-2">
-                        <button id="exportBtn" data-i18n="backup_export" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-gray-100 dark:bg-white/[0.06] text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-white/10 hover:bg-gray-200 dark:hover:bg-white/10 transition-all">Export</button>
-                        <button id="importBtn" data-i18n="backup_import" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-gray-100 dark:bg-white/[0.06] text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-white/10 hover:bg-gray-200 dark:hover:bg-white/10 transition-all">Import</button>
-                        <input type="file" id="importFileInput" accept="application/json,.json" class="hidden">
+                    <div class="relative shrink-0">
+                        <button type="button" id="backupField" data-select-field="backup" class="nt-select-field"><span data-i18n="sec_backup">Backup</span><i class="fa-solid fa-chevron-down text-[10px]"></i></button>
+                        <div id="backupPanel" data-select-panel="backup" class="nt-select-panel hidden">
+                            <button id="exportBtn" data-i18n="backup_export" class="nt-select-option">Export</button>
+                            <button id="importBtn" data-i18n="backup_import" class="nt-select-option">Import</button>
+                            <input type="file" id="importFileInput" accept="application/json,.json" class="hidden">
+                        </div>
                     </div>
                 </div>
                 </div>

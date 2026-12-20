@@ -486,9 +486,11 @@ const check = (name, ok, detail) => {
     check('shortcut selected ring is the swatch colour',
       /219,\s*39,\s*119/.test(shortcutSwatches.ring), shortcutSwatches.ring);
     await page.click('#closeAddAppBtn');
+    await page.click('#themeField');
     await page.click('#themeLight');
     await page.waitForTimeout(150);
     check('light theme applies', await page.evaluate(() => !document.documentElement.classList.contains('dark')));
+    await page.click('#themeField');
     await page.click('#themeDark');
     await page.waitForTimeout(150);
     check('dark theme applies', await page.evaluate(() => document.documentElement.classList.contains('dark')));

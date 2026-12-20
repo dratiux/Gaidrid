@@ -1397,6 +1397,8 @@ const state = {
             state.isCelsius = isC;
             if (unitC) unitC.setAttribute('aria-pressed', String(isC));
             if (unitF) unitF.setAttribute('aria-pressed', String(!isC));
+            const unitLabel = document.getElementById('unitFieldLabel');
+            if (unitLabel) unitLabel.textContent = isC ? '°C' : '°F';
             // One formatter for the trigger, the panel and every detail value.
             updateWeatherUI();
         }
@@ -3433,6 +3435,8 @@ function paintThemeSeg() {
     const b = document.getElementById(map[k]);
     if (b) b.setAttribute('aria-pressed', String(k === m));
   });
+  const label = document.getElementById('themeFieldLabel');
+  if (label) label.textContent = t('theme_' + m);
 }
 
 (function gaidridV2() {
@@ -3541,8 +3545,25 @@ function setLang(v) {
       if (window.GaidridSave) window.GaidridSave();
     });
   }
+  // Shared dropdown fields (theme, template, unit, backup) follow the same
+  // open/close behaviour as the language picker.
+  document.querySelectorAll('[data-select-field]').forEach((field) => {
+    field.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const panel = document.querySelector('[data-select-panel="' + field.getAttribute('data-select-field') + '"]');
+      if (!panel) return;
+      const opening = panel.classList.contains('hidden');
+      closeDropdowns();
+      if (opening) panel.classList.remove('hidden');
+    });
+  });
+  document.querySelectorAll('[data-select-panel]').forEach((panel) => {
+    panel.addEventListener('click', (e) => {
+      if (e.target && e.target.closest && e.target.closest('.nt-select-option')) closeDropdowns();
+    });
+  });
   document.addEventListener('click', (e) => {
-    if (e.target && e.target.closest && (e.target.closest('#langField') || e.target.closest('#taskField'))) return;
+    if (e.target && e.target.closest && (e.target.closest('#langField') || e.target.closest('#taskField') || e.target.closest('[data-select-field]') || e.target.closest('[data-select-panel]'))) return;
     closeDropdowns();
   });
   if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').addEventListener) {
@@ -3704,6 +3725,8 @@ function applyTemplate(name) {
       const b = document.getElementById(id);
       if (b) b.setAttribute('aria-pressed', String(activeTemplate === name));
     });
+    const label = document.getElementById('tplFieldLabel');
+    if (label) label.textContent = activeTemplate ? t('tpl_' + activeTemplate) : t('tpl_choose');
   };
   [['tplFull', 'full'], ['tplMinimal', 'minimal'], ['tplFocus', 'focus']].forEach(([id, name]) => {
     const b = document.getElementById(id);
@@ -4116,6 +4139,9 @@ function closeDropdowns() {
   ['langPanel', 'taskPanel'].forEach((id) => {
     const p = document.getElementById(id);
     if (p && !p.classList.contains('hidden')) { p.classList.add('hidden'); closed = true; }
+  });
+  document.querySelectorAll('[data-select-panel]').forEach((p) => {
+    if (!p.classList.contains('hidden')) { p.classList.add('hidden'); closed = true; }
   });
   return closed;
 }
