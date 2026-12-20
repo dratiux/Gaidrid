@@ -22,6 +22,9 @@
   --nt-control-h-dense: 32px;
   --nt-control-h: 36px;
   --nt-control-h-touch: 44px;
+  --nt-control-pad: 14px;
+  --nt-chip-pad: 10px;
+  --nt-radius-pill: 9999px;
   --nt-duration: 200ms;
   --nt-ease: cubic-bezier(0.16, 1, 0.3, 1);
 

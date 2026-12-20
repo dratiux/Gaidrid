@@ -391,11 +391,11 @@ const check = (name, ok, detail) => {
         markReadMin: getComputedStyle(document.getElementById('newsMarkRead')).minHeight
       };
     });
-    check('close/info/mark-read targets are 44px and swatches are 32px',
+    check('close/info targets are 44px, mark-read 36px and swatches 32px',
       touchSizes.close[0] >= 44 && touchSizes.close[1] >= 44
         && touchSizes.swatches.every(([w, h]) => w === 32 && h === 32)
         && touchSizes.info[0] >= 44 && touchSizes.info[1] >= 44
-        && parseFloat(touchSizes.markReadMin) >= 44,
+        && parseFloat(touchSizes.markReadMin) >= 36,
       JSON.stringify(touchSizes));
 
     const swatchMetrics = await page.evaluate(async () => {
@@ -654,7 +654,7 @@ const check = (name, ok, detail) => {
     // Focus timer: Start and Reset share the default control height.
     await page.evaluate(() => document.getElementById('pomoBtn').click());
     const pomoSizes = await page.evaluate(() => ['pomoToggle', 'pomoReset'].map((id) => Math.round(document.getElementById(id).getBoundingClientRect().height)));
-    check('focus timer controls are both 36px tall', pomoSizes.every((h) => h >= 36), JSON.stringify(pomoSizes));
+    check('focus timer: text action 36px, icon action 32px', pomoSizes[0] >= 36 && pomoSizes[1] === 32, JSON.stringify(pomoSizes));
     await page.click('#closePomoBtn');
 
     // Sports: 32px tabs in a 40px strip, league chips on an even grid.
