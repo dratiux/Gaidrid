@@ -172,6 +172,29 @@ const rect = (page, sel) => page.evaluate((s) => {
         assert.strictEqual(m.covered, false, 'no pill overlaps the scroller');
       });
     }
+    if (w === 390) {
+      await check('swatch rows stay on one line at 390', async () => {
+        await page.click('#settingsBtn');
+        await page.waitForTimeout(150);
+        const accent = await page.evaluate(() => {
+          const row = document.getElementById('accentSwatches');
+          return { wrap: getComputedStyle(row).flexWrap, h: row.getBoundingClientRect().height, scroll: row.scrollWidth, client: row.clientWidth };
+        });
+        await page.evaluate(() => document.getElementById('openAddAppBtn').click());
+        await page.waitForTimeout(100);
+        const appRow = await page.evaluate(() => {
+          const row = document.getElementById('appColorRow');
+          return { wrap: getComputedStyle(row).flexWrap, h: row.getBoundingClientRect().height };
+        });
+        await page.click('#closeAddAppBtn');
+        await page.click('#closeSettingsBtn');
+        assert.strictEqual(accent.wrap, 'nowrap');
+        assert.ok(accent.h <= 33, 'accent row height ' + accent.h);
+        assert.ok(accent.scroll <= accent.client + 1, 'accent row fits without scrolling');
+        assert.strictEqual(appRow.wrap, 'nowrap');
+        assert.ok(appRow.h <= 33, 'shortcut row height ' + appRow.h);
+      });
+    }
     if (w <= 400) {
       await check(`search ${w}px: one row with submit beside the text`, async () => {
         const m = await page.evaluate(() => {

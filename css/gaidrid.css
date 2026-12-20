@@ -751,23 +751,67 @@ button[id^="close"] {
   min-width: 2.75rem;
   min-height: 2.75rem;
 }
-.accent-swatch {
-  width: 2.75rem;
-  height: 2.75rem;
+/* One swatch component for the accent and shortcut colour rows. */
+.color-swatch-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.color-swatch-row::-webkit-scrollbar { display: none; }
+.color-swatch {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 9999px;
-  transition: transform var(--nt-duration) var(--nt-ease);
+  border-radius: 12px;
+  border: 1px solid transparent;
+  transition: transform var(--nt-duration) var(--nt-ease), box-shadow var(--nt-duration) var(--nt-ease);
 }
-.accent-swatch:hover { transform: scale(1.08); }
-.accent-swatch > span {
-  width: 1.25rem;
-  height: 1.25rem;
-  border-radius: 9999px;
-  border: 1px solid rgba(0, 0, 0, 0.1);
+.color-swatch:hover { transform: scale(1.05); }
+#accentSwatches [data-accent="blue"] { --swatch: #1a73e8; }
+#accentSwatches [data-accent="teal"] { --swatch: #0d9488; }
+#accentSwatches [data-accent="green"] { --swatch: #16a34a; }
+#accentSwatches [data-accent="purple"] { --swatch: #7c3aed; }
+#accentSwatches [data-accent="pink"] { --swatch: #db2777; }
+#accentSwatches [data-accent="orange"] { --swatch: #ea580c; }
+#accentSwatches [data-accent="red"] { --swatch: #dc2626; }
+#accentSwatches [data-accent="navy"] { --swatch: #212832; }
+.dark #accentSwatches [data-accent="navy"] { --swatch: #8b9bb4; }
+.color-swatch[data-accent] {
+  color: var(--swatch);
+  background: color-mix(in srgb, var(--swatch) 8%, transparent);
 }
-.dark .accent-swatch > span { border-color: rgba(255, 255, 255, 0.2); }
+.color-swatch-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: currentColor;
+}
+.color-swatch[aria-checked="true"] {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+.color-swatch[aria-checked="true"]::after {
+  content: '\2713';
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 9px;
+  line-height: 1;
+  text-shadow: 0 0 1px rgba(0, 0, 0, 0.45);
+}
+.dark .color-swatch {
+  border-color: rgba(255, 255, 255, 0.22);
+}
 .nav-dock-item {
   width: 3.5rem;
   min-width: 3.5rem;

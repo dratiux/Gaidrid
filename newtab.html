@@ -468,7 +468,7 @@
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1" data-i18n="app_color_l">Color</label>
-                    <div id="appColorRow" class="flex gap-1.5 flex-wrap"></div>
+                    <div id="appColorRow" class="color-swatch-row"></div>
                     <input type="hidden" id="appColorInput" value="bg-blue-50 text-[#1a73e8] dark:bg-blue-950/40">
                 </div>
                 <div class="flex justify-end gap-2 pt-2">
@@ -669,15 +669,15 @@
                         <div class="text-sm font-medium text-gray-700 dark:text-gray-200" data-i18n="accent_title">Accent color</div>
                         <div class="text-xs text-gray-400" data-i18n="accent_desc">Links, toggles and highlights</div>
                     </div>
-                    <div id="accentSwatches" class="flex flex-wrap items-center justify-end gap-0 shrink-0 max-w-[55%]">
-                        <button type="button" data-accent="blue" data-i18n-aria="accent_blue" aria-label="Blue accent" class="accent-swatch"><span class="bg-[#1a73e8]"></span></button>
-                        <button type="button" data-accent="teal" data-i18n-aria="accent_teal" aria-label="Teal accent" class="accent-swatch"><span class="bg-[#0d9488]"></span></button>
-                        <button type="button" data-accent="green" data-i18n-aria="accent_green" aria-label="Green accent" class="accent-swatch"><span class="bg-[#16a34a]"></span></button>
-                        <button type="button" data-accent="purple" data-i18n-aria="accent_purple" aria-label="Purple accent" class="accent-swatch"><span class="bg-[#7c3aed]"></span></button>
-                        <button type="button" data-accent="pink" data-i18n-aria="accent_pink" aria-label="Pink accent" class="accent-swatch"><span class="bg-[#db2777]"></span></button>
-                        <button type="button" data-accent="orange" data-i18n-aria="accent_orange" aria-label="Orange accent" class="accent-swatch"><span class="bg-[#ea580c]"></span></button>
-                        <button type="button" data-accent="red" data-i18n-aria="accent_red" aria-label="Red accent" class="accent-swatch"><span class="bg-[#dc2626]"></span></button>
-                        <button type="button" data-accent="navy" data-i18n-aria="accent_navy" aria-label="Navy accent" class="accent-swatch"><span class="bg-[#212832]"></span></button>
+                    <div id="accentSwatches" class="color-swatch-row shrink-0">
+                        <button type="button" data-accent="blue" data-i18n-aria="accent_blue" aria-label="Blue accent" aria-checked="false" class="color-swatch"><span class="color-swatch-dot"></span></button>
+                        <button type="button" data-accent="teal" data-i18n-aria="accent_teal" aria-label="Teal accent" aria-checked="false" class="color-swatch"><span class="color-swatch-dot"></span></button>
+                        <button type="button" data-accent="green" data-i18n-aria="accent_green" aria-label="Green accent" aria-checked="false" class="color-swatch"><span class="color-swatch-dot"></span></button>
+                        <button type="button" data-accent="purple" data-i18n-aria="accent_purple" aria-label="Purple accent" aria-checked="false" class="color-swatch"><span class="color-swatch-dot"></span></button>
+                        <button type="button" data-accent="pink" data-i18n-aria="accent_pink" aria-label="Pink accent" aria-checked="false" class="color-swatch"><span class="color-swatch-dot"></span></button>
+                        <button type="button" data-accent="orange" data-i18n-aria="accent_orange" aria-label="Orange accent" aria-checked="false" class="color-swatch"><span class="color-swatch-dot"></span></button>
+                        <button type="button" data-accent="red" data-i18n-aria="accent_red" aria-label="Red accent" aria-checked="false" class="color-swatch"><span class="color-swatch-dot"></span></button>
+                        <button type="button" data-accent="navy" data-i18n-aria="accent_navy" aria-label="Navy accent" aria-checked="false" class="color-swatch"><span class="color-swatch-dot"></span></button>
                     </div>
                 </div>
 

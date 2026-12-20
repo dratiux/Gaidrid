@@ -1670,8 +1670,7 @@ function paintToggle(btn, circle, on) {
 function paintAccents() {
   const cur = state.accent || 'blue';
   document.querySelectorAll('#accentSwatches [data-accent]').forEach((b) => {
-    const on = b.getAttribute('data-accent') === cur;
-    b.classList.toggle('is-selected-neutral', on);
+    b.setAttribute('aria-checked', String(b.getAttribute('data-accent') === cur));
   });
 }
 
@@ -4558,8 +4557,8 @@ function paintColorRow() {
   const cur = hidden.value;
   row.innerHTML = APPCOLORS.map((c) => {
     const on = c === cur;
-    return '<button type="button" data-color="' + c + '" title="Tile color" class="w-8 h-8 rounded-xl flex items-center justify-center transition-all ' + c + (on ? ' is-selected' : ' hover:scale-105') + '">'
-      + '<span class="w-3 h-3 rounded-full bg-current"></span></button>';
+    return '<button type="button" data-color="' + c + '" title="Tile color" aria-checked="' + (on ? 'true' : 'false') + '" class="color-swatch ' + c + '">'
+      + '<span class="color-swatch-dot"></span></button>';
   }).join('');
   row.querySelectorAll('[data-color]').forEach((b) => b.addEventListener('click', () => {
     hidden.value = b.getAttribute('data-color');

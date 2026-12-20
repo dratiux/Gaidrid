@@ -374,12 +374,96 @@ const check = (name, ok, detail) => {
         markReadMin: getComputedStyle(document.getElementById('newsMarkRead')).minHeight
       };
     });
-    check('touch targets are at least 44px',
+    check('close/info/mark-read targets are 44px and swatches are 32px',
       touchSizes.close[0] >= 44 && touchSizes.close[1] >= 44
-        && touchSizes.swatches.every(([w, h]) => w >= 44 && h >= 44)
+        && touchSizes.swatches.every(([w, h]) => w === 32 && h === 32)
         && touchSizes.info[0] >= 44 && touchSizes.info[1] >= 44
         && parseFloat(touchSizes.markReadMin) >= 44,
       JSON.stringify(touchSizes));
+
+    const swatchMetrics = await page.evaluate(async () => {
+      const wait = () => new Promise((r) => setTimeout(r, 1200));
+      const row = document.getElementById('accentSwatches');
+      const first = row.querySelector('[data-accent]');
+      const r = first.getBoundingClientRect();
+      row.querySelector('[data-accent="pink"]').click();
+      await wait();
+      const sel = row.querySelector('[data-accent="pink"]');
+      const ring = getComputedStyle(sel).boxShadow;
+      const dot = sel.querySelector('.color-swatch-dot').getBoundingClientRect();
+      const prev = state.themeMode;
+      state.themeMode = 'dark';
+      applyTheme();
+      await wait();
+      const n = row.querySelector('[data-accent="navy"]');
+      const darkNavy = { border: getComputedStyle(n).borderTopColor, ring: getComputedStyle(n).boxShadow };
+      state.themeMode = prev;
+      applyTheme();
+      return {
+        w: r.width, h: r.height, gap: parseFloat(getComputedStyle(row).gap),
+        ring, dot: dot.width, checked: sel.getAttribute('aria-checked'),
+        wrap: getComputedStyle(row).flexWrap, darkNavy
+      };
+    });
+    check('accent swatches use the shared 32px tile', swatchMetrics.w === 32 && swatchMetrics.h === 32
+      && swatchMetrics.gap === 6 && swatchMetrics.dot === 12 && swatchMetrics.checked === 'true'
+      && swatchMetrics.wrap === 'nowrap', JSON.stringify(swatchMetrics));
+    check('selected swatch ring is its own colour, not the accent',
+      /219,\s*39,\s*119/.test(swatchMetrics.ring) && !/26,\s*115,\s*232/.test(swatchMetrics.ring),
+      swatchMetrics.ring);
+    check('navy swatch has a visible dark border', swatchMetrics.darkNavy.border !== 'rgba(0, 0, 0, 0)'
+      && swatchMetrics.darkNavy.border !== 'transparent', JSON.stringify(swatchMetrics.darkNavy));
+    const ringRatios = await page.evaluate(async () => {
+      const row = document.getElementById('accentSwatches');
+      row.querySelectorAll('.color-swatch').forEach((b) => { b.style.transition = 'none'; });
+      const ch = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+      const lum = (c) => 0.2126 * ch(c[0]) + 0.7152 * ch(c[1]) + 0.0722 * ch(c[2]);
+      const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+      const panelBg = window.__toRgb(getComputedStyle(document.querySelector('#settingsModal > div')).backgroundColor);
+      const alphaOf = (s) => { const m = String(s).match(/\/\s*([\d.]+)\s*\)/); return m ? parseFloat(m[1]) : 1; };
+      const over = (fg, a, bg) => fg.map((c, i) => c * a + bg[i] * (1 - a));
+      const out = {};
+      for (const b of row.querySelectorAll('[data-accent]')) {
+        b.click();
+        await new Promise((r) => requestAnimationFrame(r));
+        const sel = row.querySelector('[data-accent="' + b.getAttribute('data-accent') + '"]');
+        const ring = (getComputedStyle(sel).boxShadow.match(/rgba?\([^)]*\)/) || [''])[0];
+        const bg = getComputedStyle(sel).backgroundColor;
+        const tile = over(window.__toRgb(bg), alphaOf(bg), panelBg);
+        out[b.getAttribute('data-accent')] = { ratio: +ratio(window.__toRgb(ring), tile).toFixed(2), ring, bg };
+      }
+      return out;
+    });
+    check('every selected swatch ring reaches 3:1 against its tile',
+      Object.values(ringRatios).every((v) => v.ratio >= 3),
+      JSON.stringify(ringRatios));
+
+    await page.evaluate(() => document.getElementById('openAddAppBtn').click());
+    await page.waitForTimeout(100);
+    const shortcutSwatches = await page.evaluate(async () => {
+      const wait = () => new Promise((r) => setTimeout(r, 1200));
+      const row = document.getElementById('appColorRow');
+      const first = row.querySelector('[data-color]');
+      const r = first.getBoundingClientRect();
+      const key = [...row.querySelectorAll('[data-color]')].find((b) => /pink/.test(b.getAttribute('data-color'))).getAttribute('data-color');
+      row.querySelector('[data-color="' + key + '"]').click();
+      await wait();
+      const sel = row.querySelector('[data-color="' + key + '"]');
+      return {
+        w: r.width, h: r.height, gap: parseFloat(getComputedStyle(row).gap),
+        wrap: getComputedStyle(row).flexWrap,
+        ring: getComputedStyle(sel).boxShadow,
+        dot: sel.querySelector('.color-swatch-dot').getBoundingClientRect().width,
+        checked: sel.getAttribute('aria-checked')
+      };
+    });
+    check('shortcut colour picker uses the same swatch',
+      shortcutSwatches.w === 32 && shortcutSwatches.h === 32 && shortcutSwatches.gap === 6
+        && shortcutSwatches.dot === 12 && shortcutSwatches.checked === 'true'
+        && shortcutSwatches.wrap === 'nowrap', JSON.stringify(shortcutSwatches));
+    check('shortcut selected ring is the swatch colour',
+      /219,\s*39,\s*119/.test(shortcutSwatches.ring), shortcutSwatches.ring);
+    await page.click('#closeAddAppBtn');
     await page.click('#themeLight');
     await page.waitForTimeout(150);
     check('light theme applies', await page.evaluate(() => !document.documentElement.classList.contains('dark')));
