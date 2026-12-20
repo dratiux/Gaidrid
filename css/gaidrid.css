@@ -8,17 +8,23 @@ body {
    that sits inside the container's padding, so it is inset by construction. */
 .overlay-divider { border-block-start: 1px solid var(--nt-divider); }
 .overlay-divider-b { border-block-end: 1px solid var(--nt-divider); }
+/* The sticky header already rules the top edge: no second line above the
+   first section of a tab. Dividers stay between sections. */
+[data-settings-group] > .overlay-divider:first-child { border-block-start: 0; }
 
 /* One size ladder: 32 dense, 36 default, 44 touch/icon-only. */
 .nt-control {
+  height: var(--nt-control-h);
   min-height: var(--nt-control-h);
   border-radius: var(--nt-radius-control);
 }
 .nt-control-dense {
+  height: var(--nt-control-h-dense);
   min-height: var(--nt-control-h-dense);
   border-radius: var(--nt-radius-chip);
 }
 .nt-control-touch {
+  height: var(--nt-control-h-touch);
   min-height: var(--nt-control-h-touch);
   border-radius: var(--nt-radius-control);
 }

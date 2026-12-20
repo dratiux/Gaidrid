@@ -366,6 +366,21 @@ const check = (name, ok, detail) => {
     check('settings tab reaches its group in one click', await page.evaluate(() =>
       [...document.querySelectorAll('[data-settings-group]')].filter((g) => !g.classList.contains('hidden')).map((g) => g.getAttribute('data-settings-group')).join() === 'home'
       && document.getElementById('sectionRows').getClientRects().length > 0));
+    const dividerState = await page.evaluate(async () => {
+      const out = {};
+      for (const tab of ['home', 'widgets', 'data', 'appearance', 'general']) {
+        document.querySelector('[data-settings-tab="' + tab + '"]').click();
+        await new Promise((r) => setTimeout(r, 20));
+        out[tab] = [...document.querySelectorAll('[data-settings-group]:not(.hidden) > .overlay-divider')]
+          .map((el) => getComputedStyle(el).borderTopWidth);
+      }
+      document.querySelector('[data-settings-tab="general"]').click();
+      return out;
+    });
+    check('no divider above the first section of a tab',
+      Object.values(dividerState).every((ws) => ws.length === 0
+        || (parseFloat(ws[0]) === 0 && ws.slice(1).every((v) => parseFloat(v) === 1))),
+      JSON.stringify(dividerState));
     await page.click('[data-settings-tab="appearance"]');
     const touchSizes = await page.evaluate(() => {
       const r = (el) => { const b = el.getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height)]; };
