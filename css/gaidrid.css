@@ -31,6 +31,17 @@ body {
   border-radius: var(--nt-radius-overlay);
   border-color: var(--nt-border);
 }
+/* Inside overlays: chrome for inputs, content for cards. Two tokens only. */
+[role="dialog"][aria-modal="true"] [class*="border-gray-100"],
+[role="dialog"][aria-modal="true"] [class*="border-gray-200"],
+[role="dialog"][aria-modal="true"] [class*="border-gray-300"],
+[role="dialog"][aria-modal="true"] [class*="dark:border-white/10"]:not(input):not(select):not(textarea),
+[role="dialog"][aria-modal="true"] [class*="dark:border-gray-700"] {
+  border-color: var(--nt-border-content);
+}
+[role="dialog"][aria-modal="true"] :is(input, select, textarea) {
+  border-color: var(--nt-border);
+}
 
 /* Named controls on the ladder. Text links stay links. */
 #userNameInput, #weatherLocationInput, #newsFeedInput, #promptInput,
@@ -147,6 +158,10 @@ textarea::selection {
 /* Command palette: grouped rows (Actions / Tabs / Bookmarks / History /
    Search). Header rows are decorative; only .pal-row items take keyboard
    nav. Active row uses the accent tint like search suggestions. */
+#paletteList {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent 100%);
+}
 .pal-group + .pal-group {
   margin-top: 2px;
 }
@@ -908,8 +923,14 @@ button[id^="close"] {
   line-height: 1;
 }
 .weather-trigger[hidden] { display: none; }
+#weatherIconContainer {
+  width: 1.25rem;
+  min-width: 1.25rem;
+}
 .weather-temp-compact {
   margin-inline-start: 0;
+  min-width: 2rem;
+  text-align: center;
   font-size: 0.6875rem;
   font-weight: 600;
   letter-spacing: 0.01em;

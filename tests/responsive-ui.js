@@ -247,7 +247,10 @@ const rect = (page, sel) => page.evaluate((s) => {
       assert.ok(p.gap >= 5, 'icon and temperature have a gap (' + p.gap + 'px)');
     });
     await check(`weather ${w}x${h}: Escape closes and restores focus`, async () => {
+      if (!(await page.isVisible('#weatherPanel'))) await page.click('#weatherWidget');
+      await page.waitForTimeout(100);
       await page.keyboard.press('Escape');
+      await page.waitForTimeout(100);
       assert.equal(await page.isVisible('#weatherPanel'), false);
       assert.equal(await page.evaluate(() => document.activeElement.id), 'weatherWidget');
     });
@@ -382,8 +385,10 @@ const rect = (page, sel) => page.evaluate((s) => {
         temp: document.getElementById('weatherTemp').textContent,
         status: document.getElementById('weatherStatus').textContent,
         detailsHidden: document.getElementById('weatherDetails').hidden,
-        icon: document.getElementById('weatherIcon').className
+        icon: document.getElementById('weatherIcon').className,
+        statusH: document.getElementById('weatherStatus').getBoundingClientRect().height
       }));
+      assert.ok(s.statusH > 0, 'loading message has a box');
       assert.equal(s.temp, '—');
       assert.match(s.status, /Loading weather/);
       assert.equal(s.detailsHidden, true);
@@ -404,9 +409,11 @@ const rect = (page, sel) => page.evaluate((s) => {
         detailsHidden: document.getElementById('weatherDetails').hidden,
         dashes: [...document.querySelectorAll('#weatherDetails strong')].map((el) => el.textContent),
         retry: (document.querySelector('#weatherRefreshBtn span') || {}).textContent || '',
-        height: document.getElementById('weatherPanel').getBoundingClientRect().height
+        height: document.getElementById('weatherPanel').getBoundingClientRect().height,
+        statusH: document.getElementById('weatherStatus').getBoundingClientRect().height
       }));
       assert.match(s.status, /Couldn't load weather/);
+      assert.ok(s.statusH > 0, 'failure message has a box');
       assert.equal(s.temp, '');
       assert.equal(s.condition, '');
       assert.ok(s.icon.includes('fa-cloud') && !s.icon.includes('fa-sun'));
@@ -415,17 +422,19 @@ const rect = (page, sel) => page.evaluate((s) => {
       assert.match(s.retry, /Retry/);
       assert.ok(s.height > 350, 'panel does not collapse on failure (' + s.height + 'px)');
     });
-    await check('error state: pill has no temperature and a distinct failure look', async () => {
+    await check('error state: stable pill, placeholder and a distinct failure look', async () => {
       const p = await page.evaluate(() => ({
         temp: (document.getElementById('weatherTempCompact') || {}).textContent || '',
         status: document.getElementById('weatherWidget').getAttribute('data-weather-status'),
         icon: document.getElementById('weatherIcon').className,
-        retry: (document.querySelector('#weatherRefreshBtn span') || {}).textContent || ''
+        retry: (document.querySelector('#weatherRefreshBtn span') || {}).textContent || '',
+        pillW: document.getElementById('weatherWidget').getBoundingClientRect().width
       }));
-      assert.strictEqual(p.temp, '', 'no stale temperature');
+      assert.strictEqual(p.temp, '--', 'placeholder, not a stale temperature');
       assert.strictEqual(p.status, 'error');
       assert.ok(p.icon.includes('fa-cloud-bolt'), 'failure icon differs from a cloudy day: ' + p.icon);
       assert.match(p.retry, /Retry/i, 'refresh action is relabelled Retry');
+      assert.ok(p.pillW >= 70, 'pill keeps its width on failure (' + p.pillW + 'px)');
     });
     await context.close();
   }

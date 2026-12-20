@@ -252,8 +252,9 @@ const state = {
             // Temperature is readable without opening the panel.
             const compact = document.getElementById('weatherTempCompact');
             if (compact) {
-                compact.textContent = ready ? temp : '';
-                compact.classList.toggle('hidden', !ready);
+                // Keep the capsule width stable when data is missing.
+                compact.textContent = ready ? temp : (state.wxStatus === 'loading' ? '…' : '--');
+                compact.classList.remove('hidden');
             }
             const trigger = document.getElementById('weatherWidget');
             if (trigger) {

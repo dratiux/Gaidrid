@@ -238,6 +238,7 @@ const check = (name, ok, detail) => {
         inputW: input.getBoundingClientRect().width,
         listW: list.getBoundingClientRect().width,
         padBottom: parseFloat(getComputedStyle(list).paddingBottom),
+        mask: getComputedStyle(list).maskImage || getComputedStyle(list).webkitMaskImage,
         subColor: getComputedStyle(sub).color,
         subRatio: Math.round(ratio(rgb(getComputedStyle(sub).color), bg) * 100) / 100,
         headColor: getComputedStyle(head).color,
@@ -247,9 +248,10 @@ const check = (name, ok, detail) => {
       applyTheme();
       return out;
     });
-    check('palette list matches the input width and ends with 8px padding',
-      Math.abs(paletteMetrics.listW - paletteMetrics.inputW) < 0.5 && Math.abs(paletteMetrics.padBottom - 8) < 0.5,
-      JSON.stringify({ input: paletteMetrics.inputW, list: paletteMetrics.listW, pad: paletteMetrics.padBottom }));
+    check('palette list matches the input width, ends with 8px padding and fades',
+      Math.abs(paletteMetrics.listW - paletteMetrics.inputW) < 0.5 && Math.abs(paletteMetrics.padBottom - 8) < 0.5
+        && paletteMetrics.mask && paletteMetrics.mask !== 'none',
+      JSON.stringify({ input: paletteMetrics.inputW, list: paletteMetrics.listW, pad: paletteMetrics.padBottom, mask: paletteMetrics.mask }));
     check('palette secondary text reaches 4.5:1',
       paletteMetrics.subRatio >= 4.5 && paletteMetrics.headRatio >= 4.5,
       JSON.stringify({ sub: paletteMetrics.subColor, subRatio: paletteMetrics.subRatio, head: paletteMetrics.headColor, headRatio: paletteMetrics.headRatio }));

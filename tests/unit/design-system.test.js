@@ -25,8 +25,12 @@ test('dividers: weather rows and footer use the token', () => {
 test('dividers: no overlay keeps a raw Tailwind border rule', () => {
   assert.ok(!/border-t border-gray-100/.test(html), 'raw border-t left in an overlay');
   assert.ok(!/border-b border-gray-200 dark:border-white\/10/.test(html), 'raw border-b left in an overlay');
+  assert.ok(!/overlay-divider\/50/.test(html), 'a non-existent divider utility is in the markup');
   assert.match(html, /id="settingsTabs"[^>]*class="settings-tab-strip/);
-  assert.ok((html.match(/overlay-divider(?!-b)/g) || []).length >= 9, 'overlay footers/headers use the shared class');
+  for (const key of ['sec_home', 'sec_clock', 'sec_weather', 'sec_sports', 'sec_news', 'sec_backup']) {
+    assert.match(html, new RegExp('pt-3 overlay-divider[^>]*>\\s*<h4[^>]*data-i18n="' + key + '"'),
+      key + ' header lost its divider');
+  }
 });
 
 test('controls: the ladder has three heights and four radii', () => {
@@ -50,6 +54,20 @@ test('controls: named modal controls use the ladder, not one-off heights', () =>
 
 test('settings: the mobile tab strip keeps 20px end padding', () => {
   assert.match(css, /@media \(max-width: 640px\)\s*\{[\s\S]*?#settingsTabs\s*\{[\s\S]*?padding-inline-end:\s*20px/);
+});
+
+test('borders: modal internals use the chrome and content tokens', () => {
+  assert.match(css, /\[role="dialog"\]\[aria-modal="true"\] \[class\*="border-gray-100"\][\s\S]*?border-color:\s*var\(--nt-border-content\)/);
+  assert.match(css, /\[role="dialog"\]\[aria-modal="true"\] :is\(input, select, textarea\)\s*\{[\s\S]*?border-color:\s*var\(--nt-border\)/);
+});
+
+test('unread: the tools badge and the news dot share one colour and shape', () => {
+  const news = fs.readFileSync(R + 'js/news.js', 'utf8');
+  assert.match(css, /\.nav-badge\s*\{[\s\S]*?background:\s*rgb\(var\(--accent-rgb\)\)/);
+  assert.match(css, /\.nav-badge\s*\{[\s\S]*?border-radius:\s*9999px/);
+  const dot = (news.match(/class="[^"]*news-unread[^"]*"/) || [''])[0];
+  assert.match(dot, /bg-google-blue/);
+  assert.match(dot, /rounded-full/);
 });
 
 test('rtl: directional icons mirror with the rtl variant', () => {
