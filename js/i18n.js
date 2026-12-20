@@ -580,7 +580,7 @@ function renderLangOptions() {
   if (!panel) return;
   const cur = (typeof state !== 'undefined' && state.lang) || 'auto';
   panel.innerHTML = langList().map((l) =>
-    '<button type="button" data-langopt="' + l.id + '" class="w-full text-start px-3 py-1.5 text-xs transition-colors ' + (l.id === cur ? 'font-semibold text-google-blue bg-google-blue/10' : 'text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/10') + '">' + l.label + '</button>'
+    '<button type="button" data-langopt="' + l.id + '" aria-pressed="' + (l.id === cur ? 'true' : 'false') + '" class="nt-select-option">' + l.label + '</button>'
   ).join('');
   paintLangSeg();
 }

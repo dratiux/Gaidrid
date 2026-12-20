@@ -575,8 +575,8 @@
                         <div class="text-xs text-gray-400" data-i18n="lang_desc">Interface language</div>
                     </div>
                     <div class="relative shrink-0">
-                        <button id="langField" class="flex items-center gap-1.5 bg-gray-100 dark:bg-white/[0.06] border border-gray-200 dark:border-white/10 rounded-lg px-3 py-1.5 text-xs font-medium text-gray-700 dark:text-gray-200 hover:border-google-blue/40 dark:hover:border-white/20 transition-colors"><span id="langFieldLabel">Auto</span><i class="fa-solid fa-chevron-down text-[10px] text-gray-400"></i></button>
-                        <div id="langPanel" class="hidden absolute end-0 top-full mt-1.5 w-36 bg-white dark:bg-[#232c38] border border-gray-200 dark:border-white/10 rounded-xl shadow-xl overflow-hidden z-50 py-1"></div>
+                        <button id="langField" class="nt-select-field"><span id="langFieldLabel">Auto</span><i class="fa-solid fa-chevron-down text-[10px] text-gray-400"></i></button>
+                        <div id="langPanel" data-select-panel="lang" class="nt-select-panel hidden w-40"></div>
                     </div>
                 </div>
 
@@ -984,18 +984,15 @@
                 </div>
 
                 <!-- Export / Import -->
-                <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center justify-between">
                     <div>
                         <div class="text-sm font-medium text-gray-700 dark:text-gray-200" data-i18n="backup_title">Backup settings</div>
                         <div id="backupStatus" class="text-xs text-gray-400" data-i18n="backup_desc">Export or import a JSON backup</div>
                     </div>
-                    <div class="relative shrink-0">
-                        <button type="button" id="backupField" data-select-field="backup" class="nt-select-field"><span data-i18n="sec_backup">Backup</span><i class="fa-solid fa-chevron-down text-[10px]"></i></button>
-                        <div id="backupPanel" data-select-panel="backup" class="nt-select-panel hidden">
-                            <button id="exportBtn" data-i18n="backup_export" class="nt-select-option">Export</button>
-                            <button id="importBtn" data-i18n="backup_import" class="nt-select-option">Import</button>
-                            <input type="file" id="importFileInput" accept="application/json,.json" class="hidden">
-                        </div>
+                    <div class="flex gap-2 shrink-0">
+                        <button id="exportBtn" data-i18n="backup_export" class="nt-control px-3 rounded-xl text-xs font-medium bg-gray-100 dark:bg-white/[0.06] text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-white/10 hover:bg-gray-200 dark:hover:bg-white/10 transition-all">Export</button>
+                        <button id="importBtn" data-i18n="backup_import" class="nt-control px-3 rounded-xl text-xs font-medium bg-gray-100 dark:bg-white/[0.06] text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-white/10 hover:bg-gray-200 dark:hover:bg-white/10 transition-all">Import</button>
+                        <input type="file" id="importFileInput" accept="application/json,.json" class="hidden">
                     </div>
                 </div>
                 </div>
@@ -1140,8 +1137,8 @@
             <div class="flex items-center justify-center gap-2 mt-3">
                 <span class="text-xs text-gray-400" data-i18n="pomo_task">Task</span>
                 <div class="relative">
-                    <button id="taskField" class="flex items-center gap-1.5 max-w-44 bg-gray-50 dark:bg-white/[0.06] border border-gray-200 dark:border-white/10 rounded-xl px-2.5 py-1.5 text-xs text-gray-700 dark:text-gray-200 hover:border-google-blue/40 transition-colors"><span id="taskFieldLabel" class="truncate">None</span><i class="fa-solid fa-chevron-down text-[10px] text-gray-400 shrink-0"></i></button>
-                    <div id="taskPanel" class="hidden absolute start-0 top-full mt-1.5 w-48 max-h-44 overflow-y-auto no-scrollbar bg-white dark:bg-[#232c38] border border-gray-200 dark:border-white/10 rounded-xl shadow-xl z-50 py-1 scroll-safe scroll-body"></div>
+                    <button id="taskField" class="nt-select-field max-w-44"><span id="taskFieldLabel" class="truncate">None</span><i class="fa-solid fa-chevron-down text-[10px] text-gray-400 shrink-0"></i></button>
+                    <div id="taskPanel" data-select-panel="task" class="nt-select-panel hidden start-0 end-auto w-48 max-h-44 overflow-y-auto no-scrollbar scroll-safe scroll-body"></div>
                 </div>
             </div>
             <div class="flex items-center justify-between mt-4 pt-3 overlay-divider text-start text-start">

@@ -4125,8 +4125,8 @@ function paintPomoTaskSelect() {
   }
   const panel = document.getElementById('taskPanel');
   if (panel) {
-    panel.innerHTML = '<button type="button" data-taskopt="" class="w-full text-start px-3 py-1.5 text-xs transition-colors ' + (!cur ? 'font-semibold text-google-blue bg-google-blue/10' : 'text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/10') + '">' + escHtml(t('pomo_none')) + '</button>'
-      + open.map((tk) => '<button type="button" data-taskopt="' + escHtml(tk.id) + '" class="w-full text-start px-3 py-1.5 text-xs truncate transition-colors ' + (tk.id === cur ? 'font-semibold text-google-blue bg-google-blue/10' : 'text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/10') + '">' + escHtml(tk.text) + '</button>').join('');
+    panel.innerHTML = '<button type="button" data-taskopt="" aria-pressed="' + (!cur ? 'true' : 'false') + '" class="nt-select-option">' + escHtml(t('pomo_none')) + '</button>'
+      + open.map((tk) => '<button type="button" data-taskopt="' + escHtml(tk.id) + '" aria-pressed="' + (tk.id === cur ? 'true' : 'false') + '" class="nt-select-option">' + escHtml(tk.text) + '</button>').join('');
   }
   if (state.activeTask !== cur) {
     state.activeTask = cur || null;
