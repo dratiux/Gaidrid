@@ -176,23 +176,30 @@ const rect = (page, sel) => page.evaluate((s) => {
       await check('swatch rows stay on one line at 390', async () => {
         await page.click('#settingsBtn');
         await page.waitForTimeout(150);
+        await page.click('[data-settings-tab="appearance"]');
         const accent = await page.evaluate(() => {
           const row = document.getElementById('accentSwatches');
-          return { wrap: getComputedStyle(row).flexWrap, h: row.getBoundingClientRect().height, scroll: row.scrollWidth, client: row.clientWidth };
+          const title = document.getElementById('accentTitle');
+          const rr = row.getBoundingClientRect(), tr = title.getBoundingClientRect();
+          return { wrap: getComputedStyle(row).flexWrap, h: rr.height, w: rr.width, top: rr.top, titleBottom: tr.bottom, scroll: row.scrollWidth, client: row.clientWidth };
         });
         await page.evaluate(() => document.getElementById('openAddAppBtn').click());
         await page.waitForTimeout(100);
         const appRow = await page.evaluate(() => {
           const row = document.getElementById('appColorRow');
-          return { wrap: getComputedStyle(row).flexWrap, h: row.getBoundingClientRect().height };
+          const label = row.parentElement.querySelector('label');
+          return { wrap: getComputedStyle(row).flexWrap, h: row.getBoundingClientRect().height, top: row.getBoundingClientRect().top, labelBottom: label.getBoundingClientRect().bottom };
         });
         await page.click('#closeAddAppBtn');
         await page.click('#closeSettingsBtn');
         assert.strictEqual(accent.wrap, 'nowrap');
         assert.ok(accent.h <= 33, 'accent row height ' + accent.h);
+        assert.ok(accent.w >= 250, 'accent row is full width (' + accent.w + ')');
+        assert.ok(accent.top >= accent.titleBottom - 1, 'accent row is stacked under the text');
         assert.ok(accent.scroll <= accent.client + 1, 'accent row fits without scrolling');
         assert.strictEqual(appRow.wrap, 'nowrap');
         assert.ok(appRow.h <= 33, 'shortcut row height ' + appRow.h);
+        assert.ok(appRow.top >= appRow.labelBottom - 1, 'shortcut row is stacked under its label');
       });
     }
     if (w <= 400) {

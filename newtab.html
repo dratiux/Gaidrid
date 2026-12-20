@@ -468,7 +468,7 @@
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1" data-i18n="app_color_l">Color</label>
-                    <div id="appColorRow" class="color-swatch-row"></div>
+                    <div id="appColorRow" class="color-swatch-row w-full"></div>
                     <input type="hidden" id="appColorInput" value="bg-blue-50 text-[#1a73e8] dark:bg-blue-950/40">
                 </div>
                 <div class="flex justify-end gap-2 pt-2">
@@ -657,19 +657,19 @@
                         <div class="text-xs text-gray-400" data-i18n="appear_desc">Light, dark, or follow system</div>
                     </div>
                     <div class="flex bg-gray-100 dark:bg-white/[0.06] p-1 rounded-lg text-xs font-medium shrink-0">
-                        <button id="themeLight" data-i18n="theme_light" class="px-2.5 py-1 rounded-md text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-white">Light</button>
-                        <button id="themeDark" data-i18n="theme_dark" class="px-2.5 py-1 rounded-md bg-white dark:bg-white/10 text-gray-800 dark:text-white shadow-xs font-semibold">Dark</button>
-                        <button id="themeAuto" data-i18n="theme_auto" class="px-2.5 py-1 rounded-md text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-white">Auto</button>
+                        <button id="themeLight" data-i18n="theme_light" class="nt-segment px-2.5 py-1 rounded-md text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-white">Light</button>
+                        <button id="themeDark" data-i18n="theme_dark" class="nt-segment px-2.5 py-1 rounded-md bg-white dark:bg-white/10 text-gray-800 dark:text-white shadow-xs font-semibold">Dark</button>
+                        <button id="themeAuto" data-i18n="theme_auto" class="nt-segment px-2.5 py-1 rounded-md text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-white">Auto</button>
                     </div>
                 </div>
 
-                <!-- Accent color -->
-                <div class="flex items-center justify-between">
+                <!-- Accent color: label and description above, swatches below -->
+                <div class="flex flex-col gap-2">
                     <div>
-                        <div class="text-sm font-medium text-gray-700 dark:text-gray-200" data-i18n="accent_title">Accent color</div>
+                        <div id="accentTitle" class="text-sm font-medium text-gray-700 dark:text-gray-200" data-i18n="accent_title">Accent color</div>
                         <div class="text-xs text-gray-400" data-i18n="accent_desc">Links, toggles and highlights</div>
                     </div>
-                    <div id="accentSwatches" class="color-swatch-row shrink-0">
+                    <div id="accentSwatches" class="color-swatch-row w-full">
                         <button type="button" data-accent="blue" data-i18n-aria="accent_blue" aria-label="Blue accent" aria-checked="false" class="color-swatch"><span class="color-swatch-dot"></span></button>
                         <button type="button" data-accent="teal" data-i18n-aria="accent_teal" aria-label="Teal accent" aria-checked="false" class="color-swatch"><span class="color-swatch-dot"></span></button>
                         <button type="button" data-accent="green" data-i18n-aria="accent_green" aria-label="Green accent" aria-checked="false" class="color-swatch"><span class="color-swatch-dot"></span></button>
