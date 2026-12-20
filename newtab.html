@@ -56,14 +56,18 @@
             </button>
             <div id="navSecondary" class="hidden">
                 <button type="button" id="sportsBtn" data-nav-secondary data-i18n-aria="nav_sports" data-i18n-title="nav_sports" class="nav-secondary-item" title="Sports scores">
-                    <i class="fa-solid fa-trophy text-base"></i>
+                    <span class="nav-icon-box relative inline-flex items-center justify-center w-4 h-6">
+                        <i class="fa-solid fa-trophy text-base"></i>
+                        <span id="sportsLiveBadge" class="nav-badge hidden items-center justify-center"></span>
+                    </span>
                     <span class="nav-menu-label" data-i18n="nav_sports">Sports scores</span>
-                    <span id="sportsLiveBadge" class="hidden absolute top-0 end-0 min-w-4 h-4 px-0.5 rounded-full bg-red-500 text-white text-[10px] font-bold items-center justify-center leading-4"></span>
                 </button>
                 <button type="button" id="newsBtn" data-nav-secondary data-i18n-aria="nav_news" data-i18n-title="nav_news" class="nav-secondary-item" title="News / RSS">
-                    <i class="fa-solid fa-newspaper text-base"></i>
+                    <span class="nav-icon-box relative inline-flex items-center justify-center w-4 h-6">
+                        <i class="fa-solid fa-newspaper text-base"></i>
+                        <span id="newsLiveBadge" class="nav-badge hidden items-center justify-center"></span>
+                    </span>
                     <span class="nav-menu-label" data-i18n="nav_news">News / RSS</span>
-                    <span id="newsLiveBadge" class="hidden absolute top-0 end-0 min-w-4 h-4 px-0.5 rounded-full bg-red-500 text-white text-[10px] font-bold items-center justify-center leading-4"></span>
                 </button>
                 <button type="button" id="pomoBtn" data-nav-secondary data-i18n-aria="nav_pomo" data-i18n-title="nav_pomo" class="nav-secondary-item" title="Focus timer">
                     <i class="fa-solid fa-stopwatch text-base"></i>

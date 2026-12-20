@@ -678,8 +678,39 @@ html.theme-swap body * {
    this menu. Labels are hidden in the dock and shown here; nothing is cloned.
    Logical inset properties keep the menu anchored correctly in RTL. */
 .nav-menu-label { display: none; }
-.settings-tab-strip {
+.nav-icon-box { flex: 0 0 auto; }
+.nav-badge {
+  position: absolute;
+  inset-block-start: -6px;
+  inset-inline-end: -6px;
+  width: 16px;
+  height: 16px;
+  min-width: 16px;
+  padding: 0 2px;
+  font-size: 10px;
+  line-height: 16px;
+  border-radius: 9999px;
+  background: rgb(var(--accent-rgb));
+  color: #fff;
+  box-shadow: 0 0 0 2px #fff;
+}
+.dark .nav-badge { box-shadow: 0 0 0 2px #232c38; }
+.settings-sticky {
+  position: sticky;
+  /* The scrollport starts at the panel's content edge; -24px puts the
+     block's border at the panel edge and lets its padding cover the band. */
+  top: -24px;
+  z-index: 10;
+  margin-top: -24px;
+  padding-top: 24px;
+  background: #fff;
   border-block-end: 1px solid var(--nt-divider);
+}
+.dark .settings-sticky {
+  background: #232c38;
+}
+#settingsModal > div {
+  scroll-padding-top: 109px;
 }
 @media (max-width: 640px) {
   #settingsTabs {

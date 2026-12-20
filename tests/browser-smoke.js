@@ -154,6 +154,40 @@ const check = (name, ok, detail) => {
       toolRows.length === 6 && toolRows.every((r) => r.align === 'start' && r.h >= 44)
         && new Set(toolRows.map((r) => r.textStart)).size === 1,
       JSON.stringify(toolRows));
+    const measureBadge = () => {
+      const badge = document.getElementById('newsLiveBadge');
+      const box = badge.closest('.nav-icon-box');
+      if (!box) return { parent: badge.parentElement.className };
+      const wasHidden = badge.classList.contains('hidden');
+      badge.classList.remove('hidden'); badge.classList.add('flex'); badge.textContent = '3';
+      const row = badge.closest('.nav-secondary-item');
+      const icon = box.querySelector('i');
+      const label = row.querySelector('.nav-menu-label');
+      const b = badge.getBoundingClientRect(), ir = icon.getBoundingClientRect();
+      const lr = label.getBoundingClientRect(), rr = row.getBoundingClientRect();
+      const rtl = document.documentElement.dir === 'rtl';
+      const out = {
+        w: Math.round(b.width), h: Math.round(b.height),
+        top: +(ir.top - b.top).toFixed(1),
+        end: +((rtl ? ir.left - b.left : b.right - ir.right)).toFixed(1),
+        labelGap: +((rtl ? b.left - lr.right : lr.left - b.right)).toFixed(1),
+        rowInset: +((rtl ? b.left - rr.left : rr.right - b.right)).toFixed(1),
+        shadow: getComputedStyle(badge).boxShadow
+      };
+      badge.textContent = '';
+      badge.classList.remove('flex');
+      if (wasHidden) badge.classList.add('hidden');
+      return out;
+    };
+    const badgeEn = await page.evaluate(measureBadge);
+    check('unread badge sits on the icon', badgeEn.w === 16 && badgeEn.h === 16
+      && Math.abs(badgeEn.top - 6) < 0.6 && Math.abs(badgeEn.end - 6) < 0.6
+      && badgeEn.labelGap >= 3.5 && badgeEn.rowInset >= 15, JSON.stringify(badgeEn));
+    await page.evaluate(() => { state.lang = 'ar'; applyI18n(); });
+    const badgeRtl = await page.evaluate(measureBadge);
+    check('unread badge mirrors in Arabic', Math.abs(badgeRtl.end - 6) < 0.6
+      && badgeRtl.labelGap >= 3.5 && badgeRtl.rowInset >= 15, JSON.stringify(badgeRtl));
+    await page.evaluate(() => { state.lang = 'en'; applyI18n(); });
     await page.keyboard.press('Escape');
 
     check('shortcut drawer closed means inert', await page.evaluate(() => document.getElementById('appsDrawer').inert === true));
