@@ -1395,13 +1395,8 @@ const state = {
         // Temperature Unit Switcher
         function setTemperatureUnit(isC) {
             state.isCelsius = isC;
-            if (isC) {
-                unitC.className = "px-2.5 py-1 rounded-md bg-white dark:bg-white/10 text-gray-800 dark:text-white shadow-xs font-semibold";
-                unitF.className = "px-2.5 py-1 text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-white";
-            } else {
-                unitF.className = "px-2.5 py-1 rounded-md bg-white dark:bg-white/10 text-gray-800 dark:text-white shadow-xs font-semibold";
-                unitC.className = "px-2.5 py-1 text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-white";
-            }
+            if (unitC) unitC.setAttribute('aria-pressed', String(isC));
+            if (unitF) unitF.setAttribute('aria-pressed', String(!isC));
             // One formatter for the trigger, the panel and every detail value.
             updateWeatherUI();
         }
@@ -3432,13 +3427,11 @@ function paintBgStyle() {
 }
 
 function paintThemeSeg() {
-  const on = 'px-2.5 py-1 rounded-md bg-white dark:bg-white/10 text-gray-800 dark:text-white shadow-xs font-semibold';
-  const off = 'px-2.5 py-1 rounded-md text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-white';
   const m = state.themeMode || 'auto';
   const map = { light: 'themeLight', dark: 'themeDark', auto: 'themeAuto' };
   Object.keys(map).forEach((k) => {
     const b = document.getElementById(map[k]);
-    if (b) b.className = (k === m) ? on : off;
+    if (b) b.setAttribute('aria-pressed', String(k === m));
   });
 }
 
@@ -3705,10 +3698,18 @@ function applyTemplate(name) {
       if (window.GaidridSave) window.GaidridSave();
     }
   });
+  let activeTemplate = null;
+  const paintTemplateSeg = () => {
+    [['tplFull', 'full'], ['tplMinimal', 'minimal'], ['tplFocus', 'focus']].forEach(([id, name]) => {
+      const b = document.getElementById(id);
+      if (b) b.setAttribute('aria-pressed', String(activeTemplate === name));
+    });
+  };
   [['tplFull', 'full'], ['tplMinimal', 'minimal'], ['tplFocus', 'focus']].forEach(([id, name]) => {
     const b = document.getElementById(id);
-    if (b) b.addEventListener('click', () => applyTemplate(name));
+    if (b) b.addEventListener('click', () => { activeTemplate = name; paintTemplateSeg(); applyTemplate(name); });
   });
+  paintTemplateSeg();
   renderSectionRows();
 })();
 

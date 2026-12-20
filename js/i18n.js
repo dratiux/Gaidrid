@@ -5,7 +5,7 @@ const I18N = {
 en: {
   nav_settings: 'Settings', nav_sports: 'Sports scores', nav_news: 'News / RSS',
   nav_pomo: 'Focus timer', nav_notes: 'Quick notes', nav_tasks: 'Tasks',
-  nav_more: 'Tools',
+  nav_more: 'More',
   search_submit: 'Search', search_ph_short: 'Search or enter URL',
   search_ph: 'Search {engine} or type a URL', search_ph_news: 'Search {engine} News...',
   search_ph_maps: 'Search {engine} Maps...', search_ph_images: 'Search {engine} Images...',
@@ -218,7 +218,7 @@ en: {
 ar: {
   nav_settings: 'الإعدادات', nav_sports: 'الرياضة', nav_news: 'الأخبار',
   nav_pomo: 'مؤقت التركيز', nav_notes: 'ملاحظات سريعة', nav_tasks: 'المهام',
-  nav_more: 'الأدوات',
+  nav_more: 'المزيد',
   search_submit: 'بحث', search_ph_short: 'ابحث أو اكتب رابطاً',
   search_ph: 'ابحث في {engine} أو اكتب رابطاً', search_ph_news: 'ابحث في أخبار {engine}...',
   search_ph_maps: 'ابحث في خرائط {engine}...', search_ph_images: 'ابحث في صور {engine}...',
