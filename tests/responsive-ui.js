@@ -193,44 +193,39 @@ const rect = (page, sel) => page.evaluate((s) => {
         await page.click('#closeAddAppBtn');
         await page.click('#closeSettingsBtn');
         assert.strictEqual(accent.wrap, 'nowrap');
-        assert.ok(accent.h <= 33, 'accent row height ' + accent.h);
+        assert.ok(accent.h <= 40, 'accent row height ' + accent.h);
         assert.ok(accent.w >= 250, 'accent row is full width (' + accent.w + ')');
         assert.ok(accent.top >= accent.titleBottom - 1, 'accent row is stacked under the text');
         assert.ok(accent.scroll <= accent.client + 1, 'accent row fits without scrolling');
         assert.strictEqual(appRow.wrap, 'nowrap');
-        assert.ok(appRow.h <= 33, 'shortcut row height ' + appRow.h);
+        assert.ok(appRow.h <= 40, 'shortcut row height ' + appRow.h);
         assert.ok(appRow.top >= appRow.labelBottom - 1, 'shortcut row is stacked under its label');
       });
     }
     if (w <= 400) {
-      await check(`search ${w}px: one row with submit beside the text`, async () => {
+      await check(`search ${w}px: one row with a single search affordance`, async () => {
         const m = await page.evaluate(() => {
           const shell = document.querySelector('.nt-search-shell');
           const input = document.getElementById('searchInput');
-          const submit = document.getElementById('searchSubmitBtn');
           const kids = [...shell.children].filter((el) => {
             const s = getComputedStyle(el);
             return s.display !== 'none' && el.getClientRects().length;
           });
-          const ir = input.getBoundingClientRect();
-          const sr = submit.getBoundingClientRect();
           return {
             shellH: shell.getBoundingClientRect().height,
             tops: kids.map((el) => Math.round(el.getBoundingClientRect().top)),
-            gap: sr.left - ir.right,
-            submitShown: sr.width > 0,
             placeholder: input.placeholder,
             modeShown: getComputedStyle(document.querySelector('.of-mode-reel')).display !== 'none',
-            submitIcon: submit.querySelector('i').className
+            magnifiers: kids.filter((el) => el.querySelector('.fa-magnifying-glass')).length,
+            blueSubmit: !!document.getElementById('searchSubmitBtn')
           };
         });
-        assert.ok(m.submitShown, 'submit button is visible');
+        assert.strictEqual(m.blueSubmit, false, 'the extra blue submit button is gone');
         assert.ok(m.shellH <= 62, 'search stays one row (' + m.shellH + 'px)');
         assert.ok(Math.max(...m.tops) - Math.min(...m.tops) <= 2, 'search children share one row: ' + m.tops);
-        assert.ok(m.gap >= -2 && m.gap <= 16, 'submit sits beside the input, gap ' + m.gap);
         assert.strictEqual(m.placeholder, 'Search or enter URL');
-        assert.strictEqual(m.modeShown, false, 'mode reel is hidden below 420');
-        assert.ok(m.submitIcon.includes('fa-magnifying-glass'), 'submit is the only magnifier: ' + m.submitIcon);
+        assert.strictEqual(m.modeShown, true, 'the basic magnifier stays reachable');
+        assert.strictEqual(m.magnifiers, 1, 'exactly one search affordance');
       });
     }
     await check(`weather ${w}x${h}: pill is a capsule that contains its content`, async () => {

@@ -1464,7 +1464,6 @@ body:has(#searchForm:focus-within) #bgWatermark {
 #searchInput::placeholder {
   color: var(--nt-text-muted);
 }
-#searchSubmitBtn { display: none; }
 /* Search sits low in the field now, so suggestions must rise from it rather
    than fall off the bottom of the viewport. */
 #suggestionsBox {
@@ -1659,12 +1658,6 @@ header button,
     min-width: 2.75rem;
     min-height: 2.75rem;
   }
-  #searchSubmitBtn {
-    order: 4;
-    display: flex;
-    min-width: 2.75rem;
-    min-height: 2.75rem;
-  }
   #voiceSearchBtn {
     order: 5;
     display: flex;
@@ -1692,11 +1685,6 @@ header button,
   }
 }
 
-@media (max-width: 419px) {
-  /* The mode reel is available in the palette; below 420px the row needs the
-     space so submit is not mistaken for a second search button. */
-  .of-mode-reel { display: none; }
-}
 @media (max-width: 359px) {
   /* Below 360px the one-row control needs the space for input + submit. */
   #voiceSearchBtn { display: none; }
