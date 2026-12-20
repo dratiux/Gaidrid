@@ -305,8 +305,7 @@ function paintNewsFilters() {
     const feeds = state.newsFeeds || [];
     wrap.classList.toggle('hidden', !feeds.length);
     const cur = state.newsFilter || 'all';
-    const btn = (key, label) => '<button type="button" data-newsfilter="' + escHtml(key) + '" class="px-3 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap transition-all '
-      + (cur === key ? 'bg-[#212832] text-white dark:bg-white dark:text-[#212832]' : 'bg-gray-100 dark:bg-white/[0.06] text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-white/10') + '">'
+    const btn = (key, label) => '<button type="button" data-newsfilter="' + escHtml(key) + '" aria-pressed="' + (cur === key ? 'true' : 'false') + '" class="nt-chip">'
       + escHtml(label) + '</button>';
     wrap.innerHTML = btn('all', t('news_all')) + feeds.map((f) => btn(f.url, newsFeedName(f))).join('');
   }

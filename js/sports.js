@@ -107,9 +107,7 @@ function paintSportsLeagues() {
   const leagues = SPORTS_LEAGUES.slice().sort((a, b) => (a.key === state.sportsLeague ? -1 : b.key === state.sportsLeague ? 1 : 0));
   box.innerHTML = leagues.map((l) => {
     const on = l.key === state.sportsLeague;
-    return '<button type="button" data-league="' + l.key + '" aria-pressed="' + (on ? 'true' : 'false') + '" class="px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all border '
-      + (on ? 'bg-[#212832] text-white border-[#212832] dark:bg-white dark:text-[#212832] dark:border-white'
-        : 'bg-gray-100 dark:bg-white/[0.06] text-gray-600 dark:text-gray-300 border-gray-200 dark:border-white/10 hover:bg-gray-200 dark:hover:bg-white/10') + '">'
+    return '<button type="button" data-league="' + l.key + '" aria-pressed="' + (on ? 'true' : 'false') + '" class="nt-chip">'
       + l.label + '</button>';
   }).join('');
   box.querySelectorAll('[data-league]').forEach((b) => b.addEventListener('click', () => {
@@ -666,10 +664,8 @@ function sportsFavBtnHTML(tm) {
   return '<button type="button" data-favteam="' + escHtml(tm.id || '') + '" data-favname="' + escHtml(tm.name) + '" data-favlogo="' + escHtml(tm.logo) + '" aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + escHtml(t('fav_toggle').replace('{team}', tm.name || t('sports_fav_team'))) + '" class="shrink-0 w-6 h-6 rounded-full flex items-center justify-center transition-all ' + (on ? 'text-amber-400' : 'text-gray-300 dark:text-gray-600 hover:text-amber-400') + '" title="' + escHtml(t('sports_fav_team')) + '"><i class="fa-solid fa-star text-[10px]"></i></button>';
 }
 function paintSportsSettings() {
-  const on = 'px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all border bg-[#212832] text-white border-[#212832] dark:bg-white dark:text-[#212832] dark:border-white';
-  const off = 'px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all border bg-gray-100 dark:bg-white/[0.06] text-gray-600 dark:text-gray-300 border-gray-200 dark:border-white/10 hover:bg-gray-200 dark:hover:bg-white/10';
   document.querySelectorAll('[data-defleague]').forEach((b) => {
-    b.className = (b.getAttribute('data-defleague') === state.sportsLeague) ? on : off;
+    b.setAttribute('aria-pressed', String(b.getAttribute('data-defleague') === state.sportsLeague));
   });
   const ab = document.getElementById('sportsAutoBtn');
   if (ab) paintToggle(ab, document.getElementById('sportsAutoCircle'), state.sportsAuto !== false);
@@ -743,7 +739,7 @@ function renderFavTab() {
   const dr = document.getElementById('defLeagueRow');
   if (dr) {
     dr.innerHTML = SPORTS_LEAGUES.map((l) =>
-      '<button type="button" data-defleague="' + l.key + '" class="px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all border">' + l.label + '</button>'
+      '<button type="button" data-defleague="' + l.key + '" aria-pressed="false" class="nt-chip">' + l.label + '</button>'
     ).join('');
     dr.addEventListener('click', (e) => {
       const b = e.target && e.target.closest ? e.target.closest('[data-defleague]') : null;

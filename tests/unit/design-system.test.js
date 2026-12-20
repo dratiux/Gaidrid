@@ -61,6 +61,17 @@ test('borders: modal internals use the chrome and content tokens', () => {
   assert.match(css, /\[role="dialog"\]\[aria-modal="true"\] :is\(input, select, textarea\)\s*\{[\s\S]*?border-color:\s*var\(--nt-border\)/);
 });
 
+test('chips: leagues, default leagues and news filters use the one component', () => {
+  const sports = fs.readFileSync(R + 'js/sports.js', 'utf8');
+  const news = fs.readFileSync(R + 'js/news.js', 'utf8');
+  assert.ok((sports.match(/class="nt-chip"/g) || []).length >= 2, 'sports league and default league');
+  assert.match(news, /class="nt-chip"/);
+  assert.match(css, /\.nt-chip\s*\{[\s\S]*?min-height:\s*var\(--nt-control-h-dense\)/);
+  assert.match(css, /\.nt-chip\s*\{[\s\S]*?border-radius:\s*var\(--nt-radius-chip\)/);
+  assert.match(css, /\.nt-chip\s*\{[\s\S]*?padding:\s*0 var\(--nt-chip-pad\)/);
+  assert.match(css, /\.nt-chip\[aria-pressed="true"\]\s*\{[\s\S]*?box-shadow:\s*inset 0 0 0 2px rgb\(var\(--accent-rgb\)\)/);
+});
+
 test('unread: the tools badge and the news dot share one colour and shape', () => {
   const news = fs.readFileSync(R + 'js/news.js', 'utf8');
   assert.match(css, /\.nav-badge\s*\{[\s\S]*?background:\s*rgb\(var\(--accent-rgb\)\)/);
