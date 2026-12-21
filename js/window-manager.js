@@ -69,18 +69,6 @@
     }
   }
 
-  function addMinimize(win, group) {
-    if (!group || group.querySelector('.window-min')) return;
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'window-min';
-    b.setAttribute('aria-label', 'Minimize');
-    b.innerHTML = '<i class="fa-solid fa-minus"></i>';
-    b.addEventListener('click', () => minimize(win));
-    const close = closeOf(win);
-    group.insertBefore(b, close && close.parentElement === group ? close : group.firstChild);
-  }
-
   function draggable(el, handle) {
     if (!el || !handle || el.dataset.winDrag) return;
     el.dataset.winDrag = '1';
@@ -111,13 +99,74 @@
     handle.addEventListener('pointercancel', end);
   }
 
+  function ensureHeader(win, card, close) {
+    let header = null;
+    let controls = null;
+    const group = close ? close.parentElement : null;
+    if (group && group !== card) {
+      const hasTitle = !!group.querySelector('h1, h2, h3, .weather-panel-title, [id$="Title"]');
+      if (hasTitle) {
+        header = group;
+        controls = document.createElement('div');
+        header.appendChild(controls);
+      } else {
+        controls = group;
+        header = group.parentElement || group;
+      }
+    } else {
+      header = document.createElement('div');
+      controls = document.createElement('div');
+      header.appendChild(controls);
+      card.insertBefore(header, card.firstChild);
+    }
+    header.classList.add('window-head');
+    controls.classList.add('window-controls');
+
+    // One close button, one refresh (where it exists), one minimize, in that
+    // order, all in the same row.
+    if (!close) {
+      close = document.createElement('button');
+      close.type = 'button';
+      close.className = 'window-close';
+      close.setAttribute('aria-label', 'Close');
+      close.innerHTML = '<i class="fa-solid fa-xmark"></i>';
+      close.addEventListener('click', () => {
+        if (window.GaidridModals) window.GaidridModals.close(win.id);
+      });
+    }
+    if (header === card) close.classList.remove('absolute', 'top-4', 'end-4');
+    const refresh = card.querySelector('button[id*="Refresh"], button[id="newsRefreshBtn"], button[id="sportsRefreshBtn"], button[id="tmRefreshBtn"]');
+    [refresh, close].forEach((b) => { if (b && !controls.contains(b)) controls.appendChild(b); });
+
+    if (!controls.querySelector('.window-min')) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'window-min';
+      b.setAttribute('aria-label', 'Minimize');
+      b.innerHTML = '<i class="fa-solid fa-minus"></i>';
+      b.addEventListener('click', () => minimize(win));
+      controls.insertBefore(b, close);
+    }
+
+    const title = header.querySelector('h1, h2, h3, .weather-panel-title, [id$="Title"]')
+      || card.querySelector('h1, h2, h3, .weather-panel-title, [id$="Title"]');
+    if (title) {
+      title.classList.add('window-title');
+      if (!header.contains(title)) header.insertBefore(title, controls);
+    } else {
+      const h = document.createElement('h3');
+      h.className = 'window-title';
+      h.textContent = titleOf(win);
+      header.insertBefore(h, controls);
+    }
+    return header;
+  }
+
   function wire(win) {
     const card = win.getAttribute('aria-modal') === 'true' ? (cardOf(win) || win) : win;
     const close = closeOf(win);
-    const group = close ? close.parentElement : null;
-    if (group) addMinimize(win, group);
-    const handle = group && group.parentElement ? group.parentElement : card;
-    draggable(card, handle);
+    const header = ensureHeader(win, card, close);
+    draggable(card, header);
     card.addEventListener('pointerdown', () => {
       zTop += 1;
       win.style.zIndex = String(zTop);
@@ -135,10 +184,8 @@
     wire(win);
     const card = cardOf(win);
     if (card && !positions.has(card)) {
-      const n = document.querySelectorAll('[role="dialog"]:not([inert])').length;
-      const off = (n % 5) * 20;
-      positions.set(card, { x: off, y: off });
-      card.style.translate = off + 'px ' + off + 'px';
+      positions.set(card, { x: 0, y: 0 });
+      card.style.translate = '0px 0px';
     }
     zTop += 1;
     win.style.zIndex = String(zTop);

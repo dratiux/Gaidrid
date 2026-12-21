@@ -216,6 +216,11 @@ const check = (name, ok, detail) => {
         && /rgba\(0, 0, 0, 0\)|transparent/.test(multi.bg) && multi.mins === 2,
       JSON.stringify(multi));
     check('the newest window is on top', multi.az >= multi.sz, JSON.stringify({ settings: multi.sz, about: multi.az }));
+    const centered = await page.evaluate(() => {
+      const r = document.querySelector('#settingsModal > div').getBoundingClientRect();
+      return { l: Math.round(r.left), r: Math.round(window.innerWidth - r.right), t: Math.round(r.top), b: Math.round(window.innerHeight - r.bottom) };
+    });
+    check('a window opens centred', Math.abs(centered.l - centered.r) < 2 && Math.abs(centered.t - centered.b) < 2, JSON.stringify(centered));
     const beforeDrag = await page.evaluate(() => document.querySelector('#settingsModal > div').style.translate);
     const titleBox = await page.locator('#settingsModal h3').boundingBox();
     await page.mouse.move(titleBox.x + 4, titleBox.y + 4);
@@ -275,6 +280,11 @@ const check = (name, ok, detail) => {
       JSON.stringify(paletteHint));
     await page.click('#paletteHint');
     check('palette hint opens the palette', await page.evaluate(() => window.GaidridModals.isOpen('paletteModal')));
+    const palCentered = await page.evaluate(() => {
+      const r = document.querySelector('#paletteModal > div').getBoundingClientRect();
+      return { l: Math.round(r.left), r: Math.round(window.innerWidth - r.right), t: Math.round(r.top), b: Math.round(window.innerHeight - r.bottom) };
+    });
+    check('the palette opens centred', Math.abs(palCentered.l - palCentered.r) < 2 && Math.abs(palCentered.t - palCentered.b) < 2, JSON.stringify(palCentered));
     const paletteGroups = await page.evaluate(async () => {
       const titles = () => [...document.querySelectorAll('#paletteList .pal-group-h span')].map((s) => s.textContent.trim());
       await new Promise((r) => setTimeout(r, 50));
@@ -461,8 +471,8 @@ const check = (name, ok, detail) => {
         markReadMin: getComputedStyle(document.getElementById('newsMarkRead')).minHeight
       };
     });
-    check('close/info targets are 44px, mark-read 36px and swatches 32px',
-      touchSizes.close[0] >= 44 && touchSizes.close[1] >= 44
+    check('window controls/info are 32/44px, mark-read 36px and swatches 32px',
+      touchSizes.close[0] === 32 && touchSizes.close[1] === 32
         && touchSizes.swatches.every(([w, h]) => w === 32 && h === 32)
         && touchSizes.info[0] >= 44 && touchSizes.info[1] >= 44
         && parseFloat(touchSizes.markReadMin) >= 36,

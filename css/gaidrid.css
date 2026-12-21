@@ -2318,3 +2318,52 @@ header button,
   opacity: 1;
   pointer-events: auto;
 }
+
+
+/* One window header: title in the secondary text colour, then an even row of
+   controls with no uneven gaps. */
+.window-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-block-end: 10px;
+}
+.window-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--nt-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.window-controls {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-inline-start: auto;
+}
+.window-controls > button,
+[role="dialog"] .window-controls > button:is([id^="close"], #tmCloseBtn, #weatherCloseBtn) {
+  width: 2rem;
+  height: 2rem;
+  min-width: 2rem;
+  min-height: 2rem;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+}
+@media (pointer: coarse) {
+  .window-controls > button {
+    width: 2.75rem;
+    height: 2.75rem;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+}
+#paletteModal { align-items: center; }
+#paletteModal > div { margin-top: 0; }
