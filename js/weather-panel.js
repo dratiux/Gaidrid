@@ -82,8 +82,10 @@
     isOpen = true;
     panel.hidden = false;
     if (trigger) trigger.setAttribute('aria-expanded', 'true');
-    // Focus the close control on open; Tab stays inside until dismissal.
-    (closeBtn || focusables()[0] || panel).focus();
+    // Focus the close control when it is visible (desktop), otherwise the
+    // first control of the bottom sheet (the grabber). Tab stays inside.
+    const visibleClose = closeBtn && closeBtn.getClientRects().length ? closeBtn : null;
+    (visibleClose || focusables()[0] || panel).focus();
     document.addEventListener('pointerdown', onOutside, true);
     document.addEventListener('keydown', onKeydown, true);
     return true;

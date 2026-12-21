@@ -123,7 +123,7 @@ const rect = (page, sel) => page.evaluate((s) => {
     await check(`weather ${w}x${h}: icon opens panel with real data inside viewport`, async () => {
       await page.click('#weatherWidget');
       assert.equal(await page.isVisible('#weatherPanel'), true);
-      assert.equal(await page.evaluate(() => document.activeElement.id), 'weatherCloseBtn');
+      assert.ok(['weatherCloseBtn', 'grabber-weatherPanel'].includes(await page.evaluate(() => document.activeElement.id)), 'focus goes to the sheet close affordance');
       const data = await page.evaluate(() => ({
         temp: document.getElementById('weatherTemp').textContent,
         condition: document.getElementById('weatherCondition').textContent,
@@ -174,9 +174,8 @@ const rect = (page, sel) => page.evaluate((s) => {
     }
     if (w === 390) {
       await check('swatch rows stay on one line at 390', async () => {
-        await page.click('#settingsBtn');
+        await page.evaluate(() => { document.getElementById('settingsBtn').click(); document.querySelector('[data-settings-tab="appearance"]').click(); });
         await page.waitForTimeout(150);
-        await page.click('[data-settings-tab="appearance"]');
         const accent = await page.evaluate(() => {
           const row = document.getElementById('accentSwatches');
           const title = document.getElementById('accentTitle');
@@ -190,8 +189,7 @@ const rect = (page, sel) => page.evaluate((s) => {
           const label = row.parentElement.querySelector('label');
           return { wrap: getComputedStyle(row).flexWrap, h: row.getBoundingClientRect().height, top: row.getBoundingClientRect().top, labelBottom: label.getBoundingClientRect().bottom };
         });
-        await page.click('#closeAddAppBtn');
-        await page.click('#closeSettingsBtn');
+        await page.evaluate(() => { document.getElementById('closeAddAppBtn').click(); document.getElementById('closeSettingsBtn').click(); });
         assert.strictEqual(accent.wrap, 'nowrap');
         assert.ok(accent.h <= 40, 'accent row height ' + accent.h);
         assert.ok(accent.w >= 250, 'accent row is full width (' + accent.w + ')');
@@ -213,9 +211,10 @@ const rect = (page, sel) => page.evaluate((s) => {
           });
           return {
             shellH: shell.getBoundingClientRect().height,
-            tops: kids.map((el) => Math.round(el.getBoundingClientRect().top)),
+            tops: kids.filter((el) => el.id !== 'voiceModeDivider').map((el) => Math.round(el.getBoundingClientRect().top)),
             placeholder: input.placeholder,
             modeShown: getComputedStyle(document.querySelector('.of-mode-reel')).display !== 'none',
+            dividerShown: getComputedStyle(document.getElementById('voiceModeDivider')).display !== 'none',
             magnifiers: kids.filter((el) => el.querySelector('.fa-magnifying-glass')).length,
             blueSubmit: !!document.getElementById('searchSubmitBtn')
           };
@@ -225,6 +224,7 @@ const rect = (page, sel) => page.evaluate((s) => {
         assert.ok(Math.max(...m.tops) - Math.min(...m.tops) <= 2, 'search children share one row: ' + m.tops);
         assert.strictEqual(m.placeholder, 'Search or enter URL');
         assert.strictEqual(m.modeShown, true, 'the basic magnifier stays reachable');
+        assert.strictEqual(m.dividerShown, true, 'divider between search and microphone');
         assert.strictEqual(m.magnifiers, 1, 'exactly one search affordance');
       });
     }
@@ -265,7 +265,7 @@ const rect = (page, sel) => page.evaluate((s) => {
     await check(`weather ${w}x${h}: opening panel adds no weather request`, async () => {
       const before = counts.forecast;
       await page.click('#weatherWidget');
-      await page.click('#weatherCloseBtn');
+      await page.keyboard.press('Escape');
       assert.equal(counts.forecast, before, 'panel open triggered a fetch');
     });
     if (w === 1280) {
@@ -490,18 +490,47 @@ const rect = (page, sel) => page.evaluate((s) => {
             tabsTop: tr.top, closeTop: xr.top, closeBottom: xr.bottom,
             scrollPad: getComputedStyle(card).scrollPaddingTop,
             covered: !!(hit && hit.closest('#settingsSticky')),
+            controls: (() => { const c = document.querySelector('#settingsModal .window-controls'); return c ? getComputedStyle(c).display : null; })(),
             scrollTop: card.scrollTop,
             canScroll: card.scrollHeight > card.clientHeight + 1
           };
         });
         assert.ok(!m.canScroll || m.scrollTop > 0, 'a scrollable panel actually scrolled');
         assert.ok(Math.abs(m.stickyTop - m.cardTop) < 2, 'sticky block at the panel top');
-        assert.ok(m.closeTop >= m.cardTop - 1 && m.closeBottom <= m.stickyBottom + 1, 'close stays visible');
+        assert.ok(m.controls === 'none' || (m.closeTop >= m.cardTop - 1 && m.closeBottom <= m.stickyBottom + 1), 'close stays visible when the sheet has controls');
         assert.ok(m.tabsTop >= m.cardTop - 1 && m.tabsTop < m.stickyBottom, 'tabs inside the block');
         assert.strictEqual(m.scrollPad, '109px');
         assert.strictEqual(m.covered, true, 'solid block covers the band above the tabs');
       });
     }
+    await context.close();
+  }
+
+  // --- Phones and tablets: windows are bottom sheets ---
+  for (const [w, h] of [[390, 844], [768, 1024]]) {
+    const { context, page } = await openPage(browser, port, w, h);
+    await page.click('#settingsBtn');
+    await page.waitForTimeout(200);
+    await check(`window ${w}x${h}: bottom sheet without window controls`, async () => {
+      const m = await page.evaluate(() => {
+        const card = document.querySelector('#settingsModal > div');
+        const r = card.getBoundingClientRect();
+        const cs = getComputedStyle(card);
+        const controls = document.querySelector('#settingsModal .window-controls');
+        const grab = document.querySelector('#settingsModal .window-grabber');
+        return {
+          left: Math.round(r.left), width: Math.round(r.width), bottomGap: Math.round(window.innerHeight - r.bottom),
+          topRadius: parseFloat(cs.borderTopLeftRadius), bottomRadius: parseFloat(cs.borderBottomLeftRadius),
+          controls: controls ? getComputedStyle(controls).display : null,
+          grabber: grab ? getComputedStyle(grab).display : null
+        };
+      });
+      assert.ok(Math.abs(m.width - w) < 2, 'sheet spans the viewport: ' + m.width);
+      assert.ok(Math.abs(m.bottomGap) < 2, 'sheet is bottom-aligned: ' + m.bottomGap);
+      assert.ok(m.topRadius >= 20 && m.bottomRadius === 0, 'top-only radius');
+      assert.strictEqual(m.controls, 'none', 'desktop controls hidden');
+      assert.strictEqual(m.grabber, 'block', 'grabber present');
+    });
     await context.close();
   }
 

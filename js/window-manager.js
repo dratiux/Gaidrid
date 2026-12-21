@@ -121,6 +121,16 @@
     }
     header.classList.add('window-head');
     controls.classList.add('window-controls');
+    if (!card.querySelector(':scope > .window-grabber')) {
+      const g = document.createElement('button');
+      g.type = 'button';
+      g.className = 'window-grabber';
+      g.id = 'grabber-' + win.id;
+      g.setAttribute('aria-label', 'Close');
+      g.setAttribute('data-initial-focus', '');
+      g.addEventListener('click', () => closeWindow(win));
+      card.insertBefore(g, card.firstChild);
+    }
 
     // One close button, one refresh (where it exists), one minimize, in that
     // order, all in the same row.
@@ -134,7 +144,7 @@
         if (window.GaidridModals) window.GaidridModals.close(win.id);
       });
     }
-    if (header === card) close.classList.remove('absolute', 'top-4', 'end-4');
+    close.classList.remove('absolute', 'top-4', 'end-4', 'top-0', 'end-0');
     const refresh = card.querySelector('button[id*="Refresh"], button[id="newsRefreshBtn"], button[id="sportsRefreshBtn"], button[id="tmRefreshBtn"]');
     [refresh, close].forEach((b) => { if (b && !controls.contains(b)) controls.appendChild(b); });
 
@@ -162,11 +172,42 @@
     return header;
   }
 
+  function closeWindow(win) {
+    if (win.id === 'appsDrawer') { const b = document.getElementById('closeDrawerBtn'); if (b) b.click(); }
+    else if (win.id === 'weatherPanel') { const b = document.getElementById('weatherCloseBtn'); if (b) b.click(); }
+    else if (window.GaidridModals) window.GaidridModals.close(win.id);
+  }
+
+  function sheetDrag(grabber, win, card) {
+    let start = null;
+    grabber.addEventListener('pointerdown', (e) => {
+      const pos = positions.get(card) || { x: 0, y: 0 };
+      start = { y: e.clientY, x: pos.x, py: pos.y };
+      try { grabber.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    grabber.addEventListener('pointermove', (e) => {
+      if (!start) return;
+      const dy = Math.max(0, e.clientY - start.y);
+      card.style.translate = start.x + 'px ' + (start.py + dy) + 'px';
+    });
+    grabber.addEventListener('pointerup', (e) => {
+      if (!start) return;
+      const dy = e.clientY - start.y;
+      const pos = positions.get(card) || { x: 0, y: 0 };
+      start = null;
+      card.style.translate = pos.x + 'px ' + pos.y + 'px';
+      if (dy < 80) return;
+      closeWindow(win);
+    });
+  }
+
   function wire(win) {
     const card = win.getAttribute('aria-modal') === 'true' ? (cardOf(win) || win) : win;
     const close = closeOf(win);
     const header = ensureHeader(win, card, close);
     draggable(card, header);
+    const grabber = card.querySelector(':scope > .window-grabber');
+    if (grabber) sheetDrag(grabber, win, card);
     card.addEventListener('pointerdown', () => {
       zTop += 1;
       win.style.zIndex = String(zTop);
