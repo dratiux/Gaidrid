@@ -530,6 +530,9 @@ const rect = (page, sel) => page.evaluate((s) => {
       assert.ok(m.topRadius >= 20 && m.bottomRadius === 0, 'top-only radius');
       assert.strictEqual(m.controls, 'none', 'desktop controls hidden');
       assert.strictEqual(m.grabber, 'block', 'grabber present');
+      await page.mouse.click(5, 5);
+      await page.waitForTimeout(150);
+      assert.ok(await page.evaluate(() => document.getElementById('settingsModal').inert === true), 'outside tap closes the sheet');
     });
     await context.close();
   }

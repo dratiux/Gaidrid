@@ -134,6 +134,15 @@ const check = (name, ok, detail) => {
     check('greeting contrast reaches 4.5:1 for every accent',
       Object.values(greetingContrast).every((v) => v >= 4.5), JSON.stringify(greetingContrast));
 
+    const searchDivider = await page.evaluate(() => {
+      const i = document.getElementById('searchInput').getBoundingClientRect();
+      const d = document.getElementById('voiceModeDivider').getBoundingClientRect();
+      const m = document.getElementById('voiceSearchBtn').getBoundingClientRect();
+      return { inputRight: i.right, div: [d.left, d.right], micLeft: m.left };
+    });
+    check('the divider sits between the search field and the mic',
+      searchDivider.div[0] >= searchDivider.inputRight - 1 && searchDivider.div[1] <= searchDivider.micLeft + 1,
+      JSON.stringify(searchDivider));
     check('About control names Gaidrid', await page.evaluate(() => {
       const b = document.getElementById('infoBtn');
       return (b.getAttribute('title') || '').includes('Gaidrid') && (b.getAttribute('aria-label') || '').includes('Gaidrid');

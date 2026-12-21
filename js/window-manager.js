@@ -232,5 +232,18 @@
     win.style.zIndex = String(zTop);
   });
 
+
+  // On phones/tablets a bottom sheet closes when the user taps outside it.
+  document.addEventListener('pointerdown', (e) => {
+    if (window.innerWidth > 1024) return;
+    if (e.target.closest('[role="dialog"][aria-modal="true"] > div, #appsDrawer, #weatherPanel, #windowTray, #navDock, #weatherWidget, #infoBtn')) return;
+    if (window.GaidridModals && window.GaidridModals.depth()) window.GaidridModals.closeTop();
+    if (drawer && !drawer.classList.contains('translate-x-full') && !drawer.classList.contains('-translate-x-full')) {
+      const b = document.getElementById('closeDrawerBtn'); if (b) b.click();
+    }
+    const wp = document.getElementById('weatherPanel');
+    if (wp && !wp.hidden) { const b = document.getElementById('weatherCloseBtn'); if (b) b.click(); }
+  }, true);
+
   globalThis.GaidridWindows = Object.freeze({ minimize: (id) => minimize(document.getElementById(id)) });
 })();
