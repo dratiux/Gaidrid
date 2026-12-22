@@ -40,6 +40,8 @@ jobs:
       - run: npm ci --prefix tests
       - run: node tests/node_modules/playwright-core/cli.js install --with-deps chromium
       - run: npm run test:browser
+      - run: npm run test:responsive
+      - run: npm run test:onboarding
       - uses: actions/upload-artifact@v4
         with:
           name: gaidrid-zip

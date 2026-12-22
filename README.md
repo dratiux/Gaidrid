@@ -21,6 +21,13 @@
 
 > Privacy-first MV3 new-tab page: multi-engine search, shortcuts, weather, sports, RSS news, and extras — offline-first, no accounts or trackers.
 
+**What's new in 0.2.0 — "Workspace Polish":** persistent floating window
+positions (with double-click recenter and tray icons), Alt+Arrow keyboard
+reordering for shortcuts, a 3-day weather forecast in the weather panel,
+prev/next article navigation in RSS reading mode, word/character counter and
+one-click copy in Quick Notes, language/accent/workspace actions in `Ctrl+K`,
+accessible typography refinements, and automated CI release + responsive checks.
+
 **What's new in 0.1.0 — "Open Field":** initial public baseline of Gaidrid —
 a privacy-first MV3 new-tab workspace with a centered clock and search field,
 engine/mode reels, unified floating windows (weather, sports, RSS news, focus

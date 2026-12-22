@@ -57,8 +57,26 @@ test('weather: current + daily fields are extracted from the provider shape', ()
   });
   assert.deepStrictEqual(plain(fields), {
     tempC: 28, weatherCode: 2, isDay: 1, feelsLike: 31, humidity: 55,
-    windKmh: 12, windDeg: 270, precipitation: 0, highC: 33, lowC: 22
+    windKmh: 12, windDeg: 270, precipitation: 0, highC: 33, lowC: 22,
+    forecast: []
   });
+});
+
+test('weather: multi-day forecast extracts up to 3 upcoming days', () => {
+  const fields = wxExtract({
+    current: { temperature_2m: 28, weather_code: 0 },
+    daily: {
+      time: ['2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25'],
+      temperature_2m_max: [29, 30, 31, 27],
+      temperature_2m_min: [18, 19, 20, 17],
+      weather_code: [0, 2, 3, 61]
+    }
+  });
+  assert.deepStrictEqual(plain(fields.forecast), [
+    { date: '2026-12-23', code: 2, highC: 30, lowC: 19 },
+    { date: '2026-12-24', code: 3, highC: 31, lowC: 20 },
+    { date: '2026-12-25', code: 61, highC: 27, lowC: 17 }
+  ]);
 });
 
 test('weather: legacy current_weather responses still normalize', () => {

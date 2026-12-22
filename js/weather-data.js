@@ -40,9 +40,9 @@ function wxApiUrl(latitude, longitude) {
     latitude: String(latitude),
     longitude: String(longitude),
     current: 'temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,wind_direction_10m,is_day',
-    daily: 'temperature_2m_max,temperature_2m_min',
+    daily: 'temperature_2m_max,temperature_2m_min,weather_code',
     timezone: 'auto',
-    forecast_days: '1'
+    forecast_days: '4'
   });
   return 'https://api.open-meteo.com/v1/forecast?' + params.toString();
 }
@@ -61,8 +61,29 @@ function wxExtract(data) {
     windDeg: wxFinite(source.wind_direction_10m !== undefined ? source.wind_direction_10m : source.winddirection),
     precipitation: wxFinite(source.precipitation),
     highC: wxFinite(daily.temperature_2m_max && daily.temperature_2m_max[0]),
-    lowC: wxFinite(daily.temperature_2m_min && daily.temperature_2m_min[0])
+    lowC: wxFinite(daily.temperature_2m_min && daily.temperature_2m_min[0]),
+    forecast: wxExtractForecast(daily)
   };
+}
+
+function wxExtractForecast(daily) {
+  const times = Array.isArray(daily && daily.time) ? daily.time : [];
+  const highs = Array.isArray(daily && daily.temperature_2m_max) ? daily.temperature_2m_max : [];
+  const lows = Array.isArray(daily && daily.temperature_2m_min) ? daily.temperature_2m_min : [];
+  const codes = Array.isArray(daily && daily.weather_code) ? daily.weather_code : [];
+  const out = [];
+  for (let i = 1; i < Math.min(4, Math.max(times.length, highs.length, lows.length)); i++) {
+    const highC = wxFinite(highs[i]);
+    const lowC = wxFinite(lows[i]);
+    if (highC === null && lowC === null) continue;
+    out.push({
+      date: times[i] || '',
+      code: wxFinite(codes[i]),
+      highC: highC,
+      lowC: lowC
+    });
+  }
+  return out;
 }
 
 // Values only; labels live in i18n and the panel markup.

@@ -410,7 +410,7 @@ const rect = (page, sel) => page.evaluate((s) => {
         icon: document.getElementById('weatherIcon').className,
         detailsHidden: document.getElementById('weatherDetails').hidden,
         dashes: [...document.querySelectorAll('#weatherDetails strong')].map((el) => el.textContent),
-        retry: (document.querySelector('#weatherRefreshBtn span') || {}).textContent || '',
+        retry: (document.getElementById('weatherRefreshBtn') || { getAttribute: () => '' }).getAttribute('aria-label') || '',
         height: document.getElementById('weatherPanel').getBoundingClientRect().height,
         statusH: document.getElementById('weatherStatus').getBoundingClientRect().height
       }));
@@ -429,7 +429,7 @@ const rect = (page, sel) => page.evaluate((s) => {
         temp: (document.getElementById('weatherTempCompact') || {}).textContent || '',
         status: document.getElementById('weatherWidget').getAttribute('data-weather-status'),
         icon: document.getElementById('weatherIcon').className,
-        retry: (document.querySelector('#weatherRefreshBtn span') || {}).textContent || '',
+        retry: (document.getElementById('weatherRefreshBtn') || { getAttribute: () => '' }).getAttribute('aria-label') || '',
         pillW: document.getElementById('weatherWidget').getBoundingClientRect().width
       }));
       assert.strictEqual(p.temp, '--', 'placeholder, not a stale temperature');

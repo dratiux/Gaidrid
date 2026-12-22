@@ -1,6 +1,6 @@
 # Gaidrid — Arabic store listing
 
-Prepared copy only. Nothing here has been published. Repository version is **0.1.0**.
+Prepared copy only. Nothing here has been published. Repository version is **0.2.0**.
 
 - Product name: **Gaidrid**
 - Category: Productivity
@@ -65,5 +65,5 @@ Gaidrid لوحة بسيطة للتبويب الجديد: ابحث، اعرف ا�
 
 ## ملاحظات للنشر
 
-- إصدار المستودع الحالي 0.1.0: يجب بناء الحزمة ومراجعة الوصف قبل النشر.
+- إصدار المستودع الحالي 0.2.0: يجب بناء الحزمة ومراجعة الوصف قبل النشر.
 - لا تُنشر هذه الملفات تلقائياً؛ النشر يدوي من لوحة المطور.

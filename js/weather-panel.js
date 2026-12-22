@@ -12,6 +12,7 @@
   const refreshBtn = $('weatherRefreshBtn');
   const statusEl = $('weatherStatus');
   const detailsEl = $('weatherDetails');
+  const forecastEl = $('weatherForecast');
   const tempEl = $('weatherTemp');
   const conditionEl = $('weatherCondition');
   const locationEl = $('weatherLocation');
@@ -52,6 +53,27 @@
     Object.keys(fields).forEach((key) => {
       if (fields[key] && (ready ? v.details : failed)) fields[key].textContent = ready ? ((v.details || {})[key] || '—') : '—';
     });
+    if (forecastEl) {
+      const days = ready && Array.isArray(v.forecast) ? v.forecast : [];
+      forecastEl.hidden = !days.length;
+      forecastEl.replaceChildren();
+      days.forEach((d) => {
+        const row = document.createElement('div');
+        row.className = 'weather-forecast-day';
+        const name = document.createElement('span');
+        name.textContent = d.label || '';
+        const ic = document.createElement('i');
+        ic.className = 'fa-solid ' + (d.icon || 'fa-cloud text-gray-400');
+        ic.setAttribute('aria-hidden', 'true');
+        const range = document.createElement('strong');
+        range.setAttribute('dir', 'ltr');
+        range.textContent = (d.high || '—') + ' / ' + (d.low || '—');
+        row.appendChild(name);
+        row.appendChild(ic);
+        row.appendChild(range);
+        forecastEl.appendChild(row);
+      });
+    }
 
     const messages = {
       loading: text('weather_loading'),

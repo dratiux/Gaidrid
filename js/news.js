@@ -78,6 +78,7 @@ let newsCtl = null;
 let newsArticleCtl = null;
 let newsItems = [];
 let newsView = 'list';
+let newsArtIdx = -1;
 function hasOriginPerm(origin) {
   return new Promise((res) => {
     if (!origin) { res(true); return; }
@@ -372,6 +373,11 @@ function sanitizeArticle(html, baseUrl) {
 async function openArticle(idx) {
   const item = newsItems[idx];
   if (!item) return;
+  newsArtIdx = idx;
+  const prevBtn = document.getElementById('newsPrevArt');
+  const nextBtn = document.getElementById('newsNextArt');
+  if (prevBtn) prevBtn.disabled = idx <= 0;
+  if (nextBtn) nextBtn.disabled = idx >= newsItems.length - 1;
   // Reading mode fetches the article origin, which may differ from the feed.
   // Ask for exactly that origin now, while the click's gesture is still live.
   const articlePerm = requestNewsPerm([{ url: item.link }]);
@@ -505,6 +511,17 @@ function applyNewsFont() {
   const fi = document.getElementById('newsFontInc');
   if (fd) fd.addEventListener('click', () => stepFont(-1));
   if (fi) fi.addEventListener('click', () => stepFont(1));
+  const stepArticle = (delta) => {
+    const nextIdx = newsArtIdx + delta;
+    if (nextIdx < 0 || nextIdx >= newsItems.length) return;
+    const item = newsItems[nextIdx];
+    if (item && item.link && !isNewsRead(item.link)) markNewsRead(item.link);
+    openArticle(nextIdx);
+  };
+  const pa = document.getElementById('newsPrevArt');
+  const na2 = document.getElementById('newsNextArt');
+  if (pa) pa.addEventListener('click', () => stepArticle(-1));
+  if (na2) na2.addEventListener('click', () => stepArticle(1));
   const art = document.getElementById('newsArticle');
   if (art) art.addEventListener('scroll', () => {
     const bar = document.getElementById('newsProgress');

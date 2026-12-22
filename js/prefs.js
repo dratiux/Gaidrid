@@ -30,7 +30,7 @@ const SYNC_KEYS = ['use24Hour', 'showSeconds', 'showDate', 'showGreeting', 'show
   'sportsLeague', 'sportsFav', 'sportsAuto', 'sportsShowFinished', 'pomoNotify',
   'newsFeeds', 'newsAuto', 'newsFilter', 'newsFontStep',
   'lang', 'sectionOrder', 'showClock', 'showSearch', 'showQuote', 'showBookmarks', 'showWorkspaces', 'showDashboard',
-  'bgStyle', 'bgWatermark', 'bgOpacity',
+  'bgStyle', 'bgWatermark', 'bgOpacity', // bgOpacity kept for backup compat; UI fixes opacity at 0.08
   'tasks', 'activeTask', 'pomoStats', 'palettePerm',
   'searchEngine', 'searchMode', 'apps', 'dark'];
 

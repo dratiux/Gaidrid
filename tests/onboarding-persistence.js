@@ -38,6 +38,7 @@ function launch(port) {
   fs.rmSync(PROFILE + '/SingletonLock', { force: true });
   return spawn(CHROME, [
     '--headless=new', '--no-sandbox', '--no-first-run', '--no-default-browser-check',
+    '--window-size=1280,800',
     '--disable-background-networking',
     `--user-data-dir=${PROFILE}`,
     `--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`,

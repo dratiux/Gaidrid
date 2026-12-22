@@ -5,11 +5,53 @@
   if (typeof document === 'undefined') return;
 
   const MOBILE_BP = 1024;
+  const POS_KEY = 'gaidrid-win-pos-v1';
   const NO_MINIMIZE = new Set(['confirmModal', 'promptModal', 'voiceModal', 'onboardModal']);
   const MIDDLE_CONTROLS = new Set(['openAddAppBtn', 'sportsRefreshBtn', 'newsRefreshBtn', 'tmRefreshBtn', 'weatherRefreshBtn']);
+  const WINDOW_ICONS = {
+    settingsModal: 'fa-solid fa-gear',
+    appsDrawer: 'fa-solid fa-grip',
+    weatherPanel: 'fa-solid fa-cloud-sun',
+    sportsModal: 'fa-solid fa-trophy',
+    newsModal: 'fa-solid fa-newspaper',
+    pomoModal: 'fa-solid fa-stopwatch',
+    tasksModal: 'fa-solid fa-list-check',
+    notesModal: 'fa-solid fa-note-sticky',
+    tabManagerModal: 'fa-solid fa-layer-group',
+    paletteModal: 'fa-solid fa-terminal',
+    aboutModal: 'fa-solid fa-circle-info',
+    addAppModal: 'fa-solid fa-plus'
+  };
   const positions = new WeakMap();
   let zTop = 100;
   let tray = null;
+
+  function loadSavedPositions() {
+    try { return JSON.parse(localStorage.getItem(POS_KEY) || '{}') || {}; } catch (e) { return {}; }
+  }
+  function saveWindowPos(id, pos) {
+    if (!id) return;
+    try {
+      const map = loadSavedPositions();
+      if (!pos || (pos.x === 0 && pos.y === 0)) delete map[id];
+      else map[id] = { x: Math.round(pos.x), y: Math.round(pos.y) };
+      localStorage.setItem(POS_KEY, JSON.stringify(map));
+    } catch (e) {}
+  }
+  function clampPosToViewport(el, x, y) {
+    const r = el.getBoundingClientRect();
+    const cur = positions.get(el) || { x: 0, y: 0 };
+    const originLeft = r.left - cur.x;
+    const originTop = r.top - cur.y;
+    const minX = -(originLeft + r.width - 80);
+    const maxX = window.innerWidth - originLeft - 80;
+    const minY = -(originTop - 12);
+    const maxY = window.innerHeight - originTop - 48;
+    return {
+      x: Math.max(minX, Math.min(x, maxX)),
+      y: Math.max(minY, Math.min(y, maxY))
+    };
+  }
 
   function isMobile() { return window.innerWidth <= MOBILE_BP; }
   function cardOf(win) { return win && win.querySelector(':scope > div'); }
@@ -54,7 +96,14 @@
     b.type = 'button';
     b.dataset.win = win.id;
     b.className = 'window-tray-chip';
-    b.textContent = titleOf(win);
+    const ic = WINDOW_ICONS[win.id];
+    if (ic) {
+      const i = document.createElement('i');
+      i.className = ic + ' text-[11px] me-1.5';
+      i.setAttribute('aria-hidden', 'true');
+      b.appendChild(i);
+    }
+    b.appendChild(document.createTextNode(titleOf(win)));
     b.addEventListener('click', () => {
       removeChip(win.id);
       const fn = restore[win.id];
@@ -119,8 +168,17 @@
       if (!start) return;
       start = null;
       el.classList.remove('window-dragging');
+      const winId = el.id || (el.closest('[id]') && el.closest('[id]').id);
+      if (winId && !NO_MINIMIZE.has(winId)) saveWindowPos(winId, positions.get(el));
       try { handle.releasePointerCapture(e.pointerId); } catch (err) {}
     };
+    handle.addEventListener('dblclick', (e) => {
+      if (isMobile() || e.target.closest('button, input, select, textarea, a, [role="tab"]')) return;
+      positions.set(el, { x: 0, y: 0 });
+      el.style.translate = '0px 0px';
+      const winId = el.id || (el.closest('[id]') && el.closest('[id]').id);
+      if (winId) saveWindowPos(winId, null);
+    });
     handle.addEventListener('pointerup', end);
     handle.addEventListener('pointercancel', end);
   }
@@ -299,8 +357,15 @@
         positions.set(card, { x: 0, y: 0 });
         card.style.translate = '0px 0px';
       } else if (!positions.has(card)) {
-        positions.set(card, { x: 0, y: 0 });
-        card.style.translate = '0px 0px';
+        const saved = !NO_MINIMIZE.has(id) ? loadSavedPositions()[id] : null;
+        if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
+          const clamped = clampPosToViewport(card, saved.x, saved.y);
+          positions.set(card, clamped);
+          card.style.translate = clamped.x + 'px ' + clamped.y + 'px';
+        } else {
+          positions.set(card, { x: 0, y: 0 });
+          card.style.translate = '0px 0px';
+        }
       }
     }
     zTop += 1;

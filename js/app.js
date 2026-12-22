@@ -189,6 +189,7 @@ const state = {
             state.wxWindKmh = fields.windKmh;
             state.wxWindDeg = fields.windDeg;
             state.wxPrecip = fields.precipitation;
+            state.wxForecast = Array.isArray(fields.forecast) ? fields.forecast : [];
             if (locationText) {
                 state.wxDisplayLocation = locationText;
                 const el = document.getElementById('weatherLocation');
@@ -263,6 +264,21 @@ const state = {
             }
 
             if (typeof GaidridWeatherPanel !== 'undefined') {
+                const loc = (state.lang && state.lang !== 'auto') ? state.lang : (String(navigator.language || 'en').toLowerCase().startsWith('ar') ? 'ar' : 'en');
+                const forecast = (state.wxForecast || []).map((d) => {
+                    const entryF = weatherCodeMap[d.code] || weatherCodeMap[0];
+                    const infoF = (entryF && entryF.day) || { icon: 'fa-cloud', color: 'text-gray-400' };
+                    let labelF = '';
+                    try {
+                        if (d.date) labelF = new Date(d.date + 'T12:00:00').toLocaleDateString(loc, { weekday: 'short' });
+                    } catch (e) {}
+                    return {
+                        label: labelF,
+                        icon: infoF.icon + ' ' + infoF.color,
+                        high: wxFormatTemp(d.highC, state.isCelsius),
+                        low: wxFormatTemp(d.lowC, state.isCelsius)
+                    };
+                });
                 GaidridWeatherPanel.render({
                     status: state.wxStatus,
                     icon: `${view.icon} ${view.color}`,
@@ -273,7 +289,8 @@ const state = {
                         feelsLike: state.wxFeelsC, humidity: state.wxHumidity,
                         highC: state.wxHighC, lowC: state.wxLowC,
                         windKmh: state.wxWindKmh, windDeg: state.wxWindDeg
-                    }, state.isCelsius)
+                    }, state.isCelsius),
+                    forecast: forecast
                 });
             }
         }
@@ -1179,7 +1196,25 @@ const state = {
                     if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
                         if (vm.url) window.open(vm.url, '_blank', 'noopener');
+                        return;
                     }
+                    if (!e.altKey) return;
+                    const rtl = document.documentElement.dir === 'rtl';
+                    let delta = 0;
+                    if (e.key === 'ArrowLeft') delta = rtl ? 1 : -1;
+                    else if (e.key === 'ArrowRight') delta = rtl ? -1 : 1;
+                    else if (e.key === 'ArrowUp') delta = -3;
+                    else if (e.key === 'ArrowDown') delta = 3;
+                    if (!delta) return;
+                    const next = Math.max(0, Math.min(state.apps.length - 1, index + delta));
+                    if (next === index) return;
+                    e.preventDefault();
+                    const moved = state.apps.splice(index, 1)[0];
+                    state.apps.splice(next, 0, moved);
+                    renderApps();
+                    if (window.GaidridSave) window.GaidridSave();
+                    const target = appsGrid.querySelectorAll('.app-link')[next];
+                    if (target) target.focus();
                 });
 
                 // Drag and Drop Events (lifted card + highlighted drop target)
@@ -1235,6 +1270,7 @@ const state = {
                         const draggedItem = state.apps.splice(from, 1)[0];
                         state.apps.splice(index, 0, draggedItem);
                         renderApps();
+                        if (window.GaidridSave) window.GaidridSave();
                     }
                 });
             });
@@ -3138,6 +3174,14 @@ function showFirstRunRow(show) {
   let notesSaveState = ''; // '' until the first edit, then saving/saved
   const na = document.getElementById('notesArea');
   const ns = document.getElementById('notesSaved');
+  const nc = document.getElementById('notesCount');
+  const ncp = document.getElementById('notesCopyBtn');
+  const paintNotesCount = () => {
+    if (!nc || !na) return;
+    const val = na.value || '';
+    const words = val.trim() ? val.trim().split(/\s+/).length : 0;
+    nc.textContent = t('notes_words').replace('{w}', String(words)).replace('{c}', String(val.length));
+  };
   const paintNotesSave = () => {
     if (!ns) return;
     ns.textContent = notesSaveState === 'saving' ? t('notes_saving') : notesSaveState === 'saved' ? t('notes_saved') : '';
@@ -3145,8 +3189,10 @@ function showFirstRunRow(show) {
   };
   if (na) {
     if (state.notes) na.value = state.notes;
+    paintNotesCount();
     na.addEventListener('input', () => {
       state.notes = na.value;
+      paintNotesCount();
       notesSaveState = 'saving';
       paintNotesSave();
       clearTimeout(notesT);
@@ -3155,6 +3201,17 @@ function showFirstRunRow(show) {
         notesSaveState = 'saved';
         paintNotesSave();
       }, 600);
+    });
+  }
+  if (ncp && na) {
+    let copyT = null;
+    ncp.addEventListener('click', () => {
+      if (!na.value || !navigator.clipboard || !navigator.clipboard.writeText) return;
+      navigator.clipboard.writeText(na.value).then(() => {
+        ncp.textContent = t('notes_copied');
+        clearTimeout(copyT);
+        copyT = setTimeout(() => { ncp.textContent = t('notes_copy'); }, 1400);
+      }).catch(() => {});
     });
   }
 
@@ -3764,6 +3821,21 @@ function cycleTheme() {
   if (typeof paintThemeSeg === 'function') paintThemeSeg();
   if (window.GaidridSave) window.GaidridSave();
 }
+function toggleLangQuick() {
+  const cur = (state.lang && state.lang !== 'auto') ? state.lang : (String(navigator.language || 'en').toLowerCase().startsWith('ar') ? 'ar' : 'en');
+  state.lang = cur === 'ar' ? 'en' : 'ar';
+  if (typeof applyI18n === 'function') applyI18n();
+  if (typeof syncSettingsUI === 'function') syncSettingsUI();
+  if (window.GaidridSave) window.GaidridSave();
+}
+function cycleAccentQuick() {
+  const order = ['blue', 'teal', 'green', 'purple', 'pink', 'orange', 'red', 'navy'];
+  const cur = state.accent || 'blue';
+  state.accent = order[(order.indexOf(cur) + 1) % order.length];
+  if (typeof applyAccent === 'function') applyAccent();
+  if (typeof syncSettingsUI === 'function') syncSettingsUI();
+  if (window.GaidridSave) window.GaidridSave();
+}
 function openSidePanelNow() {
   try {
     if (typeof chrome === 'undefined' || !chrome.sidePanel || !chrome.sidePanel.open) return false;
@@ -3787,6 +3859,8 @@ function paletteActionGroups() {
       rows: [
         { kind: 'action', icon: 'fa-solid fa-gear', label: t('pal_act_settings'), sub: t('pal_sub_settings'), run: () => clickBtn('settingsBtn') },
         { kind: 'action', icon: 'fa-solid fa-circle-half-stroke', label: t('pal_act_theme'), sub: t('pal_sub_theme'), run: () => cycleTheme() },
+        { kind: 'action', icon: 'fa-solid fa-language', label: t('pal_act_lang'), run: () => toggleLangQuick() },
+        { kind: 'action', icon: 'fa-solid fa-palette', label: t('pal_act_accent'), run: () => cycleAccentQuick() },
         { kind: 'action', icon: 'fa-solid fa-layer-group', label: t('pal_act_tabs'), sub: t('pal_sub_tabs'), run: () => openTabManager() }
       ]
     },
@@ -3890,6 +3964,20 @@ async function renderPalette(q) {
       r.run = () => { try { chrome.tabs.create({ url: url }); } catch (e) {} };
     }
   }));
+  {
+    const rows = [];
+    (wsList() || []).forEach((w) => {
+      if (!w || !w.name) return;
+      if (needle && w.name.toLowerCase().indexOf(needle) === -1) return;
+      if (rows.length >= 4) return;
+      rows.push({
+        kind: 'action', icon: 'fa-solid fa-folder-open', label: w.name,
+        sub: t('pal_sub_ws_open').replace('{n}', String((w.tabs || []).length)),
+        run: () => restoreWorkspace(w)
+      });
+    });
+    if (rows.length) groups.push({ key: 'workspaces', title: t('pal_gr_workspaces'), icon: 'fa-solid fa-folder-open', rows: rows });
+  }
   {
     const rows = [];
     (state.history || []).forEach((h) => {
