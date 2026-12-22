@@ -1,0 +1,27 @@
+{
+  "name": "gaidrid",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Gaidrid MV3 new-tab extension.",
+  "scripts": {
+    "css": "tailwindcss -c tailwind.config.cjs -i build/input.css -o css/app.css --minify",
+    "pack": "node build/pack.js",
+    "build": "npm run css && npm run pack",
+    "check:syntax": "node tests/check-syntax.js",
+    "check:audit": "node tests/audit.js",
+    "check:logic": "node tests/logic-check.js",
+    "check:validate": "node tests/validate-local.js",
+    "test:unit": "node tests/unit-runner.js",
+    "test:responsive": "node tests/responsive-ui.js",
+    "test:browser": "node tests/browser-smoke.js",
+    "test:onboarding": "node tests/onboarding-persistence.js",
+    "docs:assets": "node build/docs-assets.js",
+    "docs:assets:check": "node build/docs-assets.js --check",
+    "test": "npm run check:syntax && npm run check:validate && npm run check:logic && npm run test:unit && npm run docs:assets:check",
+    "validate": "npm run test && npm run check:audit && npm run pack"
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.14"
+  }
+}

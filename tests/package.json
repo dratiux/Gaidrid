@@ -1,0 +1,13 @@
+{
+  "name": "gaidrid-tests",
+  "version": "1.0.0",
+  "private": true,
+  "description": "E2E and static checks for the Gaidrid extension (Windows + Edge).",
+  "type": "commonjs",
+  "scripts": {
+    "test": "node validate-local.js && node audit.js && node smoke.js"
+  },
+  "dependencies": {
+    "playwright-core": "^1.63.0"
+  }
+}

@@ -1,0 +1,883 @@
+// Headless browser smoke test for the unpacked MV3 extension.
+// Uses the already-installed playwright-core (no new framework/dependency).
+// Run: node tests/browser-smoke.js   (needs a Playwright Chromium install)
+'use strict';
+
+const { chromium } = require('playwright-core');
+const path = require('path');
+const fs = require('fs');
+const os = require('os');
+
+const EXT = path.resolve(__dirname, '..');
+const USER = path.join(os.tmpdir(), 'opencode', 'gaidrid-browser-smoke');
+const EXT_URL = (id) => `chrome-extension://${id}/`;
+
+const results = [];
+const check = (name, ok, detail) => {
+  results.push({ name, ok: !!ok, detail });
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ' — ' + detail : ''}`);
+};
+
+(async () => {
+  fs.rmSync(USER, { recursive: true, force: true });
+  fs.mkdirSync(USER, { recursive: true });
+  // The default headless shell does not load MV3 extensions; the full
+  // Chromium channel with new-headless mode does.
+  const context = await chromium.launchPersistentContext(USER, {
+    channel: 'chromium',
+    headless: true,
+    args: [
+      `--disable-extensions-except=${EXT}`,
+      `--load-extension=${EXT}`,
+      '--no-first-run',
+      '--no-default-browser-check',
+    ],
+  });
+
+  // Keep the test deterministic: no live third-party services.
+  await context.route('**/*', (route) => {
+    const url = route.request().url();
+    if (url.startsWith('chrome-extension://') || url.startsWith('data:') || url.startsWith('about:')) return route.continue();
+    // A 204 keeps the connectivity probe "online" without touching live
+    // services; feature fetches fail harmlessly inside their own try/catch.
+    return route.fulfill({ status: 204, body: '' });
+  });
+
+  const pageErrors = [];
+  const failedExtensionResources = [];
+  const watch = (page) => {
+    page.on('pageerror', (e) => pageErrors.push(String(e && e.message || e)));
+    page.on('requestfailed', (r) => {
+      if (r.url().startsWith('chrome-extension://')) failedExtensionResources.push(r.url() + ' ' + (r.failure() || {}).errorText);
+    });
+  };
+  context.on('page', watch);
+
+  try {
+    let [sw] = context.serviceWorkers();
+    if (!sw) sw = await context.waitForEvent('serviceworker', { timeout: 20000 });
+    const id = new URL(sw.url()).host;
+    check('service worker loaded', !!id, id);
+    const manifestVersion = await sw.evaluate(() => chrome.runtime.getManifest().version);
+    check('manifest version available', /^\d+\.\d+\.\d+$/.test(manifestVersion), manifestVersion);
+    // First-run onboarding covers the workspace; mark it complete in the
+    // test profile so the checks exercise the normal new-tab UI.
+    await sw.evaluate(() => new Promise((resolve) => chrome.storage.local.set(
+      { 'gaidrid-onboard-v1': { completed: true, step: 'complete', version: 1 } }, resolve)));
+
+    const page = await context.newPage();
+    watch(page);
+    // Playwright returns null for chrome-extension navigation responses;
+    // the URL + rendered DOM below are the reliable load assertions.
+    await page.goto(EXT_URL(id) + 'newtab.html', { waitUntil: 'domcontentloaded' });
+    check('new tab page loads', page.url() === EXT_URL(id) + 'newtab.html');
+    await page.waitForSelector('#searchInput', { state: 'visible', timeout: 15000 });
+    check('core UI rendered', await page.evaluate(() => ['#searchInput', '#digitalClock', '#settingsBtn', '#appsDrawerBtn', '#weatherWidget', '#infoBtn']
+      .every((s) => !!document.querySelector(s))));
+    check('no failed extension resources', failedExtensionResources.length === 0, failedExtensionResources.join(' | '));
+
+    // Resolve any computed colour form Chromium emits (rgb, color(srgb),
+    // oklab/oklch) to 0-255 sRGB for contrast assertions.
+    await page.evaluate(() => {
+      const oklab = (L, a, b) => {
+        const l_ = L + 0.3963377774 * a + 0.2158037573 * b;
+        const m_ = L - 0.1055613458 * a - 0.0638541728 * b;
+        const s_ = L - 0.0894841775 * a - 1.2914855480 * b;
+        const l = l_ ** 3, m = m_ ** 3, s = s_ ** 3;
+        const lin = [
+          4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+          -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+          -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s
+        ];
+        return lin.map((c) => {
+          c = Math.max(0, Math.min(1, c));
+          return 255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055);
+        });
+      };
+      window.__toRgb = (str) => {
+        const n = (String(str).match(/-?\d*\.?\d+(?:e[-+]?\d+)?/gi) || []).map(Number);
+        if (/^oklab/i.test(str)) return oklab(n[0], n[1], n[2]);
+        if (/^oklch/i.test(str)) { const r = n[2] * Math.PI / 180; return oklab(n[0], n[1] * Math.cos(r), n[1] * Math.sin(r)); }
+        if (/^color\(srgb/i.test(str)) return n.slice(0, 3).map((v) => Math.max(0, Math.min(255, v * 255)));
+        return n.slice(0, 3).map((v) => Math.max(0, Math.min(255, v)));
+      };
+    });
+
+    // Computed contrast, every accent, both themes (the HTML class is not proof).
+    const greetingContrast = await page.evaluate(() => {
+      const rgb = (s) => {
+        const n = (s.match(/-?\d*\.?\d+/g) || []).map(Number);
+        return /^color\(srgb/.test(s) ? n.slice(0, 3).map((v) => v * 255) : n.slice(0, 3);
+      };
+      const ch = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+      const lum = (c) => 0.2126 * ch(c[0]) + 0.7152 * ch(c[1]) + 0.0722 * ch(c[2]);
+      const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+      const el = document.getElementById('digitalGreeting');
+      el.style.transition = 'none';
+      document.body.style.transition = 'none';
+      const prev = { themeMode: state.themeMode, accent: state.accent };
+      const out = {};
+      for (const theme of ['light', 'dark']) {
+        state.themeMode = theme;
+        for (const accent of ['blue', 'teal', 'green', 'purple', 'pink', 'orange', 'red', 'navy']) {
+          state.accent = accent;
+          applyTheme();
+          out[theme + ':' + accent] = Math.round(ratio(rgb(getComputedStyle(el).color), rgb(getComputedStyle(document.body).backgroundColor)) * 100) / 100;
+        }
+      }
+      Object.assign(state, prev);
+      applyTheme();
+      el.style.transition = '';
+      document.body.style.transition = '';
+      return out;
+    });
+    check('greeting contrast reaches 4.5:1 for every accent',
+      Object.values(greetingContrast).every((v) => v >= 4.5), JSON.stringify(greetingContrast));
+
+    const searchDivider = await page.evaluate(() => {
+      const i = document.getElementById('searchInput').getBoundingClientRect();
+      const d = document.getElementById('voiceModeDivider').getBoundingClientRect();
+      const m = document.getElementById('voiceSearchBtn').getBoundingClientRect();
+      return { inputRight: i.right, div: [d.left, d.right], micLeft: m.left };
+    });
+    check('the divider sits between the search field and the mic',
+      searchDivider.div[0] >= searchDivider.inputRight - 1 && searchDivider.div[1] <= searchDivider.micLeft + 1,
+      JSON.stringify(searchDivider));
+    check('About control names Gaidrid', await page.evaluate(() => {
+      const b = document.getElementById('infoBtn');
+      return (b.getAttribute('title') || '').includes('Gaidrid') && (b.getAttribute('aria-label') || '').includes('Gaidrid');
+    }));
+
+    await page.click('#navOverflowBtn');
+    const toolRows = await page.evaluate(() => [...document.querySelectorAll('#navOverflowMenu .nav-secondary-item')].map((el) => {
+      const label = el.querySelector('.nav-menu-label');
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      return {
+        h: el.getBoundingClientRect().height,
+        align: getComputedStyle(el).textAlign,
+        textStart: Math.round(range.getBoundingClientRect().left)
+      };
+    }));
+    check('tools rows share one left edge and a 44px height',
+      toolRows.length === 6 && toolRows.every((r) => r.align === 'start' && r.h >= 44)
+        && new Set(toolRows.map((r) => r.textStart)).size === 1,
+      JSON.stringify(toolRows));
+    const measureBadge = () => {
+      const badge = document.getElementById('newsLiveBadge');
+      const box = badge.closest('.nav-icon-box');
+      if (!box) return { parent: badge.parentElement.className };
+      const wasHidden = badge.classList.contains('hidden');
+      badge.classList.remove('hidden'); badge.classList.add('flex'); badge.textContent = '3';
+      const row = badge.closest('.nav-secondary-item');
+      const icon = box.querySelector('i');
+      const label = row.querySelector('.nav-menu-label');
+      const b = badge.getBoundingClientRect(), ir = icon.getBoundingClientRect();
+      const lr = label.getBoundingClientRect(), rr = row.getBoundingClientRect();
+      const rtl = document.documentElement.dir === 'rtl';
+      const out = {
+        w: Math.round(b.width), h: Math.round(b.height),
+        top: +(ir.top - b.top).toFixed(1),
+        end: +((rtl ? ir.left - b.left : b.right - ir.right)).toFixed(1),
+        labelGap: +((rtl ? b.left - lr.right : lr.left - b.right)).toFixed(1),
+        rowInset: +((rtl ? b.left - rr.left : rr.right - b.right)).toFixed(1),
+        shadow: getComputedStyle(badge).boxShadow
+      };
+      badge.textContent = '';
+      badge.classList.remove('flex');
+      if (wasHidden) badge.classList.add('hidden');
+      return out;
+    };
+    const badgeEn = await page.evaluate(measureBadge);
+    check('unread badge sits on the icon', badgeEn.w === 16 && badgeEn.h === 16
+      && Math.abs(badgeEn.top - 6) < 0.6 && Math.abs(badgeEn.end - 6) < 0.6
+      && badgeEn.labelGap >= 3.5 && badgeEn.rowInset >= 15, JSON.stringify(badgeEn));
+    await page.evaluate(() => { state.lang = 'ar'; applyI18n(); });
+    const badgeRtl = await page.evaluate(measureBadge);
+    check('unread badge mirrors in Arabic', Math.abs(badgeRtl.end - 6) < 0.6
+      && badgeRtl.labelGap >= 3.5 && badgeRtl.rowInset >= 15, JSON.stringify(badgeRtl));
+    await page.evaluate(() => { state.lang = 'en'; applyI18n(); });
+    await page.keyboard.press('Escape');
+
+    check('shortcut drawer closed means inert', await page.evaluate(() => document.getElementById('appsDrawer').inert === true));
+    check('engine reel spells DuckDuckGo', await page.evaluate(() =>
+      (document.querySelector('#engineReel [data-engine="duckduckgo"]') || {}).textContent.trim() === 'DuckDuckGo'));
+
+    // Windows: several stay open, backdrops are clear, controls drag and minimize.
+    await page.evaluate(() => {
+      document.getElementById('settingsBtn').click();
+      document.getElementById('infoBtn').click();
+    });
+    await page.waitForTimeout(250);
+    const multi = await page.evaluate(() => {
+      const s = document.getElementById('settingsModal');
+      const a = document.getElementById('aboutModal');
+      const st = getComputedStyle(s);
+      return {
+        settingsInert: s.inert, aboutInert: a.inert,
+        bg: st.backgroundColor, blur: st.backdropFilter,
+        sz: Number(s.style.zIndex), az: Number(a.style.zIndex),
+        mins: document.querySelectorAll('#settingsModal .window-min, #aboutModal .window-min').length
+      };
+    });
+    check('multiple windows stay open with no blurred backdrop',
+      !multi.settingsInert && !multi.aboutInert && !/blur/.test(multi.blur || '')
+        && /rgba\(0, 0, 0, 0\)|transparent/.test(multi.bg) && multi.mins === 2,
+      JSON.stringify(multi));
+    check('the newest window is on top', multi.az >= multi.sz, JSON.stringify({ settings: multi.sz, about: multi.az }));
+    const centered = await page.evaluate(() => {
+      const r = document.querySelector('#settingsModal > div').getBoundingClientRect();
+      return { l: Math.round(r.left), r: Math.round(window.innerWidth - r.right), t: Math.round(r.top), b: Math.round(window.innerHeight - r.bottom) };
+    });
+    check('a window opens centred', Math.abs(centered.l - centered.r) < 2 && Math.abs(centered.t - centered.b) < 2, JSON.stringify(centered));
+    const beforeDrag = await page.evaluate(() => document.querySelector('#settingsModal > div').style.translate);
+    const titleBox = await page.locator('#settingsModal h3').boundingBox();
+    await page.mouse.move(titleBox.x + 4, titleBox.y + 4);
+    await page.mouse.down();
+    await page.mouse.move(titleBox.x + 44, titleBox.y + 34, { steps: 4 });
+    await page.mouse.up();
+    const afterDrag = await page.evaluate(() => document.querySelector('#settingsModal > div').style.translate);
+    check('a window can be dragged by its header', beforeDrag !== afterDrag && /px/.test(afterDrag),
+      JSON.stringify({ before: beforeDrag, after: afterDrag }));
+    await page.click('#settingsModal .window-min');
+    await page.waitForTimeout(150);
+    const minimized = await page.evaluate(() => ({
+      inert: document.getElementById('settingsModal').inert,
+      chip: !!document.querySelector('#windowTray [data-win="settingsModal"]')
+    }));
+    check('minimize parks the window in the tray', minimized.inert && minimized.chip, JSON.stringify(minimized));
+    await page.click('#windowTray [data-win="settingsModal"]');
+    await page.waitForTimeout(150);
+    check('the tray restores the window', await page.evaluate(() => document.getElementById('settingsModal').inert === false));
+    await page.evaluate(() => {
+      window.GaidridModals.close('aboutModal');
+      window.GaidridModals.close('settingsModal');
+    });
+
+    // Shortcuts is a window too.
+    await page.click('#appsDrawerBtn');
+    await page.waitForFunction(
+      () => getComputedStyle(document.getElementById('appsDrawer')).opacity === '1',
+      null,
+      { timeout: 2000 }
+    ).catch(() => {});
+    const drawerWin = await page.evaluate(() => {
+      const d = document.getElementById('appsDrawer');
+      const b = d.getBoundingClientRect();
+      return { min: !!d.querySelector('.window-min'), radius: getComputedStyle(d).borderTopLeftRadius, opacity: getComputedStyle(d).opacity, w: b.width, h: b.height, vw: window.innerWidth, vh: window.innerHeight };
+    });
+    check('shortcuts opens as a window with controls',
+      drawerWin.min && parseFloat(drawerWin.radius) >= 20 && parseFloat(drawerWin.opacity) >= 0.99
+        && drawerWin.w < drawerWin.vw && drawerWin.h < drawerWin.vh,
+      JSON.stringify(drawerWin));
+    const drawerBefore = await page.evaluate(() => document.getElementById('appsDrawer').style.translate);
+    const drawerTitle = await page.locator('#appsDrawer h3').boundingBox();
+    await page.mouse.move(drawerTitle.x + 4, drawerTitle.y + 4);
+    await page.mouse.down();
+    await page.mouse.move(drawerTitle.x - 36, drawerTitle.y + 24, { steps: 4 });
+    await page.mouse.up();
+    const drawerAfter = await page.evaluate(() => document.getElementById('appsDrawer').style.translate);
+    check('the shortcuts window drags', drawerBefore !== drawerAfter && /px/.test(drawerAfter),
+      JSON.stringify({ before: drawerBefore, after: drawerAfter }));
+    await page.click('#closeDrawerBtn');
+    await page.waitForTimeout(150);
+
+    // Command palette: the pill advertises the shortcut and onboarding
+    // mentions it, so a new user can discover it without being told.
+    const paletteHint = await page.evaluate(() => {
+      const b = document.getElementById('paletteHint');
+      const ob = document.querySelector('[data-i18n="ob_4"]');
+      return { shown: !!b && b.getClientRects().length > 0, text: b ? b.textContent.trim() : '', ob: ob ? ob.textContent.trim() : '' };
+    });
+    check('palette shortcut is discoverable', paletteHint.shown && /Ctrl/.test(paletteHint.text) && paletteHint.ob.length > 0,
+      JSON.stringify(paletteHint));
+    await page.click('#paletteHint');
+    check('palette hint opens the palette', await page.evaluate(() => window.GaidridModals.isOpen('paletteModal')));
+    const palCentered = await page.evaluate(() => {
+      const r = document.querySelector('#paletteModal > div').getBoundingClientRect();
+      return { l: Math.round(r.left), r: Math.round(window.innerWidth - r.right), t: Math.round(r.top), b: Math.round(window.innerHeight - r.bottom) };
+    });
+    check('the palette opens centred', Math.abs(palCentered.l - palCentered.r) < 2 && Math.abs(palCentered.t - palCentered.b) < 2, JSON.stringify(palCentered));
+    const paletteGroups = await page.evaluate(async () => {
+      const titles = () => [...document.querySelectorAll('#paletteList .pal-group-h span')].map((s) => s.textContent.trim());
+      await new Promise((r) => setTimeout(r, 50));
+      const base = titles();
+      await renderPalette('cats');
+      await new Promise((r) => setTimeout(r, 50));
+      const query = titles();
+      return { base, query };
+    });
+    check('palette groups are Open/Search, with search last',
+      paletteGroups.base.includes('Open') && !paletteGroups.base.includes('Workspace')
+        && paletteGroups.query[paletteGroups.query.length - 1] === 'Search',
+      JSON.stringify(paletteGroups));
+    const paletteMetrics = await page.evaluate(async () => {
+      await renderPalette('');
+      await new Promise((r) => setTimeout(r, 50));
+      const prev = state.themeMode;
+      state.themeMode = 'light';
+      applyTheme();
+      const rgb = (s) => (s.match(/-?\d*\.?\d+/g) || []).map(Number).slice(0, 3);
+      const ch = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+      const lum = (c) => 0.2126 * ch(c[0]) + 0.7152 * ch(c[1]) + 0.0722 * ch(c[2]);
+      const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+      const input = document.getElementById('paletteInput');
+      const list = document.getElementById('paletteList');
+      const card = document.querySelector('#paletteModal > div');
+      const bg = rgb(getComputedStyle(card).backgroundColor);
+      const sub = document.querySelector('.pal-sub');
+      const head = document.querySelector('.pal-group-h');
+      const out = {
+        inputW: input.getBoundingClientRect().width,
+        listW: list.getBoundingClientRect().width,
+        padBottom: parseFloat(getComputedStyle(list).paddingBottom),
+        mask: getComputedStyle(list).maskImage || getComputedStyle(list).webkitMaskImage,
+        subColor: getComputedStyle(sub).color,
+        subRatio: Math.round(ratio(rgb(getComputedStyle(sub).color), bg) * 100) / 100,
+        headColor: getComputedStyle(head).color,
+        headRatio: Math.round(ratio(rgb(getComputedStyle(head).color), bg) * 100) / 100
+      };
+      state.themeMode = prev;
+      applyTheme();
+      return out;
+    });
+    check('palette list matches the input width, ends with 8px padding and fades',
+      Math.abs(paletteMetrics.listW - paletteMetrics.inputW) < 0.5 && Math.abs(paletteMetrics.padBottom - 8) < 0.5
+        && paletteMetrics.mask && paletteMetrics.mask !== 'none',
+      JSON.stringify({ input: paletteMetrics.inputW, list: paletteMetrics.listW, pad: paletteMetrics.padBottom, mask: paletteMetrics.mask }));
+    check('palette secondary text reaches 4.5:1',
+      paletteMetrics.subRatio >= 4.5 && paletteMetrics.headRatio >= 4.5,
+      JSON.stringify({ sub: paletteMetrics.subColor, subRatio: paletteMetrics.subRatio, head: paletteMetrics.headColor, headRatio: paletteMetrics.headRatio }));
+    await page.keyboard.press('Escape');
+
+    // First run: permission-backed widgets are off, so no dashed placeholder
+    // is rendered for a section the user never enabled.
+    const firstRun = await page.evaluate(() => {
+      renderTopSites();
+      renderBookmarks();
+      renderWorkspaces();
+      const placeholders = ['topSitesEnable', 'bkmEnable', 'wsEnable'].filter((id) => {
+        const el = document.getElementById(id);
+        return el && el.getClientRects().length > 0;
+      });
+      const pressed = ['showTopBtn', 'showBkmBtn', 'showWsBtn']
+        .map((id) => document.getElementById(id).getAttribute('aria-pressed'));
+      const row = document.getElementById('firstRunRow');
+      const actions = row ? [...row.querySelectorAll('button')].filter((b) => b.getClientRects().length > 0).map((b) => b.textContent.trim()) : [];
+      return { top: state.showTopSites, bkm: state.showBookmarks, ws: state.showWorkspaces, placeholders, pressed, rowShown: !!row && row.getClientRects().length > 0, actions };
+    });
+    check('fresh defaults match the rendered placeholders',
+      firstRun.top === false && firstRun.bkm === false && firstRun.ws === false
+        && firstRun.placeholders.length === 0 && firstRun.pressed.every((p) => p === 'false'),
+      JSON.stringify(firstRun));
+    check('first run offers real actions without opening settings',
+      firstRun.rowShown && firstRun.actions.length >= 2, JSON.stringify(firstRun.actions));
+    await page.click('#frAddShortcuts');
+    check('first-run action opens the shortcut editor', await page.evaluate(() => window.GaidridModals.isOpen('addAppModal')));
+    await page.click('#closeAddAppBtn');
+
+    // Live suggestions: first use asks only for the selected engine's origin.
+    await page.route('https://suggestqueries.google.com/**', (route) => {
+      const q = new URL(route.request().url()).searchParams.get('q') || '';
+      const body = q === 'zzzz' ? ['zzzz', []] : ['cat', ['cats', 'cat pictures']];
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    });
+    const permPatch = await page.evaluate(() => {
+      window.__permCalls = [];
+      try {
+        chrome.permissions.request = (o, cb) => { window.__permCalls.push(o); cb(true); };
+        return true;
+      } catch (e) { return false; }
+    });
+    check('permission stub installs', permPatch);
+    await page.fill('#searchInput', 'cat');
+    await page.waitForTimeout(500);
+    check('suggestions request only the engine origin', await page.evaluate(() => {
+      const c = window.__permCalls;
+      return c.length === 1 && c[0].origins && c[0].origins.length === 1 && c[0].origins[0] === 'https://suggestqueries.google.com/*';
+    }), JSON.stringify(await page.evaluate(() => window.__permCalls)));
+    check('live suggestions render', await page.evaluate(() =>
+      [...document.querySelectorAll('#suggestionsList .suggestion-item')].some((el) => /cats/.test(el.textContent))));
+    await page.fill('#searchInput', 'zzzz');
+    await page.waitForTimeout(500);
+    check('suggestions stay closed when only a repeat row would show', await page.evaluate(() =>
+      document.getElementById('suggestionsBox').classList.contains('hidden')));
+    await page.fill('#searchInput', '');
+    // Declining hides the panel and explains why instead of leaving a dead row.
+    await page.evaluate(() => {
+      window.__permCalls = [];
+      chrome.permissions.request = (o, cb) => { window.__permCalls.push(o); cb(false); };
+      state.searchEngine = 'bing';
+      document.getElementById('searchInput').value = '';
+      document.getElementById('suggestionsBox').classList.add('hidden');
+    });
+    await page.fill('#searchInput', 'dog');
+    await page.waitForTimeout(500);
+    check('declined suggestions hide the panel', await page.evaluate(() =>
+      document.getElementById('suggestionsBox').classList.contains('hidden')));
+    check('declined suggestions explain why', await page.evaluate(() =>
+      (document.getElementById('wsToast').textContent || '').trim().length > 0));
+    await page.fill('#searchInput', '');
+
+    // Settings modal + theme switching.
+    await page.click('#settingsBtn');
+    await page.waitForTimeout(400);
+    check('settings modal opens', await page.evaluate(() => !document.getElementById('settingsModal').classList.contains('pointer-events-none')));
+    const settingsNav = await page.evaluate(() => ({
+      tabs: [...document.querySelectorAll('#settingsTabs [role="tab"]')].map((b) => b.textContent.trim()),
+      groups: [...document.querySelectorAll('[data-settings-group]')].map((g) => g.getAttribute('data-settings-group')),
+      visible: [...document.querySelectorAll('[data-settings-group]')].filter((g) => !g.classList.contains('hidden')).map((g) => g.getAttribute('data-settings-group'))
+    }));
+    check('settings has one visible group per tab', settingsNav.tabs.length === 5 && settingsNav.groups.length === 5
+      && settingsNav.visible.length === 1 && settingsNav.visible[0] === 'general', JSON.stringify(settingsNav));
+    const settingsMetrics = await page.evaluate(() => {
+      const tabs = [...document.querySelectorAll('#settingsTabs .settings-tab')].map((b) => Math.round(b.getBoundingClientRect().height));
+      const rgb = window.__toRgb;
+      const ch = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+      const lum = (c) => 0.2126 * ch(c[0]) + 0.7152 * ch(c[1]) + 0.0722 * ch(c[2]);
+      const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+      const h4 = document.querySelector('[data-settings-group="general"] h4[data-i18n="sec_general"]');
+      h4.style.transition = 'none';
+      const prev = { accent: state.accent, themeMode: state.themeMode };
+      state.themeMode = 'light';
+      applyTheme();
+      const bg = rgb(getComputedStyle(document.querySelector('#settingsModal > div')).backgroundColor);
+      const ratios = {};
+      for (const a of ['blue', 'teal', 'green', 'purple', 'pink', 'orange', 'red', 'navy']) {
+        state.accent = a;
+        applyTheme();
+        ratios[a] = Math.round(ratio(rgb(getComputedStyle(h4).color), bg) * 100) / 100;
+      }
+      Object.assign(state, prev);
+      applyTheme();
+      return { tabs, minRatio: Math.min(...Object.values(ratios)), ratios };
+    });
+    check('settings tabs are 32px tall', settingsMetrics.tabs.every((h) => h >= 32), JSON.stringify(settingsMetrics.tabs));
+    check('settings section headings reach 4.5:1', settingsMetrics.minRatio >= 4.5,
+      JSON.stringify(settingsMetrics.ratios));
+    await page.click('[data-settings-tab="home"]');
+    check('settings tab reaches its group in one click', await page.evaluate(() =>
+      [...document.querySelectorAll('[data-settings-group]')].filter((g) => !g.classList.contains('hidden')).map((g) => g.getAttribute('data-settings-group')).join() === 'home'
+      && document.getElementById('sectionRows').getClientRects().length > 0));
+    const dividerState = await page.evaluate(async () => {
+      const out = {};
+      for (const tab of ['home', 'widgets', 'data', 'appearance', 'general']) {
+        document.querySelector('[data-settings-tab="' + tab + '"]').click();
+        await new Promise((r) => setTimeout(r, 20));
+        out[tab] = [...document.querySelectorAll('[data-settings-group]:not(.hidden) > .overlay-divider')]
+          .map((el) => getComputedStyle(el).borderTopWidth);
+      }
+      document.querySelector('[data-settings-tab="general"]').click();
+      return out;
+    });
+    check('no divider above the first section of a tab',
+      Object.values(dividerState).every((ws) => ws.length === 0
+        || (parseFloat(ws[0]) === 0 && ws.slice(1).every((v) => parseFloat(v) === 1))),
+      JSON.stringify(dividerState));
+    await page.click('[data-settings-tab="appearance"]');
+    const touchSizes = await page.evaluate(() => {
+      const r = (el) => { const b = el.getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height)]; };
+      return {
+        close: r(document.getElementById('closeSettingsBtn')),
+        swatches: [...document.querySelectorAll('#accentSwatches button')].map(r),
+        info: r(document.getElementById('infoBtn')),
+        markReadMin: getComputedStyle(document.getElementById('newsMarkRead')).minHeight
+      };
+    });
+    check('window controls/info are 32/44px, mark-read 36px and swatches 32px',
+      touchSizes.close[0] === 32 && touchSizes.close[1] === 32
+        && touchSizes.swatches.every(([w, h]) => w === 32 && h === 32)
+        && touchSizes.info[0] >= 44 && touchSizes.info[1] >= 44
+        && parseFloat(touchSizes.markReadMin) >= 36,
+      JSON.stringify(touchSizes));
+
+    const swatchMetrics = await page.evaluate(async () => {
+      const wait = () => new Promise((r) => setTimeout(r, 1200));
+      const row = document.getElementById('accentSwatches');
+      const first = row.querySelector('[data-accent]');
+      const r = first.getBoundingClientRect();
+      row.querySelector('[data-accent="pink"]').click();
+      await wait();
+      const sel = row.querySelector('[data-accent="pink"]');
+      const ring = getComputedStyle(sel).boxShadow;
+      const dot = sel.querySelector('.color-swatch-dot').getBoundingClientRect();
+      const prev = state.themeMode;
+      state.themeMode = 'dark';
+      applyTheme();
+      await wait();
+      const n = row.querySelector('[data-accent="navy"]');
+      const darkNavy = { border: getComputedStyle(n).borderTopColor, ring: getComputedStyle(n).boxShadow };
+      state.themeMode = prev;
+      applyTheme();
+      const sb = sel.getBoundingClientRect();
+      return {
+        w: r.width, h: r.height, gap: parseFloat(getComputedStyle(row).gap),
+        ring, dot: dot.width, checked: sel.getAttribute('aria-checked'),
+        selW: sb.width, selH: sb.height,
+        after: getComputedStyle(sel, '::after').content,
+        wrap: getComputedStyle(row).flexWrap, darkNavy
+      };
+    });
+    check('accent swatches use the shared 32px tile', swatchMetrics.w === 32 && swatchMetrics.h === 32
+      && swatchMetrics.gap === 6 && swatchMetrics.dot === 12 && swatchMetrics.checked === 'true'
+      && swatchMetrics.selW === 32 && swatchMetrics.selH === 32
+      && (swatchMetrics.after === 'none' || swatchMetrics.after === 'normal')
+      && swatchMetrics.wrap === 'nowrap', JSON.stringify(swatchMetrics));
+    check('selected swatch ring is its own colour, not the accent',
+      /219,\s*39,\s*119/.test(swatchMetrics.ring) && !/26,\s*115,\s*232/.test(swatchMetrics.ring),
+      swatchMetrics.ring);
+    check('navy swatch has a visible dark border', swatchMetrics.darkNavy.border !== 'rgba(0, 0, 0, 0)'
+      && swatchMetrics.darkNavy.border !== 'transparent', JSON.stringify(swatchMetrics.darkNavy));
+    const ringRatios = await page.evaluate(async () => {
+      const row = document.getElementById('accentSwatches');
+      row.querySelectorAll('.color-swatch').forEach((b) => { b.style.transition = 'none'; });
+      const ch = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+      const lum = (c) => 0.2126 * ch(c[0]) + 0.7152 * ch(c[1]) + 0.0722 * ch(c[2]);
+      const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+      const panelBg = window.__toRgb(getComputedStyle(document.querySelector('#settingsModal > div')).backgroundColor);
+      const alphaOf = (s) => { const m = String(s).match(/\/\s*([\d.]+)\s*\)/); return m ? parseFloat(m[1]) : 1; };
+      const over = (fg, a, bg) => fg.map((c, i) => c * a + bg[i] * (1 - a));
+      const out = {};
+      for (const b of row.querySelectorAll('[data-accent]')) {
+        b.click();
+        await new Promise((r) => requestAnimationFrame(r));
+        const sel = row.querySelector('[data-accent="' + b.getAttribute('data-accent') + '"]');
+        const ring = (getComputedStyle(sel).boxShadow.match(/rgba?\([^)]*\)/) || [''])[0];
+        const bg = getComputedStyle(sel).backgroundColor;
+        const tile = over(window.__toRgb(bg), alphaOf(bg), panelBg);
+        out[b.getAttribute('data-accent')] = { ratio: +ratio(window.__toRgb(ring), tile).toFixed(2), ring, bg };
+      }
+      return out;
+    });
+    check('every selected swatch ring reaches 3:1 against its tile',
+      Object.values(ringRatios).every((v) => v.ratio >= 3),
+      JSON.stringify(ringRatios));
+
+    await page.evaluate(() => document.getElementById('openAddAppBtn').click());
+    await page.waitForTimeout(100);
+    const shortcutSwatches = await page.evaluate(async () => {
+      const wait = () => new Promise((r) => setTimeout(r, 1200));
+      const row = document.getElementById('appColorRow');
+      const first = row.querySelector('[data-color]');
+      const r = first.getBoundingClientRect();
+      const key = [...row.querySelectorAll('[data-color]')].find((b) => /pink/.test(b.getAttribute('data-color'))).getAttribute('data-color');
+      row.querySelector('[data-color="' + key + '"]').click();
+      await wait();
+      const sel = row.querySelector('[data-color="' + key + '"]');
+      return {
+        w: r.width, h: r.height, gap: parseFloat(getComputedStyle(row).gap),
+        wrap: getComputedStyle(row).flexWrap,
+        ring: getComputedStyle(sel).boxShadow,
+        dot: sel.querySelector('.color-swatch-dot').getBoundingClientRect().width,
+        checked: sel.getAttribute('aria-checked')
+      };
+    });
+    check('shortcut colour picker uses the same swatch',
+      shortcutSwatches.w === 32 && shortcutSwatches.h === 32 && shortcutSwatches.gap === 6
+        && shortcutSwatches.dot === 12 && shortcutSwatches.checked === 'true'
+        && shortcutSwatches.wrap === 'nowrap', JSON.stringify(shortcutSwatches));
+    check('shortcut selected ring is the swatch colour',
+      /219,\s*39,\s*119/.test(shortcutSwatches.ring), shortcutSwatches.ring);
+    await page.click('#closeAddAppBtn');
+    await page.click('#themeField');
+    await page.click('#themeLight');
+    await page.waitForTimeout(150);
+    check('light theme applies', await page.evaluate(() => !document.documentElement.classList.contains('dark')));
+    await page.click('#themeField');
+    await page.click('#themeDark');
+    await page.waitForTimeout(150);
+    check('dark theme applies', await page.evaluate(() => document.documentElement.classList.contains('dark')));
+
+    // Language / RTL.
+    await page.click('[data-settings-tab="general"]');
+    await page.click('#langField');
+    await page.waitForSelector('button[data-langopt="ar"]', { state: 'visible' });
+    await page.click('button[data-langopt="ar"]');
+    await page.waitForTimeout(250);
+    check('Arabic switches RTL', await page.evaluate(() => document.documentElement.dir === 'rtl' && document.documentElement.lang === 'ar'));
+    const arPolish = await page.evaluate(() => ({
+      chipDir: document.getElementById('paletteHint').getAttribute('dir'),
+      chipText: document.getElementById('paletteHint').textContent.trim(),
+      dockFont: parseFloat(getComputedStyle(document.querySelector('.nav-dock-label')).fontSize)
+    }));
+    check('Arabic keeps the Ctrl K chip LTR and the dock label readable',
+      arPolish.chipDir === 'ltr' && /^CtrlK/.test(arPolish.chipText) && arPolish.dockFont >= 10,
+      JSON.stringify(arPolish));
+    check('Arabic About shows manifest version', (await page.locator('#aboutVersion').textContent()).includes(manifestVersion), manifestVersion);
+    await page.click('#langField');
+    await page.waitForSelector('button[data-langopt="en"]', { state: 'visible' });
+    await page.click('button[data-langopt="en"]');
+    await page.waitForTimeout(250);
+    check('English restores LTR', await page.evaluate(() => document.documentElement.dir === 'ltr'));
+    check('English About shows manifest version', (await page.locator('#aboutVersion').textContent()).includes(manifestVersion), manifestVersion);
+
+    // News feeds: adding asks for that feed's origin only; deleting releases it.
+    await page.click('[data-settings-tab="widgets"]');
+    const feedUrl = 'https://api.open-meteo.com/gaidrid-test-feed.xml';
+    await page.route(feedUrl, (route) => route.fulfill({
+      status: 200, contentType: 'application/xml',
+      body: '<?xml version="1.0"?><rss version="2.0"><channel><title>Gaidrid Test Feed</title>'
+        + '<item><title>One</title><link>https://example.test/one</link></item></channel></rss>'
+    }));
+    await page.evaluate(() => {
+      window.__permCalls = [];
+      window.__removeCalls = [];
+      chrome.permissions.request = (o, cb) => { window.__permCalls.push(o); cb(true); };
+      chrome.permissions.remove = (o, cb) => { window.__removeCalls.push(o); cb(true); };
+    });
+    await page.fill('#newsFeedInput', feedUrl);
+    await page.click('#newsFeedAdd');
+    await page.waitForFunction(() => document.getElementById('newsFeedsList').textContent.includes('Gaidrid Test Feed'));
+    check('adding a feed asks for that feed origin only', await page.evaluate(() => {
+      const c = window.__permCalls;
+      return c.length === 1 && c[0].origins.length === 1 && c[0].origins[0] === 'https://api.open-meteo.com/*';
+    }), JSON.stringify(await page.evaluate(() => window.__permCalls)));
+    await page.locator('#newsFeedsList [data-delfeed]').last().click();
+    await page.waitForFunction(() => !document.getElementById('newsFeedsList').textContent.includes('Gaidrid Test Feed'));
+    check('deleting the last feed releases its origin', await page.evaluate(() =>
+      window.__removeCalls.length === 1 && window.__removeCalls[0].origins[0] === 'https://api.open-meteo.com/*'),
+      JSON.stringify(await page.evaluate(() => window.__removeCalls)));
+
+    const syncNotice = await page.evaluate(() => {
+      const before = { warned: syncNoticeWarned, text: document.getElementById('syncNotice').textContent.trim() };
+      syncWriteFailed({ message: 'QUOTA_BYTES_PER_ITEM quota exceeded' });
+      const el = document.getElementById('syncNotice');
+      const shown = !el.classList.contains('hidden') && el.textContent.trim().length > 0;
+      document.getElementById('syncNoticeClose').click();
+      return { before, shown, hiddenAfter: el.classList.contains('hidden'), after: { warned: syncNoticeWarned, text: el.textContent.trim() } };
+    });
+    check('sync quota rejection shows a dismissible notice', syncNotice.shown && syncNotice.hiddenAfter, JSON.stringify(syncNotice));
+
+    await page.click('#closeSettingsBtn');
+    await page.waitForTimeout(350);
+    check('settings modal closes', await page.evaluate(() => document.getElementById('settingsModal').classList.contains('pointer-events-none')));
+
+    const homeDefects = await page.evaluate(() => {
+      chrome.permissions.contains = (o, cb) => cb(true);
+      try { chrome.bookmarks.getTree = (cb) => cb([]); } catch (e) {}
+      window.__bkmTree = { items: [], folders: [] };
+      state.showBookmarks = true;
+      renderBookmarks();
+      const bkmHidden = document.getElementById('bookmarksWrap').classList.contains('hidden');
+      state.showWorkspaces = true;
+      state.workspaces = [];
+      renderWorkspaces();
+      const wsEmpty = document.getElementById('wsEmpty').classList.contains('hidden');
+      const wsHead = document.querySelector('#workspacesWrap .workspaces-head .nt-section-label').classList.contains('hidden');
+      state.tasks = [{ id: 'a', title: 'A', done: false }, { id: 'b', title: 'B', done: true }];
+      state.pomoStats = {}; state.newsRead = []; state.workspaces = []; state.showDashboard = true;
+      renderDashboard();
+      const cells = [...document.querySelectorAll('#dashboardRows [data-dash-tool]')].map((b) => ({ tool: b.dataset.dashTool, text: b.textContent.trim() }));
+      const dashBox = document.getElementById('dashboardRows').getBoundingClientRect().width;
+      const dashTiles = [...document.querySelectorAll('#dashboardRows [data-dash-tool]')].reduce((n, el) => n + el.getBoundingClientRect().width, 0);
+      const tasksCell = document.querySelector('#dashboardRows [data-dash-tool="tasks"]');
+      if (tasksCell) tasksCell.click();
+      const opened = window.GaidridModals.isOpen('tasksModal');
+      const ct = document.getElementById('closeTasksBtn');
+      if (ct) ct.click();
+      return { bkmHidden, wsEmpty, wsHead, cells, opened, dashFill: dashBox ? dashTiles / dashBox : 0 };
+    });
+    check('empty sections hide their heading and empty text',
+      homeDefects.bkmHidden && homeDefects.wsEmpty && homeDefects.wsHead, JSON.stringify(homeDefects));
+    check('Today cells are actionable and say what they mean',
+      !homeDefects.cells.some((c) => c.tool === 'pomo')
+        && homeDefects.cells.some((c) => c.tool === 'tasks' && /left/.test(c.text) && !/\d+\/\d+/.test(c.text))
+        && homeDefects.opened,
+      JSON.stringify(homeDefects.cells));
+    check('two Today tiles fill the row', homeDefects.dashFill > 0.9, 'fill ' + homeDefects.dashFill.toFixed(2));
+
+    // Tab manager: the permission gate is a real button, and the actions that
+    // need a selection are disabled with none.
+    await page.evaluate(() => {
+      chrome.permissions.contains = (o, cb) => cb(false);
+      openTabManager();
+    });
+    await page.waitForTimeout(250);
+    const tmSizes = await page.evaluate(() => {
+      const r = (el) => { const b = el.getBoundingClientRect(); return { w: Math.round(b.width), h: Math.round(b.height) }; };
+      const st = getComputedStyle(document.getElementById('tmSettingsBtn'));
+      return {
+        gate: r(document.getElementById('tmSettingsBtn')),
+        padX: parseFloat(st.paddingLeft),
+        disabled: ['tmSaveBtn', 'tmSaveCloseBtn', 'tmCloseSelBtn'].map((id) => document.getElementById(id).disabled)
+      };
+    });
+    check('tab manager gate is 36px and selection actions are disabled',
+      tmSizes.gate.h >= 36 && tmSizes.padX >= 14 && tmSizes.disabled.every(Boolean), JSON.stringify(tmSizes));
+    await page.click('#tmCloseBtn');
+
+    // Tasks: clear/delete/checkbox targets.
+    await page.evaluate(() => {
+      openTasks();
+      state.tasks = [{ id: '1', text: 'One', done: false }, { id: '2', text: 'Two', done: true }];
+      paintTasks();
+    });
+    await page.waitForTimeout(100);
+    const taskSizes = await page.evaluate(() => {
+      const r = (el) => { const b = el.getBoundingClientRect(); return { w: Math.round(b.width), h: Math.round(b.height) }; };
+      return {
+        clear: r(document.getElementById('tasksClearBtn')),
+        clearPad: parseFloat(getComputedStyle(document.getElementById('tasksClearBtn')).paddingLeft),
+        toggle: r(document.querySelector('[data-tasktoggle]')),
+        del: r(document.querySelector('[data-taskdel]'))
+      };
+    });
+    check('task controls use the ladder',
+      taskSizes.clear.h >= 32 && taskSizes.clearPad >= 8
+        && taskSizes.toggle.w >= 24 && taskSizes.toggle.h >= 24
+        && taskSizes.del.w >= 32 && taskSizes.del.h >= 32, JSON.stringify(taskSizes));
+    await page.click('#closeTasksBtn');
+
+    // Notes: no saved claim before the first edit, then Saving → Saved.
+    await page.evaluate(() => openNotes());
+    const notes0 = await page.evaluate(() => ({
+      text: document.getElementById('notesSaved').textContent,
+      hidden: document.getElementById('notesSaved').classList.contains('hidden')
+    }));
+    check('notes makes no saved claim before typing', notes0.hidden && notes0.text === '', JSON.stringify(notes0));
+    await page.fill('#notesArea', 'hello');
+    const notes1 = await page.evaluate(() => ({
+      text: document.getElementById('notesSaved').textContent,
+      hidden: document.getElementById('notesSaved').classList.contains('hidden')
+    }));
+    check('notes says Saving while a write is in flight', !notes1.hidden && /Saving/i.test(notes1.text), JSON.stringify(notes1));
+    await page.waitForTimeout(800);
+    const notes2 = await page.evaluate(() => document.getElementById('notesSaved').textContent);
+    check('notes says Saved only after the write', /Saved/i.test(notes2), notes2);
+    await page.click('#closeNotesBtn');
+
+    // Focus timer: Start and Reset share the default control height.
+    await page.evaluate(() => document.getElementById('pomoBtn').click());
+    const pomoSizes = await page.evaluate(() => ['pomoToggle', 'pomoReset'].map((id) => Math.round(document.getElementById(id).getBoundingClientRect().height)));
+    check('focus timer: text action 36px, icon action 32px', pomoSizes[0] >= 36 && pomoSizes[1] === 32, JSON.stringify(pomoSizes));
+    await page.click('#closePomoBtn');
+
+    // Sports: 32px tabs in a 40px strip, league chips on an even grid.
+    await page.evaluate(() => document.getElementById('sportsBtn').click());
+    await page.waitForTimeout(150);
+    const sportsLayout = await page.evaluate(() => {
+      const strip = document.querySelector('#sportsModal [role="tablist"]');
+      const tabs = [...strip.querySelectorAll('[role="tab"]')].map((el) => Math.round(el.getBoundingClientRect().height));
+      const chips = [...document.querySelectorAll('#sportsLeagues [data-league]')].map((el) => {
+        const b = el.getBoundingClientRect();
+        return { w: Math.round(b.width), top: Math.round(b.top) };
+      });
+      return {
+        strip: Math.round(strip.getBoundingClientRect().height),
+        tabs,
+        rows: new Set(chips.map((c) => c.top)).size,
+        widths: new Set(chips.map((c) => c.w)).size
+      };
+    });
+    check('sports tabs are 32px in a 40px strip', sportsLayout.strip >= 40 && sportsLayout.tabs.every((h) => h >= 32),
+      JSON.stringify(sportsLayout));
+    check('sports league chips share one grid', sportsLayout.rows <= 3 && sportsLayout.widths === 1,
+      JSON.stringify({ rows: sportsLayout.rows, widths: sportsLayout.widths }));
+    await page.click('#closeSportsBtn');
+
+    // News: 448px overlay, and no "mark all read" when there is nothing to mark.
+    await page.evaluate(() => document.getElementById('newsBtn').click());
+    await page.waitForTimeout(250);
+    const newsPermState = await page.evaluate(() => ({
+      w: Math.round(document.querySelector('#newsModal > div').getBoundingClientRect().width),
+      markHidden: document.getElementById('newsMarkRead').classList.contains('hidden')
+    }));
+    check('news overlay is 448px and hides mark-all in the permission state',
+      newsPermState.w <= 449 && newsPermState.markHidden, JSON.stringify(newsPermState));
+    await page.evaluate(() => { chrome.permissions.contains = (o, cb) => cb(true); });
+    await page.click('#newsRefreshBtn');
+    await page.waitForTimeout(900);
+    check('mark-all stays hidden when every feed fails',
+      await page.evaluate(() => document.getElementById('newsMarkRead').classList.contains('hidden')));
+    await page.click('#closeNewsBtn');
+
+    // Info pill has the same hover lift as the weather pill.
+    await page.evaluate(() => { state.themeMode = 'light'; applyTheme(); });
+    const infoBefore = await page.evaluate(() => getComputedStyle(document.getElementById('infoBtn')).backgroundColor);
+    await page.hover('#infoBtn');
+    const infoAfter = await page.evaluate(() => getComputedStyle(document.getElementById('infoBtn')).backgroundColor);
+    check('info pill has a hover state', infoAfter !== infoBefore && /255, 255, 255/.test(infoAfter),
+      JSON.stringify({ before: infoBefore, after: infoAfter }));
+
+    // Control inventory: every button in every panel is on the 32/36/44
+    // ladder. Toggle tracks (a knob child) and colour swatches are separate
+    // components with their own rules.
+    const controlAudit = await page.evaluate(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const closeAll = () => { let n = 0; while (window.GaidridModals.depth() && n++ < 12) window.GaidridModals.closeTop(); };
+      const out = {};
+      const openRoot = () => [...document.querySelectorAll('[role="dialog"][aria-modal="true"]')]
+        .find((d) => !d.hasAttribute('inert') && !d.hasAttribute('aria-hidden')) || document;
+      const offenders = [];
+      const audit = (name, root) => {
+        const hs = {};
+        [...(root || document).querySelectorAll('button')].filter((el) => el.getClientRects().length
+          && !el.classList.contains('color-swatch') && !el.querySelector(':scope > div'))
+          .forEach((el) => {
+            const h = Math.round(el.getBoundingClientRect().height);
+            hs[h] = (hs[h] || 0) + 1;
+            if (![32, 36, 44].includes(h)) offenders.push({ panel: name, h, id: el.id, cls: String(el.className).slice(0, 50), text: el.textContent.trim().slice(0, 22) });
+          });
+        out[name] = hs;
+      };
+      audit('page');
+      document.getElementById('settingsBtn').click(); await wait(60); audit('settings', openRoot()); closeAll();
+      openPalette(); await wait(60); audit('palette', openRoot()); closeAll();
+      document.getElementById('sportsBtn').click(); await wait(80); audit('sports', openRoot()); closeAll();
+      document.getElementById('newsBtn').click(); await wait(80); audit('news', openRoot()); closeAll();
+      document.getElementById('tasksBtn').click(); await wait(40); audit('tasks', openRoot()); closeAll();
+      document.getElementById('notesBtn').click(); await wait(40); audit('notes', openRoot()); closeAll();
+      document.getElementById('pomoBtn').click(); await wait(40); audit('focus', openRoot()); closeAll();
+      document.getElementById('openAddAppBtn').click(); await wait(40); audit('add-shortcut', openRoot()); closeAll();
+      openPromptModal({ title: 'Rename', value: 'x' }, () => {}); await wait(40); audit('prompt', openRoot()); closeAll();
+      chrome.permissions.contains = (o, cb) => cb(false);
+      openTabManager(); await wait(120); audit('tab-manager', openRoot()); closeAll();
+      out.offenders = offenders;
+      return out;
+    });
+    const { offenders, ...panels } = controlAudit;
+    const offLadder = Object.entries(panels).flatMap(([panel, hs]) =>
+      Object.keys(hs).filter((h) => ![32, 36, 44].includes(+h)).map((h) => panel + ':' + h + 'px×' + hs[h]));
+    check('every panel control is on the 32/36/44 ladder', offLadder.length === 0,
+      JSON.stringify({ offLadder, offenders }));
+
+    // Shortcuts drawer: closed means inert, so Tab cannot enter it.
+    check('closed shortcuts drawer is inert', await page.evaluate(() => document.getElementById('appsDrawer').inert === true));
+    await page.click('#appsDrawerBtn');
+    await page.waitForTimeout(400);
+    check('shortcuts drawer opens', await page.evaluate(() =>
+      !document.getElementById('appsDrawer').classList.contains('translate-x-full')
+      && document.getElementById('appsDrawer').inert === false));
+    await page.click('#closeDrawerBtn');
+    await page.waitForTimeout(350);
+    check('shortcuts drawer closes inert', await page.evaluate(() =>
+      document.getElementById('appsDrawer').classList.contains('translate-x-full')
+      && document.getElementById('appsDrawer').inert === true));
+
+    // About dialog (including the rights links added in Phase 1).
+    await page.click('#infoBtn');
+    await page.waitForTimeout(300);
+    check('About displays manifest version', (await page.locator('#aboutVersion').textContent()).includes(manifestVersion), manifestVersion);
+    check('About links resolve', await page.evaluate(() => ['LICENSE', 'NOTICE', 'PRIVACY.md']
+      .every((p) => { const a = document.querySelector('#aboutModal a[href="' + p + '"]'); return a && a.textContent.trim(); })));
+
+    // Side panel page: iframe of the same workspace.
+    const panel = await context.newPage();
+    watch(panel);
+    await panel.goto(EXT_URL(id) + 'sidepanel.html?sidepanel=1', { waitUntil: 'domcontentloaded' });
+    const frame = panel.frameLocator('iframe');
+    await frame.locator('#searchInput').waitFor({ state: 'visible', timeout: 15000 });
+    check('side panel iframe loads', true);
+
+    check('no uncaught JS errors', pageErrors.length === 0, pageErrors.join(' | '));
+  } finally {
+    await context.close();
+  }
+
+  const failed = results.filter((r) => !r.ok);
+  console.log(`\nbrowser smoke: ${results.length - failed.length}/${results.length} passed`);
+  if (failed.length) process.exitCode = 1;
+})().catch((e) => {
+  console.error('browser smoke ABORTED:', e && e.stack || e);
+  process.exitCode = 1;
+});

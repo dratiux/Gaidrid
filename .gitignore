@@ -1,0 +1,27 @@
+# Dependencies & build output
+node_modules/
+dist/
+
+# Extension packages
+*.zip
+*.crx
+*.pem
+
+# One-off review plans (structure review 2026-11)
+structure_review_*.md
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.log
+
+# Test / tooling artifacts
+test-results/
+playwright-report/
+coverage/
+
+# Local-only AI agent context (machine-specific)
+AI-CONTEXT.md

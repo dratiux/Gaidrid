@@ -1,0 +1,46 @@
+name: validate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # build/zip.js is pure Node.js (no bsdtar dependency), so ubuntu-latest
+    # runs identically without macOS runner queue delays.
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The unit command must work on the oldest supported CI Node and on
+        # current Node: a directory argument is rejected on 22/24.
+        node-version: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+      - run: npm ci
+      # Full local suite: syntax over all of js/, shipped-boundary validation,
+      # logic checks, and the unit tests.
+      - run: npm run test
+      - run: npm run check:audit
+      - run: npm run build
+      # The committed stylesheet must match a clean rebuild. This fails
+      # loudly on drift; it never rewrites the file itself.
+      - run: git diff --exit-code -- css/app.css
+      # Headless extension smoke test (uses the existing playwright-core in
+      # tests/; the full Chromium channel is required to load MV3 extensions).
+      - run: npm ci --prefix tests
+      - run: node tests/node_modules/playwright-core/cli.js install --with-deps chromium
+      - run: npm run test:browser
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gaidrid-zip
+          path: dist/*.zip

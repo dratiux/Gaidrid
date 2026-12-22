@@ -1,0 +1,2631 @@
+/* Gaidrid brand layer. Loads after main.css; equal-specificity rules win by order.
+   Surfaces themselves are set directly on elements in newtab.html (no !important layer). */
+body {
+  font-family: var(--gaidrid-font);
+}
+
+/* One divider vocabulary for every overlay. The rule is drawn on the element
+   that sits inside the container's padding, so it is inset by construction. */
+.overlay-divider { border-block-start: 1px solid var(--nt-divider); }
+.overlay-divider-b { border-block-end: 1px solid var(--nt-divider); }
+/* The sticky header already rules the top edge: no second line above the
+   first section of a tab. Dividers stay between sections. */
+[data-settings-group] > .overlay-divider:first-child { border-block-start: 0; }
+
+/* One size ladder: 32 dense, 36 default, 44 touch/icon-only. */
+.nt-control {
+  height: var(--nt-control-h);
+  min-height: var(--nt-control-h);
+  border-radius: var(--nt-radius-control);
+}
+.nt-control-dense {
+  height: var(--nt-control-h-dense);
+  min-height: var(--nt-control-h-dense);
+  border-radius: var(--nt-radius-chip);
+}
+.nt-control-touch {
+  height: var(--nt-control-h-touch);
+  min-height: var(--nt-control-h-touch);
+  border-radius: var(--nt-radius-control);
+}
+.nt-card {
+  border-radius: var(--nt-radius-card);
+  border-color: var(--nt-border-content);
+}
+
+/* One button ladder inside every panel. Toggle switches (a track with a
+   knob child) and swatches keep their own component rules. */
+[role="dialog"][aria-modal="true"] :where(button:not([id^="close"]):not(.color-swatch):not(:has(> div))) {
+  min-height: var(--nt-control-h);
+  border-radius: var(--nt-radius-control);
+}
+[role="dialog"][aria-modal="true"] :where(button:not([id^="close"]):not(.color-swatch):not(:has(> div)):not(.nt-chip):not([role="tab"]):not(.nt-segment)) {
+  padding-inline: var(--nt-control-pad);
+}
+[role="dialog"][aria-modal="true"] :where(button:not([id^="close"]):not(.color-swatch):not(:has(> div))):has(> i:only-child) {
+  width: var(--nt-control-h-dense);
+  min-width: var(--nt-control-h-dense);
+  height: var(--nt-control-h-dense);
+  min-height: var(--nt-control-h-dense);
+  padding: 0;
+  border-radius: var(--nt-radius-pill);
+}
+[role="dialog"][aria-modal="true"] :where(.nt-chip, [data-league], [data-defleague], [data-newsfilter], [role="tab"], .nt-segment, .settings-tab) {
+  height: var(--nt-control-h-dense);
+  min-height: var(--nt-control-h-dense);
+  padding: 0 var(--nt-chip-pad);
+  border-radius: var(--nt-radius-chip);
+}
+[role="dialog"][aria-modal="true"] :is(button[id^="close"], #tmCloseBtn, #weatherCloseBtn) {
+  width: var(--nt-control-h-touch);
+  min-width: var(--nt-control-h-touch);
+  height: var(--nt-control-h-touch);
+  min-height: var(--nt-control-h-touch);
+  border-radius: var(--nt-radius-pill);
+}
+
+/* The one chip: leagues, news filters, default leagues, toolbar filters. */
+.nt-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--nt-control-h-dense);
+  padding: 0 var(--nt-chip-pad);
+  border: 1px solid var(--nt-border);
+  border-radius: var(--nt-radius-chip);
+  background: transparent;
+  color: var(--nt-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color var(--nt-duration) var(--nt-ease), color var(--nt-duration) var(--nt-ease), border-color var(--nt-duration) var(--nt-ease), box-shadow var(--nt-duration) var(--nt-ease);
+}
+.nt-chip:hover {
+  background: rgba(0, 0, 0, 0.04);
+  color: rgb(var(--accent-rgb));
+}
+.dark .nt-chip:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+.nt-chip[aria-pressed="true"],
+.nt-segment[aria-pressed="true"] {
+  background: rgb(var(--accent-rgb) / 0.12);
+  border-color: rgb(var(--accent-rgb) / 0.35);
+  box-shadow: inset 0 0 0 2px rgb(var(--accent-rgb));
+  color: rgb(var(--accent-rgb));
+}
+/* Shortcut-card hover actions are icon-only controls too. */
+.card-menu-btn {
+  min-width: var(--nt-control-h-dense);
+  min-height: var(--nt-control-h-dense);
+  border-radius: var(--nt-radius-pill);
+}
+/* Every modal shell shares the overlay radius and the chrome border. */
+[role="dialog"][aria-modal="true"] > div {
+  border-radius: var(--nt-radius-overlay);
+  border-color: var(--nt-border);
+}
+/* Inside overlays: chrome for inputs, content for cards. Two tokens only. */
+[role="dialog"][aria-modal="true"] [class*="border-gray-100"],
+[role="dialog"][aria-modal="true"] [class*="border-gray-200"],
+[role="dialog"][aria-modal="true"] [class*="border-gray-300"],
+[role="dialog"][aria-modal="true"] [class*="dark:border-white/10"]:not(input):not(select):not(textarea),
+[role="dialog"][aria-modal="true"] [class*="dark:border-gray-700"] {
+  border-color: var(--nt-border-content);
+}
+[role="dialog"][aria-modal="true"] :is(input, select, textarea) {
+  border-color: var(--nt-border);
+}
+
+/* Named controls on the ladder. Text links stay links. */
+#userNameInput, #weatherLocationInput, #newsFeedInput, #promptInput,
+#paletteInput, #tasksInput, #newsSearchInput, #tmSearch, #langField,
+#tasksAddBtn, #newsFeedAdd, #exportBtn, #importBtn,
+#tmSaveBtn, #tmSaveCloseBtn,
+#tmCloseSelBtn, #tmSettingsBtn, #pomoToggle {
+  min-height: var(--nt-control-h);
+  border-radius: var(--nt-radius-control);
+}
+#tmSettingsBtn { padding-inline: 14px; }
+.settings-tab, #sportsTabMatches, #sportsTabTable, #sportsTabFav,
+#tasksClearBtn, #newsMarkRead, #newsFeedsReset {
+  min-height: var(--nt-control-h-dense);
+  border-radius: var(--nt-radius-chip);
+}
+#tasksClearBtn { padding-inline: 8px; }
+#pomoToggle, #pomoReset { display: flex; align-items: center; justify-content: center; }
+#sportsTabMatches, #sportsTabTable, #sportsTabFav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--nt-control-h-dense);
+  min-height: var(--nt-control-h-dense);
+  white-space: nowrap;
+}
+#sportsLeagues {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+  gap: 6px;
+}
+#sportsLeagues [data-league] {
+  min-height: var(--nt-control-h-dense);
+  border-radius: var(--nt-radius-chip);
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+/* Section headings keep the accent hue but meet 4.5:1 on the modal surface. */
+[role="dialog"][aria-modal="true"] h4[data-i18n^="sec_"] {
+  color: color-mix(in srgb, rgb(var(--accent-rgb)) 60%, #0f172a);
+}
+.dark [role="dialog"][aria-modal="true"] h4[data-i18n^="sec_"] {
+  color: color-mix(in srgb, rgb(var(--accent-rgb)) 65%, white);
+}
+
+/* Light-mode contrast floor. Tailwind's gray-300/400/500 are decorative on
+   white, but Gaidrid uses them for small secondary text and icons on the
+   #EEEEEE page surface, where they fall below WCAG AA. :where() keeps the
+   specificity equal to the utility class (so hover/state variants still win)
+   and the stylesheet loads after app.css. Dark mode is untouched: its own
+   dark:text-* utilities keep their existing appearance. */
+:where(html:not(.dark)) .text-gray-300,
+:where(html:not(.dark)) .text-gray-400,
+:where(html:not(.dark)) .text-gray-500 {
+  color: var(--nt-text-muted);
+}
+:where(html:not(.dark)) input::placeholder,
+:where(html:not(.dark)) textarea::placeholder {
+  color: var(--nt-text-muted);
+}
+
+::selection {
+  background: transparent;
+  color: inherit;
+}
+.dark ::selection {
+  background: transparent;
+  color: inherit;
+}
+input::selection,
+textarea::selection {
+  background: rgb(var(--accent-rgb));
+  color: #fff;
+}
+.dark input::selection,
+.dark textarea::selection {
+  background: rgb(var(--accent-rgb));
+  color: #fff;
+}
+
+/* Brand logotype: file art is navy, auto-inverted to white on dark surfaces */
+.brand-logo {
+  display: block;
+}
+.dark .brand-logo {
+  filter: brightness(0) invert(1);
+}
+
+/* Keyboard-selected search suggestion */
+.suggestion-item.sugg-active {
+  background-color: rgb(var(--accent-rgb) / 0.08);
+}
+.dark .suggestion-item.sugg-active {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+/* Search suggestion rows: matched text highlighted in accent, group headers
+   muted, the " - Search <engine>" suffix dimmed. */
+.suggestion-item mark,
+.pal-row mark {
+  background: rgb(var(--accent-rgb) / 0.22);
+  color: inherit;
+  border-radius: 2px;
+}
+.sugg-group {
+  letter-spacing: 0.02em;
+}
+.sugg-suffix {
+  font-size: 0.78em;
+}
+
+/* Command palette: grouped rows (Actions / Tabs / Bookmarks / History /
+   Search). Header rows are decorative; only .pal-row items take keyboard
+   nav. Active row uses the accent tint like search suggestions. */
+#paletteList {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent 100%);
+}
+.pal-group + .pal-group {
+  margin-top: 2px;
+}
+.pal-group-h {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.6rem 0.75rem 0.25rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #5b6470;
+}
+.dark .pal-group-h {
+  color: rgba(255, 255, 255, 0.66);
+}
+.pal-group-h i {
+  font-size: 0.72rem;
+  width: 1em;
+  text-align: center;
+  flex-shrink: 0;
+}
+.pal-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.75rem;
+  cursor: pointer;
+  font-size: 0.875rem;
+  transition: background-color 0.15s;
+}
+.pal-row:hover {
+  background-color: #f9fafb;
+}
+.dark .pal-row:hover {
+  background-color: rgba(255, 255, 255, 0.06);
+}
+.pal-row.pal-active {
+  background-color: rgb(var(--accent-rgb) / 0.08);
+}
+.dark .pal-row.pal-active {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+.pal-row i {
+  font-size: 0.75rem;
+  color: #9ca3af;
+  width: 1rem;
+  text-align: center;
+  flex-shrink: 0;
+}
+.dark .pal-row i {
+  color: rgba(255, 255, 255, 0.4);
+}
+.pal-row:focus-visible {
+  outline: var(--ring-width) solid rgb(var(--accent-rgb));
+  outline-offset: var(--ring-offset);
+}
+.dark .pal-row:focus-visible {
+  outline-color: color-mix(in srgb, rgb(var(--accent-rgb)) 60%, white);
+}
+.pal-label {
+  flex: 1;
+  min-width: 0;
+  color: #374151;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dark .pal-label {
+  color: #e5e7eb;
+}
+.pal-sub {
+  display: block;
+  font-size: 0.625rem;
+  color: #5b6470;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dark .pal-sub {
+  color: rgba(255, 255, 255, 0.66);
+}
+
+/* Exception: background engine watermark is always flat gray, inverted in dark
+   mode — reel icons stay colored. Needs art with transparent background
+   (true for official SVG marks). Wrapper opacity sets the final gray tone. */
+#bgWatermark {
+  filter: brightness(0);
+}
+.dark #bgWatermark {
+  filter: brightness(0) invert(1);
+}
+
+/* ---- Background backdrop presets (Settings → Background) ----------------
+   Keyed on <html data-bgstyle> (NOT body) so theme-init.js — which runs
+   parser-blocking before <body> exists — can pre-paint it with zero flash.
+   The pattern is painted on body; the engine watermark is a separate z-0
+   layer above it, so both can be combined. 'auto' = no pattern (plain
+   surface). All art is CSS-only: no images, no remote anything. Keep alphas
+   low — these sit under text. Accent follows the user's accent color; the
+   navy accent is a near-black surface color, so patterns switch to a
+   neutral white in that case (and in dark mode). The offline dino frame
+   paints its own opaque page, so these presets never show through it. */
+/* 'plain' is a wash OVER the opaque theme surface, never a replacement for
+   it. A translucent background-color here would discard the body's dark/light
+   base color and expose the white canvas underneath, while every foreground
+   token still assumes a dark surface. A flat gradient keeps the base intact. */
+html[data-bgstyle='plain'] body {
+  --bg-plain-tint: rgb(var(--accent-rgb) / 0.03);
+  background-image: linear-gradient(var(--bg-plain-tint), var(--bg-plain-tint));
+}
+html[data-bgstyle='dots'] body {
+  background-image: radial-gradient(rgb(var(--accent-rgb) / 0.09) 1px, transparent 1.4px);
+  background-size: 22px 22px;
+}
+html[data-bgstyle='grid'] body {
+  background-image:
+    linear-gradient(rgb(var(--accent-rgb) / 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(var(--accent-rgb) / 0.07) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+html[data-bgstyle='rays'] body {
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgb(var(--accent-rgb) / 0.05) 0,
+    rgb(var(--accent-rgb) / 0.05) 1px,
+    transparent 1px,
+    transparent 16px
+  );
+}
+.dark[data-bgstyle='plain'] body {
+  --bg-plain-tint: rgb(var(--accent-rgb) / 0.045);
+}
+.dark[data-bgstyle='dots'] body {
+  background-image: radial-gradient(rgb(var(--accent-rgb) / 0.1) 1px, transparent 1.4px);
+}
+.dark[data-bgstyle='grid'] body {
+  background-image:
+    linear-gradient(rgb(var(--accent-rgb) / 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(var(--accent-rgb) / 0.08) 1px, transparent 1px);
+}
+.dark[data-bgstyle='rays'] body {
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgb(var(--accent-rgb) / 0.065) 0,
+    rgb(var(--accent-rgb) / 0.065) 1px,
+    transparent 1px,
+    transparent 16px
+  );
+}
+/* Navy accent ≈ surface color: use a neutral pattern instead (inherits to
+   the body rules above via the variable). */
+html[data-accent='navy'][data-bgstyle='dots'],
+html[data-accent='navy'][data-bgstyle='grid'],
+html[data-accent='navy'][data-bgstyle='rays'] {
+  --bg-pattern-rgb: 110 118 128;
+}
+.dark[data-accent='navy'][data-bgstyle='dots'],
+.dark[data-accent='navy'][data-bgstyle='grid'],
+.dark[data-accent='navy'][data-bgstyle='rays'] {
+  --bg-pattern-rgb: 255 255 255;
+}
+html[data-accent='navy'][data-bgstyle='dots'] body {
+  background-image: radial-gradient(rgb(var(--bg-pattern-rgb) / 0.09) 1px, transparent 1.4px);
+}
+.dark[data-accent='navy'][data-bgstyle='dots'] body {
+  background-image: radial-gradient(rgb(var(--bg-pattern-rgb) / 0.1) 1px, transparent 1.4px);
+}
+html[data-accent='navy'][data-bgstyle='grid'] body {
+  background-image:
+    linear-gradient(rgb(var(--bg-pattern-rgb) / 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(var(--bg-pattern-rgb) / 0.07) 1px, transparent 1px);
+}
+.dark[data-accent='navy'][data-bgstyle='grid'] body {
+  background-image:
+    linear-gradient(rgb(var(--bg-pattern-rgb) / 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(var(--bg-pattern-rgb) / 0.08) 1px, transparent 1px);
+}
+html[data-accent='navy'][data-bgstyle='rays'] body {
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgb(var(--bg-pattern-rgb) / 0.05) 0,
+    rgb(var(--bg-pattern-rgb) / 0.05) 1px,
+    transparent 1px,
+    transparent 16px
+  );
+}
+.dark[data-accent='navy'][data-bgstyle='rays'] body {
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgb(var(--bg-pattern-rgb) / 0.065) 0,
+    rgb(var(--bg-pattern-rgb) / 0.065) 1px,
+    transparent 1px,
+    transparent 16px
+  );
+}
+/* Watermark wrapper: pre-painthability for bgWatermark off / custom
+   opacity (attribute + variable are set by theme-init.js before first
+   paint; app.js then overrides with inline styles at runtime). */
+html[data-wmoff] #bgWrap {
+  display: none;
+}
+#bgWrap {
+  opacity: var(--bgw-op, 0.08);
+}
+.dark #bgWrap {
+  opacity: var(--bgw-op, 0.09);
+}
+
+/* The shortcuts drawer parks fully off-screen while closed. Its box-shadow
+   would otherwise bleed back into the viewport as a dark edge band. Keep the
+   drawer's depth only while it is actually open. */
+#appsDrawer.translate-x-full,
+#appsDrawer.-translate-x-full {
+  box-shadow: none;
+}
+
+/* Search input keeps room without collapsing the engine reel */
+#searchInput {
+  min-width: 0;
+}
+
+/* Picker hint arrows: one shared in-phase bob (up/down move together).
+   Centering is structural (full-width overlay + justify-center), never math:
+   translate-based centering breaks the moment a keyframe overrides transform,
+   and flips wrong in RTL. */
+.hint-up, .hint-down {
+  animation: hint-float 2.2s ease-in-out infinite;
+}
+@keyframes hint-float {
+  0%, 100% { transform: translateY(0); opacity: 0.45; }
+  50% { transform: translateY(-2px); opacity: 1; }
+}
+
+/* Splash logo entrance */
+.splash-logo {
+  animation: splash-in 1.1s cubic-bezier(0.22, 0.8, 0.3, 1) both;
+}
+@keyframes splash-in {
+  from { opacity: 0; transform: scale(0.94); filter: blur(14px); }
+  60% { opacity: 1; filter: blur(0); }
+  to { opacity: 1; transform: scale(1); filter: blur(0); }
+}
+#splash.hide {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Search container grows smoothly on focus.
+   Explicit lengths on both ends: max-width:none can never animate. No CDN dependency. */
+#searchWrap {
+  transition: max-width 0.35s ease;
+}
+#searchWrap:focus-within {
+  max-width: 56rem;
+}
+
+/* Marquee for overflowing link titles (calm ping-pong, paused for reduced motion) */
+.marq {
+  display: inline-block;
+  max-width: 100%;
+}
+.marquee {
+  animation: marquee-pingpong 9s ease-in-out infinite;
+}
+@keyframes marquee-pingpong {
+  0%, 24% { transform: translateX(0); }
+  46%, 60% { transform: translateX(var(--shift, -40px)); }
+  82%, 100% { transform: translateX(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .marquee { animation: none; }
+  .hint-up, .hint-down, .splash-logo { animation: none; }
+  .pal-row { transition: none; }
+}
+
+/* Picker hint arrows: hard-centered on the icon.
+   Plain CSS with ID specificity so it never depends on generated utilities. */
+#engineArrowUp,
+#engineArrowDown,
+#arrowUp,
+#arrowDown {
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+/* One keyboard focus ring for every control, instead of the UA default that
+   changes per platform. The inset offset (--ring-offset) keeps the ring
+   inside the border-box, where no scroll container can clip it. Text inputs
+   keep their own focus styling. */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: var(--ring-width) solid rgb(var(--accent-rgb));
+  outline-offset: var(--ring-offset);
+}
+.dark button:focus-visible,
+.dark a:focus-visible,
+.dark input:focus-visible,
+.dark textarea:focus-visible,
+.dark [tabindex]:focus-visible {
+  outline-color: color-mix(in srgb, rgb(var(--accent-rgb)) 60%, white);
+}
+/* #searchWrap already glows on focus-within; a second ring would double up. */
+#searchInput:focus-visible {
+  outline: none;
+}
+input[type='range'] {
+  accent-color: rgb(var(--accent-rgb));
+}
+
+/* ---- Selection rings -------------------------------------------------
+   Every selected/pressed control uses the same inset outline as the focus
+   ring. Kept as semantic classes rather than Tailwind `ring-*` (an outset
+   box-shadow) so selection can never be sliced by a scroll container. */
+.is-selected {
+  outline: var(--ring-width) solid rgb(var(--accent-rgb));
+  outline-offset: var(--ring-offset);
+}
+/* Accent swatches keep their neutral ring so the color itself is judged
+   without an accent-colored halo. */
+.is-selected-neutral {
+  outline: var(--ring-width) solid #9ca3af;
+  outline-offset: var(--ring-offset);
+}
+.dark .is-selected-neutral {
+  outline-color: rgba(255, 255, 255, 0.7);
+}
+/* Drag feedback for shortcut cards: clean ghost snapshot + inset slot highlight. */
+.drag-ghost-prep,
+.drag-ghost-prep:hover {
+  background-color: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+.is-dragging {
+  opacity: 0.45;
+  outline: var(--ring-width) dashed rgb(var(--accent-rgb) / 0.45);
+  outline-offset: var(--ring-offset);
+}
+.is-drop-target {
+  background-color: rgb(var(--accent-rgb) / 0.10);
+  outline: var(--ring-width) solid rgb(var(--accent-rgb) / 0.6);
+  outline-offset: var(--ring-offset);
+}
+
+/* ---- Scroll safe zones -----------------------------------------------
+   `overflow-y: auto` forces horizontal overflow to `auto` per CSS spec, so
+   anything drawn outside a child's border-box is clipped at the scroller's
+   left/right edges. The negative margins widen the scroller by the same
+   amount as the padding, giving outset rings/shadows room while keeping
+   every child exactly where it was. `.scroll-body` adds bottom room so the
+   last row's subtext is never cut at the scroll boundary. */
+.scroll-safe {
+  padding-inline: var(--scroll-safe-zone);
+  margin-inline: calc(-1 * var(--scroll-safe-zone));
+}
+.scroll-body {
+  padding-block-end: var(--scroll-pad-end);
+}
+
+/* Theme switch: compositor fade on body only (one element, cheap).
+   Skipped while offline: the running game must never dim or stutter. */
+@keyframes gaidrid-theme-swap {
+  0% { opacity: 1; }
+  45% { opacity: 0.5; }
+  100% { opacity: 1; }
+}
+@keyframes gaidrid-theme-warm {
+  0% { opacity: 1; }
+  45% { opacity: 0.12; }
+  100% { opacity: 1; }
+}
+html.theme-swap:not(.offline-mode) body {
+  animation: gaidrid-theme-swap 0.6s ease;
+  will-change: opacity;
+}
+
+/* During a theme swap: suppress the 100+ Tailwind transition classes so the
+   flip is one instant recalc (~50ms) instead of a transition-start storm. */
+html.theme-swap,
+html.theme-swap body,
+html.theme-swap body * {
+  transition: none !important;
+}
+
+/* Custom night-schedule time picker: scrollable hour/minute columns with the
+   current pick highlighted in the accent color. */
+.time-pick-col {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  max-height: 9.5rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  /* Horizontal safe zone and bottom room come from .scroll-safe/.scroll-body. */
+  padding-block-start: 2px;
+  scrollbar-width: none;
+}
+.time-pick-col::-webkit-scrollbar {
+  display: none;
+}
+.time-pick-col button.time-pick-on {
+  background: rgb(var(--accent-rgb));
+  color: #fff;
+  font-weight: 600;
+}
+
+/* ---- Accent recolor transition -----------------------------------------
+    Switching html[data-accent] changes --accent-rgb, and accent surfaces
+    re-tint via rgb(var(--accent-rgb) / a). Custom properties don't
+    interpolate, so the fade is declared on the concrete, already-animatable
+    properties these surfaces use, with one coordinated timing everywhere:
+    cubic-bezier(0.22, 1, 0.36, 1) at 300 ms. This is a deliberate
+    departure from the 150 ms Tailwind default: an accent change recolors
+    the whole chrome at once, so it gets one slower, coordinated settle.
+    All paint-only — no layout, no flicker.
+
+    The trailing `all 0.15s` matters: a `transition` shorthand replaces the
+    element's whole transition list, and these class selectors tie with (or
+    beat) Tailwind's `transition-*` utilities. Without the tail, any transform
+    or opacity animation on the same element would snap. The accent properties
+    are listed first, so the first-match rule keeps them at 300 ms while
+    everything else keeps Tailwind's exact 150 ms timing.
+
+    Grouped declaration covers surfaces whose accent lives in
+    color / background-color / border-color / box-shadow. Selector
+    discipline:
+    - class-level, never ID-level. An ID rule would beat the element's own
+      Tailwind `transition-*` utility and kill its hover timing — which is
+      why the accent swatches and app-color tiles stay OUT of this list:
+      their fills are fixed brand/app colors (not accent), their hover
+      scale must survive, and their selection ring already fades in the
+      outline-color block below.
+    - State-scoped where possible: .sugg-active keeps the rows' own 150 ms
+      hover timing intact, and .time-pick-on only fades the selected
+      value.
+    - #searchWrap is absent: its max-width grow must stay ease-timed; a
+      shorthand here would wipe it. */
+@media (prefers-reduced-motion: no-preference) {
+  .bg-google-blue,
+  .text-google-blue,
+  a,
+  mark,
+  .suggestion-item.sugg-active,
+  .time-pick-col button.time-pick-on {
+    transition:
+      color 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+      all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+}
+
+/* Native form controls expose their accent only through `accent-color`
+   (the watermark slider is the only one in this page). No Tailwind utility
+   animates that property, so give it the same coordinated fade. */
+@media (prefers-reduced-motion: no-preference) {
+  input[type='range'] {
+    transition: accent-color 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+/* Focus/selection rings: the ring COLOR is accent-driven (outline-color),
+   the ring GEOMETRY (width/offset) is not, so only the color fades. This
+   is a second, property-scoped declaration — it deliberately does not
+   touch outline-width or outline-offset, so it can never fight the base
+   `outline` shorthand rules above. The `all` tail again preserves the
+   drag-lift transform on cards that carry `is-dragging`/`is-drop-target`
+   and the shadow fade on selected background-style buttons. */
+@media (prefers-reduced-motion: no-preference) {
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  [tabindex]:focus-visible,
+  .is-selected {
+    transition:
+      outline-color 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+      all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+}
+
+/* ---- Suggestion dropdown scroll -----------------------------------------
+    The layout (overflow-y, max-height, py-2 padding) is carried by the
+    Tailwind utilities on the element, like every other scroller in this
+    repo. Only the scrollbar itself is styled here: scrollbar-gutter:
+    stable reserves the bar's width up front in every state, so rows never
+    reflow when the bar appears — item widths and alignment cannot shift
+    mid-navigation. */
+#suggestionsBox {
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: #94a3b8 transparent;
+}
+.dark #suggestionsBox {
+  scrollbar-color: rgba(255, 255, 255, 0.35) transparent;
+}
+#suggestionsBox::-webkit-scrollbar {
+  width: 10px;
+}
+#suggestionsBox::-webkit-scrollbar-track {
+  background: transparent;
+}
+#suggestionsBox::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+#suggestionsBox::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+  background-clip: padding-box;
+  border: 3px solid transparent;
+}
+.dark #suggestionsBox::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.25);
+  background-clip: padding-box;
+  border: 3px solid transparent;
+}
+.dark #suggestionsBox::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.4);
+  background-clip: padding-box;
+  border: 3px solid transparent;
+}
+
+/* ---- Responsive header overflow ---------------------------------------
+   The supporting tools are the SAME buttons, relocated between the dock and
+   this menu. Labels are hidden in the dock and shown here; nothing is cloned.
+   Logical inset properties keep the menu anchored correctly in RTL. */
+.nav-menu-label { display: none; }
+.nav-icon-box { flex: 0 0 auto; }
+.nav-badge {
+  position: absolute;
+  inset-block-start: -6px;
+  inset-inline-end: -6px;
+  width: 16px;
+  height: 16px;
+  min-width: 16px;
+  padding: 0 2px;
+  font-size: 10px;
+  line-height: 16px;
+  border-radius: 9999px;
+  background: rgb(var(--accent-rgb));
+  color: #fff;
+  box-shadow: 0 0 0 2px #fff;
+}
+.dark .nav-badge { box-shadow: 0 0 0 2px #232c38; }
+.settings-sticky {
+  position: sticky;
+  /* The scrollport starts at the panel's content edge; -24px puts the
+     block's border at the panel edge and lets its padding cover the band. */
+  top: -24px;
+  z-index: 10;
+  margin-top: -24px;
+  padding-top: 24px;
+  background: #fff;
+  border-block-end: 1px solid var(--nt-divider);
+}
+.dark .settings-sticky {
+  background: #232c38;
+}
+#settingsModal > div {
+  scroll-padding-top: 109px;
+}
+@media (max-width: 640px) {
+  #settingsTabs {
+    padding-inline-end: 20px;
+    scroll-padding-inline-end: 20px;
+  }
+}
+.settings-tab {
+  padding: 0.375rem 0.75rem;
+  border-radius: 0.5rem;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--nt-text-muted);
+  transition: background-color var(--nt-duration) var(--nt-ease), color var(--nt-duration) var(--nt-ease);
+}
+.settings-tab:hover {
+  background: rgba(0, 0, 0, 0.04);
+}
+.dark .settings-tab:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+.settings-tab[aria-selected="true"] {
+  background: rgb(var(--accent-rgb) / 0.12);
+  color: rgb(var(--accent-rgb));
+}
+
+/* Compact dropdown field, matching the language picker's role. */
+.nt-select-field {
+  height: var(--nt-control-h);
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-width: 7rem;
+  padding: 0 var(--nt-control-pad);
+  border: 1px solid var(--nt-border);
+  border-radius: var(--nt-radius-control);
+  background: transparent;
+  color: var(--nt-text-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.nt-select-field:hover { border-color: rgb(var(--accent-rgb) / 0.4); }
+.nt-select-panel {
+  position: absolute;
+  inset-block-start: calc(100% + 6px);
+  inset-inline-end: 0;
+  z-index: 50;
+  min-width: 10rem;
+  padding: 4px;
+  background: #fff;
+  border: 1px solid var(--nt-border);
+  border-radius: var(--nt-radius-control);
+  box-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.22);
+}
+.dark .nt-select-panel { background: #232c38; }
+.nt-select-option {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: var(--nt-control-h-dense);
+  padding: 0 var(--nt-chip-pad);
+  border-radius: var(--nt-radius-chip);
+  color: var(--nt-text-muted);
+  font-size: 12px;
+  text-align: start;
+}
+.nt-select-option:hover { background: rgba(0, 0, 0, 0.04); }
+.dark .nt-select-option:hover { background: rgba(255, 255, 255, 0.06); }
+.nt-select-option[aria-pressed="true"] {
+  background: rgb(var(--accent-rgb) / 0.12);
+  box-shadow: inset 0 0 0 2px rgb(var(--accent-rgb));
+  color: rgb(var(--accent-rgb));
+}
+
+/* Touch targets: the visual stays small, the hit area is 44px. */
+button[id^="close"], #weatherCloseBtn, #tmCloseBtn {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+}
+/* The close target stays 44px, but its hover feedback is the same 32px circle
+   as every other header icon action. */
+:is(button[id^="close"], #weatherCloseBtn, #tmCloseBtn) {
+  position: relative;
+  background: transparent;
+}
+:is(button[id^="close"], #weatherCloseBtn, #tmCloseBtn)::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 9999px;
+  transform: translate(-50%, -50%);
+  background: transparent;
+  transition: background-color var(--nt-duration) var(--nt-ease);
+}
+:is(button[id^="close"], #weatherCloseBtn, #tmCloseBtn):hover {
+  background: transparent;
+}
+:is(button[id^="close"], #weatherCloseBtn, #tmCloseBtn):hover::before {
+  background: rgba(0, 0, 0, 0.05);
+}
+.dark :is(button[id^="close"], #weatherCloseBtn, #tmCloseBtn):hover {
+  background: transparent;
+}
+.dark :is(button[id^="close"], #weatherCloseBtn, #tmCloseBtn):hover::before {
+  background: rgba(255, 255, 255, 0.08);
+}
+#newsMarkRead {
+  min-height: var(--nt-control-h);
+  padding-inline: var(--nt-control-pad);
+  border-radius: var(--nt-radius-control);
+}
+#infoBtn {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+}
+/* One swatch component for the accent and shortcut colour rows. */
+.color-swatch-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  /* Room for hover scale and the inset ring at both ends. */
+  padding: 4px;
+  margin: -4px;
+}
+.color-swatch-row::-webkit-scrollbar { display: none; }
+.color-swatch {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  transition: transform var(--nt-duration) var(--nt-ease), box-shadow var(--nt-duration) var(--nt-ease);
+}
+.color-swatch:hover { transform: scale(1.05); }
+#accentSwatches [data-accent="blue"] { --swatch: #1a73e8; }
+#accentSwatches [data-accent="teal"] { --swatch: #0d9488; }
+#accentSwatches [data-accent="green"] { --swatch: #16a34a; }
+#accentSwatches [data-accent="purple"] { --swatch: #7c3aed; }
+#accentSwatches [data-accent="pink"] { --swatch: #db2777; }
+#accentSwatches [data-accent="orange"] { --swatch: #ea580c; }
+#accentSwatches [data-accent="red"] { --swatch: #dc2626; }
+#accentSwatches [data-accent="navy"] { --swatch: #212832; }
+.dark #accentSwatches [data-accent="navy"] { --swatch: #8b9bb4; }
+.color-swatch[data-accent] {
+  color: var(--swatch);
+  background: color-mix(in srgb, var(--swatch) 8%, transparent);
+}
+.color-swatch-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: currentColor;
+}
+.color-swatch[aria-checked="true"] {
+  box-shadow: inset 0 0 0 2px currentColor;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.dark .color-swatch {
+  border-color: rgba(255, 255, 255, 0.22);
+}
+.nav-dock-item {
+  width: 3.5rem;
+  min-width: 3.5rem;
+  min-height: 2.75rem;
+  padding: 0.25rem 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border-radius: 0.75rem;
+}
+.nav-dock-label {
+  font-size: 10px;
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+[dir="rtl"] .nav-dock-label { font-size: 11px; }
+.nav-overflow-menu .nav-dock-item { flex-direction: row; }
+.nav-overflow-menu {
+  position: absolute;
+  inset-block-start: calc(100% + 0.5rem);
+  inset-inline-start: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 13.75rem;
+  max-width: calc(100vw - 48px);
+  max-height: calc(100vh - 6rem);
+  overflow-y: auto;
+  padding: 0.375rem;
+  border: 1px solid rgba(229, 231, 235, 0.7);
+  border-radius: 0.875rem;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.22);
+  backdrop-filter: blur(16px);
+}
+.dark .nav-overflow-menu {
+  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(35, 44, 56, 0.96);
+}
+@media (max-width: 640px) {
+  /* Anchoring under the third dock item would push the menu past a 320px
+     viewport. Span the safe width instead. */
+  .nav-overflow-menu {
+    position: fixed;
+    inset-inline: 12px;
+    inset-block-start: 4.5rem;
+    min-width: 0;
+    max-width: none;
+    z-index: 50;
+  }
+}
+.nav-overflow-menu .nav-secondary-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: auto;
+  min-height: 2.75rem;
+  justify-content: flex-start;
+  gap: 0.625rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.625rem;
+  font-size: 0.8125rem;
+  text-align: start;
+}
+.nav-overflow-menu .nav-secondary-item > i {
+  width: 1rem;
+  text-align: center;
+  flex-shrink: 0;
+}
+.nav-overflow-menu .nav-menu-label {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nav-overflow[hidden], .nav-overflow-menu[hidden] { display: none; }
+
+/* ---- Universal weather details ----------------------------------------
+   One panel everywhere: a floating popover on tablet/desktop, a bottom sheet
+   on small screens. Surfaces, radii and shadows match the existing chrome. */
+.weather-trigger {
+  width: auto;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0 10px;
+  gap: 6px;
+  line-height: 1;
+}
+.weather-trigger[hidden] { display: none; }
+#weatherIconContainer {
+  width: 1.25rem;
+  min-width: 1.25rem;
+}
+.weather-temp-compact {
+  margin-inline-start: 0;
+  min-width: 2rem;
+  text-align: center;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.weather-trigger-error {
+  border-color: rgb(245 158 11 / 0.45);
+  color: #b45309;
+}
+.dark .weather-trigger-error {
+  border-color: rgb(251 191 36 / 0.35);
+  color: #fbbf24;
+}
+
+.weather-panel {
+  position: fixed;
+  inset-inline-start: 24px;
+  inset-block-end: 72px;
+  z-index: 40;
+  width: min(21rem, calc(100vw - 48px));
+  max-height: min(70vh, 30rem);
+  overflow-y: auto;
+  padding: 1rem;
+  border: 1px solid rgba(229, 231, 235, 0.7);
+  border-radius: 1.25rem;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.22);
+  backdrop-filter: blur(16px);
+  color: #374151;
+  scrollbar-gutter: stable;
+}
+.dark .weather-panel {
+  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(35, 44, 56, 0.96);
+  color: #e5e7eb;
+}
+.weather-panel[hidden], .weather-grid[hidden], .weather-status[hidden] { display: none; }
+@media (max-width: 640px) {
+  .weather-panel {
+    inset-inline: 0;
+    inset-block-end: 0;
+    width: 100%;
+    max-width: 100%;
+    max-height: min(78vh, 34rem);
+    border-radius: 1.25rem 1.25rem 0 0;
+    padding-block-end: max(1rem, env(safe-area-inset-bottom));
+  }
+}
+
+.weather-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-block-end: 0.75rem;
+}
+.weather-location {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: #6b7280;
+}
+.dark .weather-location { color: rgba(255, 255, 255, 0.5); }
+.weather-panel-title {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #374151;
+}
+.dark .weather-panel-title { color: #e5e7eb; }
+.weather-close {
+  flex-shrink: 0;
+  width: 2rem;
+  height: 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  color: #9ca3af;
+}
+.weather-close:hover {
+  background: rgba(0, 0, 0, 0.05);
+  color: var(--nt-text-muted);
+}
+.dark .weather-close:hover { background: rgba(255, 255, 255, 0.08); color: var(--nt-text-muted); }
+
+.weather-panel-hero {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  padding-block: 0.25rem 0.75rem;
+}
+.weather-panel-hero > i {
+  font-size: 2rem;
+  line-height: 1;
+}
+.weather-temp {
+  min-height: 2.5rem;
+  display: flex;
+  align-items: center;
+  font-size: 2.25rem;
+  font-weight: 200;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+  color: #212832;
+}
+.dark .weather-temp { color: #eeeeee; }
+.weather-condition {
+  min-height: 1rem;
+  font-size: 0.75rem;
+  color: #6b7280;
+}
+.dark .weather-condition { color: rgba(255, 255, 255, 0.55); }
+
+.weather-status {
+  margin-block-end: 0.5rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: 0.75rem;
+  background: rgb(var(--accent-rgb) / 0.08);
+  color: rgb(var(--accent-rgb));
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+.weather-status-error {
+  background: rgba(234, 67, 53, 0.08);
+  color: #ea4335;
+}
+.dark .weather-status-error { color: #f87171; }
+
+.weather-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.weather-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: 0.75rem;
+  background: rgba(0, 0, 0, 0.035);
+}
+.dark .weather-detail { background: rgba(255, 255, 255, 0.05); }
+.weather-detail span {
+  font-size: 0.625rem;
+  color: #9ca3af;
+}
+.weather-detail strong {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #374151;
+}
+.dark .weather-detail strong { color: #e5e7eb; }
+.weather-detail-wide {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.weather-panel-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-block-start: 0.75rem;
+  padding-block-start: 0.625rem;
+  border-block-start: 1px solid var(--nt-divider);
+}
+.weather-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.375rem 0.5rem;
+  border-radius: 0.5rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: #6b7280;
+}
+.weather-refresh:hover {
+  background: rgba(0, 0, 0, 0.05);
+  color: #212832;
+}
+.dark .weather-refresh:hover { background: rgba(255, 255, 255, 0.08); color: #eeeeee; }
+
+/* ---- Open G — New Tab composition layer --------------------------------
+   A refinement of the incumbent surface, not a replacement. The selected
+   search engine's watermark stays large, centered and fully user-controlled:
+   #bgWrap / #bgWatermark, --bgw-op, data-wmoff and swapWatermark() are
+   untouched. Everything below works around that fixed visual anchor. ---- */
+
+/* Weather panel: meet the same contrast and size floor as the rest of the
+   New Tab. The trigger stays icon-only and its lifecycle is unchanged. */
+.dark .weather-refresh {
+  color: var(--nt-text-muted);
+}
+.weather-detail span {
+  font-size: 0.6875rem;
+}
+
+/* One family, one fixed scale, stable numerals for anything that ticks. */
+#digitalClock {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: 1.02;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.16em;
+}
+#digitalClock .clock-period {
+  font-size: 0.3em;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1;
+  white-space: nowrap;
+}
+#digitalGreeting {
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  /* Accent hue, darkened enough that every accent reaches 4.5:1 on the
+     light backdrop. The dark rule mixes toward white instead. */
+  color: color-mix(in srgb, rgb(var(--accent-rgb)) 60%, #0f172a);
+}
+.dark #digitalGreeting {
+  color: color-mix(in srgb, rgb(var(--accent-rgb)) 65%, white);
+}
+#digitalDate {
+  color: var(--nt-text-muted);
+  letter-spacing: 0.01em;
+}
+#quoteText {
+  color: var(--nt-text-muted);
+  max-width: 34rem;
+  margin-inline: auto;
+}
+#searchInput::placeholder {
+  color: var(--nt-text-muted);
+  opacity: 1;
+}
+input,
+textarea {
+  caret-color: rgb(var(--accent-rgb));
+}
+
+/* Section labels: sentence case, one weight, one color. */
+.nt-section-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  color: var(--nt-text-muted);
+}
+#bkmEmpty,
+#wsEmpty {
+  color: var(--nt-text-muted);
+}
+
+/* First-run actions: the same quiet chrome as the search field, no shouting. */
+.first-run-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  line-height: 1;
+  min-height: 2.75rem;
+  padding: 0.375rem 0.75rem;
+  border-radius: 9999px;
+  border: 1px solid var(--nt-border);
+  background: transparent;
+  color: var(--nt-text-muted);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  transition: color var(--nt-duration) var(--nt-ease), border-color var(--nt-duration) var(--nt-ease);
+}
+.first-run-action:hover {
+  color: rgb(var(--accent-rgb));
+  border-color: rgb(var(--accent-rgb) / 0.45);
+}
+.first-run-action > i {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  flex: 0 0 auto;
+}
+.first-run-action > span {
+  line-height: 1.1;
+}
+#dashboardRows {
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+}
+
+/* Search: one edge, no stacked elevation. The focus aperture is the single
+   authored moment — a quiet accent edge that completes around the field. */
+.nt-search-shell {
+  border-color: var(--nt-border);
+  box-shadow: none;
+}
+.nt-search-shell::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--nt-duration) var(--nt-ease);
+  box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.6);
+}
+#searchForm:focus-within .nt-search-shell::after {
+  opacity: 1;
+}
+#searchWrap {
+  transition: max-width var(--nt-duration) var(--nt-ease);
+}
+#suggestionsBox {
+  border-color: var(--nt-border);
+  border-radius: var(--nt-radius-overlay);
+}
+
+/* Header controls: one vocabulary, accent only on hover. The dock's own
+   overflow menu keeps its existing presentation and relocation behavior. */
+header > div > button,
+#navDock > button,
+#navSecondary > button,
+#navOverflowWrap > button {
+  color: var(--nt-text-muted);
+}
+.dark header > div > button,
+.dark #navDock > button,
+.dark #navSecondary > button,
+.dark #navOverflowWrap > button {
+  color: rgba(238, 238, 238, 0.72);
+}
+header > div > button:hover,
+#navDock > button:hover,
+#navSecondary > button:hover,
+#navOverflowWrap > button:hover {
+  background-color: rgb(var(--accent-rgb) / 0.09);
+  color: rgb(var(--accent-rgb));
+}
+.dark header > div > button:hover,
+.dark #navDock > button:hover,
+.dark #navSecondary > button:hover,
+.dark #navOverflowWrap > button:hover {
+  color: color-mix(in srgb, rgb(var(--accent-rgb)) 72%, white);
+}
+
+/* Smaller screens keep the engine mark prominent rather than shrinking it to
+   a badge; only the outer clamp relaxes to use the available width. */
+@media (max-width: 640px) {
+  #bgWatermark {
+    max-width: 96vw;
+  }
+}
+
+/* Motion: shorten the two loops that previously read as ambient decoration,
+   and soften the theme swap so it communicates change without a hard flash. */
+@keyframes splash-in {
+  from { opacity: 0; transform: scale(0.98); }
+  to { opacity: 1; transform: scale(1); }
+}
+.splash-logo {
+  animation-duration: 0.55s;
+}
+@keyframes hint-float {
+  0%, 100% { transform: translateY(0); opacity: 0.6; }
+  50% { transform: translateY(-1px); opacity: 1; }
+}
+@keyframes gaidrid-theme-swap {
+  0% { opacity: 1; }
+  45% { opacity: 0.82; }
+  100% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.theme-swap:not(.offline-mode) body {
+    animation: none;
+  }
+  .nt-search-shell::after {
+    transition: none;
+  }
+}
+
+/* ---- Open Field — complete New Tab composition ----------------------------
+   The selected engine's mark stays dead-centre and large. The interface is a
+   quiet margin around it: time in the upper-left, search low in the field,
+   shortcuts as a subordinate index. #bgWrap/#bgWatermark, --bgw-op,
+   data-wmoff, swapWatermark(), setSearchEngine(), applyBgStyle(), the pre-paint
+   path, every ID, data-* contract and i18n key are untouched. -------------- */
+
+/* A barely-there field seats the mark in the composition. It lives outside
+   #bgWrap so the user's --bgw-op still controls the mark alone. */
+#ofField {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 44% 48% at 50% 50%,
+    rgb(var(--accent-rgb) / var(--of-field-alpha, 0.045)),
+    transparent 72%
+  );
+  transition: opacity var(--of-duration) var(--nt-ease);
+}
+html[data-wmoff] #ofField {
+  opacity: 0;
+}
+
+/* Mark: aspect-preserving, viewport-aware size, centred by #bgWrap.
+   --of-mark-dim is a RELATIVE multiplier on the user's own --bgw-op (which
+   remains on the wrapper), so the focus signature never overrides the saved
+   opacity setting and survives reloads in both themes. */
+#bgWatermark {
+  width: min(var(--of-mark-max, 760px), 84vh, 92vw);
+  height: auto;
+  max-width: 92vw;
+  max-height: 88vh;
+  opacity: var(--of-mark-dim, 1);
+  transition: opacity var(--of-duration) var(--nt-ease),
+              transform var(--of-duration) var(--nt-ease);
+}
+body:has(#searchForm:focus-within) #bgWatermark {
+  --of-mark-dim: 0.72;
+  transform: scale(0.99);
+}
+
+/* Stage: time at the top edge, everything functional at the lower edge. */
+#ofStage {
+  justify-content: flex-start;
+  align-items: stretch;
+  padding: 0;
+}
+#clockBlock {
+  width: 100%;
+  max-width: 360px;
+  margin: 0;
+  padding-block-start: 28px;
+  text-align: start;
+}
+#clockBlock::before {
+  content: '';
+  display: block;
+  width: 28px;
+  height: 2px;
+  margin-block-end: 18px;
+  background: rgb(var(--accent-rgb));
+}
+#digitalClock {
+  font-size: clamp(60px, 5vw, 76px);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#ofLower {
+  width: 100%;
+  margin-block-start: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding-block-end: 12px;
+}
+
+/* Search: one quiet surface, low in the field. */
+#searchWrap,
+#searchWrap:focus-within {
+  width: min(calc(100vw - 32px), clamp(480px, 52vw, 720px));
+  max-width: none;
+  margin: 0;
+}
+.nt-search-shell {
+  min-height: 56px;
+  padding: 6px 10px;
+  gap: 2px;
+  border-color: var(--nt-border);
+  border-radius: 14px;
+  box-shadow: none;
+}
+.nt-search-shell:hover {
+  border-color: rgba(0, 0, 0, 0.16);
+}
+.dark .nt-search-shell:hover {
+  border-color: rgba(255, 255, 255, 0.18);
+}
+#engineReelWrap {
+  position: relative;
+  padding-inline: 8px 12px;
+  margin-inline-end: 2px;
+  border-radius: 10px;
+  transition: background-color var(--nt-duration) var(--nt-ease);
+}
+#engineReelWrap:hover {
+  background: rgba(0, 0, 0, 0.035);
+}
+.dark #engineReelWrap:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+#engineReelWrap::after {
+  content: '';
+  position: absolute;
+  inset-inline-end: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 1px;
+  height: 20px;
+  background: var(--nt-divider);
+}
+#searchInput {
+  font-size: 16px;
+}
+#searchInput::placeholder {
+  color: var(--nt-text-muted);
+}
+/* Search sits low in the field now, so suggestions must rise from it rather
+   than fall off the bottom of the viewport. */
+#suggestionsBox {
+  top: 100%;
+  bottom: auto;
+  margin-block: 8px 0;
+}
+
+/* The two reels stay fully functional but stop shouting at the moment of
+   typing. ID-based selectors keep their authority over generated utilities. */
+#engineReel [data-engine] {
+  color: var(--nt-text-muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+#engineReel [data-engine] span {
+  color: inherit;
+}
+#modeReel [data-mode] > div {
+  width: 30px;
+  height: 30px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--nt-text-muted);
+}
+#modeReel [data-mode] > div i {
+  font-size: 13px;
+}
+
+/* Shortcuts and sections: one subordinate index, shared alignment edge, no
+   stacked card treatment. */
+.of-section,
+.of-chip,
+.of-dino {
+  width: 100%;
+  max-width: clamp(480px, 52vw, 720px);
+  margin: 0;
+}
+.nt-section-label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  color: var(--nt-text-muted);
+}
+#topSitesWrap .nt-section-label,
+#bookmarksWrap .nt-section-label {
+  text-align: start;
+}
+#topSitesGrid [class*='shadow'],
+#bkmGrid [class*='shadow'] {
+  box-shadow: none;
+}
+
+/* Header and footer: one vocabulary, no glass, no stacked elevation. */
+#navDock button,
+header button,
+#navOverflowWrap button {
+  border-radius: 12px;
+}
+#weatherWidget {
+  width: auto;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 10px;
+  gap: 6px;
+  border-radius: 9999px;
+  border: 1px solid var(--nt-border);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+#infoBtn {
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+  border: 1px solid var(--nt-border);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+/* Weather details: hero readout plus hairline rows instead of tile cards.
+   The icon-only trigger and the panel lifecycle are unchanged. */
+.weather-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.weather-detail {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0;
+  background: transparent;
+  border-radius: 0;
+  border-block-start: 1px solid var(--nt-divider);
+}
+.weather-detail span {
+  font-size: 12px;
+  color: var(--nt-text-muted);
+}
+.weather-detail strong {
+  font-size: 13px;
+}
+
+/* Tablet: centred lockup, centred search, watermark still dominant. */
+@media (min-width: 641px) and (max-width: 1023px) {
+  #clockBlock {
+    max-width: none;
+    margin-inline: auto;
+    text-align: center;
+    padding-block-start: 40px;
+  }
+  #clockBlock::before {
+    margin-inline: auto;
+  }
+  #digitalClock {
+    font-size: clamp(64px, 9vw, 84px);
+  }
+  #ofLower {
+    align-items: center;
+  }
+  #searchWrap,
+  #searchWrap:focus-within,
+  .of-section,
+  .of-chip,
+  .of-dino {
+    width: min(100%, 680px);
+    max-width: min(100%, 680px);
+  }
+}
+
+/* Mobile: a native composition. Clock centred, selectors lifted into their
+   own row so the input is full width at 16px — no clipped placeholder. */
+@media (max-width: 640px) {
+  #clockBlock {
+    max-width: none;
+    margin-inline: auto;
+    padding-block-start: 72px;
+    text-align: center;
+  }
+  #clockBlock::before {
+    margin-inline: auto;
+  }
+  #digitalClock {
+    font-size: clamp(48px, 14vw, 64px);
+  }
+  #ofLower {
+    align-items: stretch;
+    padding-inline: 16px;
+    padding-block-end: max(16px, env(safe-area-inset-bottom));
+    gap: 14px;
+  }
+  #searchWrap,
+  #searchWrap:focus-within,
+  .of-section,
+  .of-chip,
+  .of-dino {
+    width: 100%;
+    max-width: none;
+  }
+  /* One row on mobile: engine chip, input, actions, submit. No second line. */
+  .nt-search-shell {
+    flex-wrap: nowrap;
+    gap: 4px;
+    min-height: 0;
+    padding: 6px 8px;
+    align-items: center;
+  }
+  #engineReelWrap {
+    order: 1;
+    width: auto;
+    max-width: 6.25rem;
+    height: 44px;
+    padding-inline: 6px 10px;
+    margin-inline-end: 0;
+    overflow: hidden;
+  }
+  #engineReelWrap .mode-reel-item {
+    font-size: 13px;
+  }
+  #searchInput {
+    order: 2;
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+    height: 44px;
+    padding: 4px 6px;
+    font-size: 16px;
+  }
+  #clearSearchBtn {
+    order: 3;
+    position: static;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+  #voiceSearchBtn {
+    order: 5;
+    display: flex;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    margin: 0;
+  }
+  #voiceModeDivider {
+    display: block;
+    order: 4;
+    height: 20px;
+    margin: 0 2px;
+  }
+  .of-mode-reel {
+    order: 6;
+    width: auto;
+    height: 44px;
+    margin-inline-start: 0;
+  }
+  #topSitesGrid,
+  #bkmGrid {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-block: 4px;
+    scrollbar-width: none;
+  }
+}
+
+@media (max-width: 359px) {
+  /* Below 360px the one-row control needs the space for input + submit. */
+  #voiceSearchBtn { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #ofField,
+  #bgWatermark {
+    transition: none;
+  }
+  body:has(#searchForm:focus-within) #bgWatermark {
+    transform: none;
+  }
+}
+
+/* ---- Open Field refinements ------------------------------------------------
+   Search returns to the visual centre of the field. The time lockup is lifted
+   out of flow so centring is exact, and the optional widgets settle into one
+   aligned column beneath the search instead of clinging to the bottom edge. */
+
+#ofStage {
+  position: relative;
+}
+#clockBlock {
+  position: absolute;
+  top: 28px;
+  inset-inline-start: 0;
+  z-index: 2;
+}
+#ofLower {
+  margin-block: auto;
+  gap: 22px;
+}
+
+/* One alignment edge for every widget label and its content. */
+#topSitesWrap .nt-section-label,
+#bookmarksWrap .nt-section-label {
+  text-align: center;
+}
+.workspaces-head {
+  justify-content: center;
+  flex-wrap: wrap;
+}
+#bkmEmpty,
+#wsEmpty {
+  padding-block: 10px;
+}
+
+@media (min-width: 641px) and (max-width: 1023px) {
+  #clockBlock {
+    top: 40px;
+    inset-inline: 0;
+    margin-inline: auto;
+    padding-block-start: 0;
+    text-align: center;
+  }
+  #ofLower {
+    gap: 18px;
+  }
+}
+@media (max-width: 640px) {
+  #clockBlock {
+    top: 72px;
+    inset-inline: 0;
+    margin-inline: auto;
+    padding-block-start: 0;
+    text-align: center;
+  }
+  #ofLower {
+    gap: 16px;
+  }
+}
+
+/* Weather details: a quiet instrument readout rather than a card of rows.
+   One surface, one elevation, a clear primary temperature, hairline details. */
+.weather-panel {
+  width: min(28rem, calc(100vw - 32px));
+  max-height: 85vh;
+  padding: 24px;
+  border-color: rgb(243 244 246);
+  border-radius: var(--nt-radius-overlay);
+  background: #ffffff;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+  backdrop-filter: none;
+}
+.dark .weather-panel {
+  border-color: rgba(255, 255, 255, 0.1);
+  background: #232c38;
+}
+#weatherPanel {
+  inset: auto;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: #ffffff;
+}
+.dark #weatherPanel {
+  background: #232c38;
+}
+.weather-detail,
+.dark .weather-detail {
+  background: transparent;
+}
+.weather-panel-head {
+  margin-block-end: 12px;
+}
+.weather-location {
+  font-size: 11px;
+  color: var(--nt-text-muted);
+}
+.weather-panel-title {
+  font-size: 15px;
+}
+.weather-close {
+  width: 32px;
+  height: 32px;
+}
+.weather-panel-hero {
+  gap: 14px;
+  padding-block: 2px 14px;
+}
+.weather-panel-hero > i {
+  font-size: 36px;
+}
+.weather-temp {
+  font-size: 44px;
+  font-weight: 300;
+  letter-spacing: -0.03em;
+}
+.weather-condition {
+  margin-block-start: 2px;
+  font-size: 13px;
+}
+.weather-grid {
+  margin-block-start: 4px;
+}
+.weather-detail {
+  padding-block: 11px;
+}
+.weather-detail span {
+  font-size: 12px;
+}
+.weather-detail strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+.weather-panel-foot {
+  margin-block-start: 12px;
+  padding-block-start: 12px;
+}
+.weather-refresh {
+  font-size: 12px;
+  color: var(--nt-text-muted);
+}
+@media (max-width: 640px) {
+  .weather-panel {
+    width: 100%;
+    max-width: 100%;
+    border-radius: var(--nt-radius-overlay) var(--nt-radius-overlay) 0 0;
+  }
+}
+
+/* ---- Final alignment correction --------------------------------------------
+   The search field is pinned to the exact viewport centre and never shifts,
+   whatever widgets are enabled. The time lockup shares the left edge of the
+   header buttons (start-6 = 24px), with logical properties for RTL. */
+
+/* Clock sits directly above the centred search field. */
+#clockBlock {
+  position: fixed;
+  top: auto;
+  bottom: calc(50% + 56px);
+  inset-inline-start: auto;
+  inset-inline-end: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding-block-start: 0;
+  width: min(720px, calc(100vw - 32px));
+  max-width: none;
+  text-align: center;
+  z-index: 11;
+}
+#clockBlock::before {
+  margin-inline: auto;
+}
+
+#searchWrap {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 12;
+  width: clamp(480px, 52vw, 720px);
+  max-width: calc(100vw - 32px);
+  margin: 0;
+}
+#searchWrap:focus-within {
+  max-width: calc(100vw - 32px);
+  transform: translate(-50%, -50%);
+}
+
+/* Widgets scroll only inside their own bounded region below the search, and
+   fade out at the edges — they can never cross over the search field. */
+#ofLower {
+  position: fixed;
+  top: calc(50% + 60px);
+  /* Stop above the corner weather/info pills (44px + gap) so scrolled
+     content is never underneath them. */
+  bottom: calc(24px + 3.5rem);
+  inset-inline-start: auto;
+  inset-inline-end: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(clamp(480px, 52vw, 720px) + 2 * var(--scroll-safe-zone));
+  max-width: calc(100vw - 32px);
+  margin: 0;
+  /* The scroller reserves a safe zone at each side so focus/selection rings
+     are never sliced; the width grows by the same amount, so children stay
+     exactly where they were. */
+  padding-inline: var(--scroll-safe-zone);
+  padding-block-end: var(--scroll-pad-end);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  /* Edge fades collapse at the scroll extremes so the first and last widget
+     are shown in full; app.js toggles these two classes on scroll. */
+  --of-fade-top: 30px;
+  --of-fade-bottom: 18px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--of-fade-top), #000 calc(100% - var(--of-fade-bottom)), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--of-fade-top), #000 calc(100% - var(--of-fade-bottom)), transparent 100%);
+}
+#ofLower.of-at-top {
+  --of-fade-top: 0px;
+}
+#ofLower.of-at-bottom {
+  --of-fade-bottom: 0px;
+}
+#ofLower > * {
+  flex: 0 0 auto;
+}
+#ofLower::-webkit-scrollbar {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  #clockBlock {
+    bottom: calc(50% + 70px);
+  }
+  #searchWrap,
+  #searchWrap:focus-within {
+    width: calc(100vw - 32px);
+  }
+  #ofLower {
+    top: calc(50% + 60px);
+    /* Leave the corner pills their band at the bottom. */
+    bottom: calc(max(16px, env(safe-area-inset-bottom)) + 3.5rem);
+    left: calc(16px - var(--scroll-safe-zone));
+    right: calc(16px - var(--scroll-safe-zone));
+    width: auto;
+    max-width: none;
+    transform: none;
+    align-items: stretch;
+    gap: 16px;
+    padding-inline: var(--scroll-safe-zone);
+    padding-block-end: max(16px, env(safe-area-inset-bottom));
+  }
+}
+
+/* ---- Geometry: reels, custom check, icon alignment ------------------------- */
+
+/* A reel and its items share one height at every breakpoint. Previously only
+   the wrapper shrank on mobile, leaving 18px of each item clipped. */
+#engineReel,
+#modeReel {
+  height: var(--of-reel-h);
+  flex-shrink: 0;
+}
+#engineReel .mode-reel-item,
+#modeReel .mode-reel-item {
+  height: var(--of-reel-h);
+}
+@media (max-width: 640px) {
+  #engineReel,
+  #modeReel {
+    --of-reel-h: 30px;
+  }
+}
+
+/* Custom checkbox: keeps the native input semantics, keyboard and change
+   handlers, but replaces the classic OS control with an accent check. */
+[data-tm-key] {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-grid;
+  place-content: center;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  margin: 0;
+  border: 1px solid var(--nt-border);
+  border-radius: 5px;
+  background: transparent;
+  cursor: pointer;
+}
+[data-tm-key]::after {
+  content: '';
+  width: 8px;
+  height: 5px;
+  border-inline-start: 2px solid #fff;
+  border-block-end: 2px solid #fff;
+  transform: rotate(-45deg) translateY(-1px);
+  opacity: 0;
+}
+[data-tm-key]:checked {
+  background: rgb(var(--accent-rgb));
+  border-color: rgb(var(--accent-rgb));
+}
+[data-tm-key]:checked::after {
+  opacity: 1;
+}
+[data-tm-key]:focus-visible {
+  outline: var(--ring-width) solid rgb(var(--accent-rgb));
+  outline-offset: var(--ring-offset);
+}
+.dark [data-tm-key]:focus-visible {
+  outline-color: color-mix(in srgb, rgb(var(--accent-rgb)) 60%, white);
+}
+
+/* One optical grid for inline row icons: a fixed 16px square, centred by
+   flexbox with line-height 1, matching the checkbox box exactly. */
+#tmList label > i,
+#suggestionsList .suggestion-item > i,
+.pal-row > i {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  line-height: 1;
+}
+#tmList label .flex-1 {
+  line-height: 1.25;
+}
+
+/* A workspace row is one clickable target: the card restores its tabs, while
+   its edit/delete buttons remain separate controls. */
+#wsList [data-ws-name] {
+  cursor: pointer;
+}
+#wsList [data-ws-name]:focus-visible {
+  outline: var(--ring-width) solid rgb(var(--accent-rgb));
+  outline-offset: var(--ring-offset);
+}
+.dark #wsList [data-ws-name]:focus-visible {
+  outline-color: color-mix(in srgb, rgb(var(--accent-rgb)) 60%, white);
+}
+
+/* Scroll direction indicators: a chevron at the edge that still has content
+   behind it. app.js shows/hides them from the real scroll position. */
+.of-scroll-indicator {
+  position: fixed;
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  z-index: 13;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 22px;
+  font-size: 11px;
+  color: var(--nt-text-muted);
+  pointer-events: none;
+}
+.of-scroll-indicator.is-visible {
+  display: flex;
+}
+#ofScrollUp {
+  top: calc(50% + 58px);
+}
+#ofScrollDown {
+  bottom: 28px;
+}
+#ofScrollUp.is-visible {
+  animation: of-nudge-up 1.6s ease-in-out infinite;
+}
+#ofScrollDown.is-visible {
+  animation: of-nudge-down 1.6s ease-in-out infinite;
+}
+@keyframes of-nudge-up {
+  0%, 100% { transform: translate(-50%, 0); opacity: 0.55; }
+  50% { transform: translate(-50%, -4px); opacity: 1; }
+}
+@keyframes of-nudge-down {
+  0%, 100% { transform: translate(-50%, 0); opacity: 0.55; }
+  50% { transform: translate(-50%, 4px); opacity: 1; }
+}
+@media (max-width: 640px) {
+  #ofScrollDown {
+    bottom: 20px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #ofScrollUp.is-visible,
+  #ofScrollDown.is-visible {
+    animation: none;
+    opacity: 0.8;
+  }
+}
+
+/* Every weather condition icon shares the accent color, in both the compact
+   trigger and the details panel. ID selectors override the per-code Tailwind
+   color classes without touching the data mapping. */
+#weatherIcon,
+#weatherPanelIcon {
+  color: rgb(var(--accent-rgb));
+}
+#weatherWidget.weather-trigger-error #weatherIcon {
+  color: #b45309;
+}
+.dark #weatherWidget.weather-trigger-error #weatherIcon {
+  color: #fbbf24;
+}
+
+/* Touch screens have no hover. Each reel is still a compact chip, but without
+   decorative arrows; the native scroll-snap handles the limits. */
+@media (hover: none) and (max-width: 640px) {
+  #engineArrowUp,
+  #engineArrowDown,
+  #arrowUp,
+  #arrowDown {
+    display: none !important;
+  }
+}
+
+/* Small screens — the device-toolbar layout is the canonical one, whether or
+   not the browser reports a hover-capable pointer. One top row holds the
+   engine name, then — pushed to the far edge — the voice button, a hairline
+   and the mode reel. The input occupies the row beneath it. */
+@media (max-width: 640px) {
+  #engineReelWrap,
+  .of-mode-reel {
+    flex-direction: row;
+    height: 44px;
+  }
+}
+
+
+/* ---- Window chrome ------------------------------------------------------
+   Every overlay is a floating window: transparent backdrop, visible window
+   controls, draggable header, and several can be open together. */
+[role="dialog"][aria-modal="true"] {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  pointer-events: none;
+}
+[role="dialog"][aria-modal="true"] > div {
+  pointer-events: auto;
+}
+#appsOverlay {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  pointer-events: none !important;
+}
+.window-min {
+  width: 2rem;
+  height: 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  color: var(--nt-text-muted);
+  transition: background-color var(--nt-duration) var(--nt-ease), color var(--nt-duration) var(--nt-ease);
+}
+.window-min:hover {
+  background: rgba(0, 0, 0, 0.05);
+  color: var(--nt-text-muted);
+}
+.dark .window-min:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--nt-text-muted);
+}
+.window-tray {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 200;
+  display: flex;
+  gap: 6px;
+  max-width: calc(100vw - 32px);
+  overflow-x: auto;
+  padding: 6px;
+  border: 1px solid var(--nt-border);
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.22);
+  backdrop-filter: blur(12px);
+}
+.window-tray.hidden,
+.window-tray:empty {
+  display: none;
+}
+.dark .window-tray {
+  background: rgba(35, 44, 56, 0.96);
+}
+.window-tray-chip {
+  min-height: 2rem;
+  max-width: 12rem;
+  padding: 0 0.75rem;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 0;
+  color: var(--nt-text-muted);
+  background: rgba(0, 0, 0, 0.04);
+  transition: color var(--nt-duration) var(--nt-ease), background-color var(--nt-duration) var(--nt-ease);
+}
+.dark .window-tray-chip {
+  background: rgba(255, 255, 255, 0.06);
+}
+.window-tray-chip:hover { color: rgb(var(--accent-rgb)); }
+
+/* Shortcuts drawer is a centered window too, matching every other window. */
+#appsDrawer {
+  top: 50%;
+  left: 50%;
+  inset-inline-end: auto;
+  bottom: auto;
+  width: min(28rem, calc(100vw - 32px));
+  max-height: 85vh;
+  background: #ffffff;
+  border: 1px solid rgb(243 244 246);
+  border-radius: var(--nt-radius-overlay);
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+  backdrop-filter: none;
+  transition: opacity var(--nt-duration) var(--nt-ease), transform var(--nt-duration) var(--nt-ease);
+}
+.dark #appsDrawer {
+  background: #232c38;
+  border-color: rgba(255, 255, 255, 0.1);
+}
+#appsDrawer > .window-head {
+  padding: 20px 24px 12px;
+  margin-block-end: 0;
+}
+#appsDrawer > .window-head + div {
+  padding: 16px 24px 24px;
+}
+#appsDrawer.translate-x-full,
+#appsDrawer.-translate-x-full {
+  opacity: 0;
+  pointer-events: none;
+  --tw-translate-x: 0px;
+  transform: translate(-50%, -48%);
+}
+#appsDrawer:not(.translate-x-full):not(.-translate-x-full) {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+
+/* One window header: title in the secondary text colour, a full-bleed divider
+   underneath, and an even row of controls. */
+.window-head {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  gap: 10px;
+  margin-inline: -24px;
+  padding-inline: 24px;
+  padding-bottom: 12px;
+  margin-block-end: 14px;
+  border-bottom: 1px solid var(--nt-divider);
+}
+#appsDrawer > .window-head {
+  margin-inline: 0;
+  padding: 20px 24px 12px;
+  margin-block-end: 0;
+}
+#promptModal .window-head,
+#confirmModal .window-head,
+#tabManagerModal .window-head {
+  margin-inline: -20px;
+  padding-inline: 20px;
+}
+#paletteModal .window-head {
+  margin-inline: -16px;
+  padding-inline: 16px;
+}
+#voiceModal .window-head {
+  margin-inline: -32px;
+  padding-inline: 32px;
+}
+#settingsSticky .window-head {
+  padding-bottom: 10px;
+  margin-block-end: 4px;
+}
+@media (min-width: 1025px) {
+  .window-head {
+    cursor: grab;
+    user-select: none;
+  }
+  .window-dragging .window-head {
+    cursor: grabbing;
+  }
+}
+.window-head .window-title,
+.dark .window-head .window-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-align: start;
+  color: var(--nt-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.window-actions,
+.window-controls {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.window-head button:not(.hidden),
+[role="dialog"] .window-controls > button:not(.hidden):is([id^="close"], #tmCloseBtn, #weatherCloseBtn) {
+  width: 2rem;
+  height: 2rem;
+  min-width: 2rem;
+  min-height: 2rem;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  color: var(--nt-text-muted);
+  background: transparent;
+  transition: background-color var(--nt-duration) var(--nt-ease), color var(--nt-duration) var(--nt-ease);
+}
+.window-head > div:first-child:not(.window-controls):not(.window-actions) {
+  flex: 1;
+  min-width: 0;
+}
+.window-actions:has(> button:not(.hidden)) {
+  margin-inline-end: -8px;
+}
+.window-head button:not(.hidden):hover {
+  background: rgba(0, 0, 0, 0.05);
+  color: var(--nt-text-muted);
+}
+.dark .window-head button:not(.hidden):hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--nt-text-muted);
+}
+.window-head button:not(.hidden) > i.fa-xmark,
+.window-head button:not(.hidden) > i.fa-minus {
+  font-size: 14px;
+}
+.window-head button:not(.hidden) > i.fa-rotate,
+.window-head button:not(.hidden) > i.fa-plus,
+.window-head button:not(.hidden) > i.fa-arrow-left {
+  font-size: 12px;
+}
+.window-actions > button.hidden,
+.window-controls > button.hidden {
+  display: none;
+}
+@media (pointer: coarse) {
+  .window-actions > button:not(.hidden),
+  .window-controls > button:not(.hidden) {
+    width: 2.75rem;
+    height: 2.75rem;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+}
+#paletteModal { align-items: center; }
+#paletteModal > div { margin-top: 0; }
+
+/* Phones and tablets: every window is a normal bottom sheet, with a grabber
+   instead of desktop window controls. */
+.window-grabber { display: none; }
+@media (max-width: 1024px) {
+  .window-grabber,
+  [role="dialog"][aria-modal="true"] .window-grabber {
+    display: block;
+    position: relative;
+    width: 100%;
+    height: 24px;
+    min-height: 24px;
+    padding: 0;
+    margin: -12px 0 6px;
+    border: 0;
+    background: transparent;
+    flex-shrink: 0;
+    touch-action: none;
+  }
+  .window-grabber::after {
+    content: '';
+    display: block;
+    width: 36px;
+    height: 4px;
+    border-radius: 9999px;
+    background: rgba(0, 0, 0, 0.18);
+    margin: 8px auto 0;
+  }
+  .dark .window-grabber::after { background: rgba(255, 255, 255, 0.28); }
+  #appsDrawer > .window-grabber {
+    margin: 4px 0 0;
+  }
+  #appsDrawer > .window-head {
+    padding-top: 8px;
+  }
+  #weatherPanel > .window-grabber {
+    margin: -8px 0 4px;
+  }
+  #settingsSticky > .window-grabber {
+    margin: -14px 0 6px;
+  }
+  [role="dialog"][aria-modal="true"] {
+    align-items: flex-end !important;
+    background: rgba(0, 0, 0, 0.34) !important;
+  }
+  [role="dialog"][aria-modal="true"][inert] {
+    background: transparent !important;
+  }
+  [role="dialog"][aria-modal="true"] > div {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    max-height: 85vh;
+    border-radius: var(--nt-radius-overlay) var(--nt-radius-overlay) 0 0 !important;
+    padding-bottom: max(1.25rem, env(safe-area-inset-bottom)) !important;
+    transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    transform: translateY(0);
+  }
+  [role="dialog"][aria-modal="true"][inert] > div {
+    transform: translateY(32px);
+  }
+  .window-controls { display: none !important; }
+  #appsDrawer .window-controls,
+  #sportsModal .window-controls,
+  #newsModal .window-controls,
+  #tabManagerModal .window-controls,
+  #weatherPanel .window-controls { display: flex !important; }
+  #appsDrawer .window-controls > .window-min,
+  #appsDrawer .window-controls > #closeDrawerBtn,
+  #sportsModal .window-controls > .window-min,
+  #sportsModal .window-controls > #closeSportsBtn,
+  #newsModal .window-controls > .window-min,
+  #newsModal .window-controls > #closeNewsBtn,
+  #tabManagerModal .window-controls > .window-min,
+  #tabManagerModal .window-controls > #tmCloseBtn,
+  #weatherPanel .window-controls > .window-min,
+  #weatherPanel .window-controls > #weatherCloseBtn { display: none !important; }
+  .window-tray { display: none !important; }
+  #appsOverlay {
+    background: rgba(0, 0, 0, 0.34) !important;
+  }
+  #appsDrawer {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    inset-inline: 0;
+    width: 100%;
+    max-width: none;
+    max-height: 85vh;
+    transform: translateY(0);
+    border-radius: var(--nt-radius-overlay) var(--nt-radius-overlay) 0 0;
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  }
+  #appsDrawer:not(.translate-x-full):not(.-translate-x-full) {
+    transform: translateY(0);
+  }
+  #appsDrawer.translate-x-full,
+  #appsDrawer.-translate-x-full {
+    --tw-translate-x: 0px !important;
+    --tw-translate-y: 100% !important;
+    transform: translateY(100%) !important;
+  }
+  #weatherPanel {
+    top: auto;
+    left: 0;
+    right: 0;
+    inset-inline: 0;
+    inset-block-end: 0;
+    width: 100%;
+    max-width: 100%;
+    max-height: 85vh;
+    transform: none;
+    border-radius: var(--nt-radius-overlay) var(--nt-radius-overlay) 0 0;
+    padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+  }
+}

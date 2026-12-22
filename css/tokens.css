@@ -1,0 +1,90 @@
+/* Gaidrid design tokens — the single place to rebrand. Below: brand ink,
+   surfaces, font, and the accent color (overridden per choice). */
+:root {
+  --gaidrid-navy: #212832;
+  --gaidrid-soft-white: #eeeeee;
+  --gaidrid-font: 'Albert Sans', 'Inter', system-ui, sans-serif;
+
+  /* New Tab foundation. One surface ladder, one border token, one motion
+     vocabulary. Theme overrides live at the bottom of this file. */
+  --nt-surface: #f7f8f9;
+  --nt-border: #d5d9df;
+  /* One rule for every divider inside an overlay. */
+  --nt-divider: rgba(17, 24, 39, 0.08);
+  /* Content cards use this instead of the chrome border. */
+  --nt-border-content: rgba(17, 24, 39, 0.10);
+  --nt-text-muted: #5b6470;
+  --nt-text-faint: #8a929c;
+  --nt-radius-chip: 8px;
+  --nt-radius-control: 12px;
+  --nt-radius-card: 16px;
+  --nt-radius-overlay: 20px;
+  --nt-control-h-dense: 32px;
+  --nt-control-h: 36px;
+  --nt-control-h-touch: 44px;
+  --nt-control-pad: 14px;
+  --nt-chip-pad: 10px;
+  --nt-radius-pill: 9999px;
+  --nt-duration: 200ms;
+  --nt-ease: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Open Field — the mark holds the centre, the interface holds the edge.
+     The mark's resting opacity remains the user's --bgw-op; --of-mark-dim is
+     only a relative multiplier applied to the image on search focus. */
+  --of-mark-max: 760px;
+  --of-mark-dim: 0.72;
+  --of-field-alpha: 0.045;
+  --of-duration: 220ms;
+  /* One height shared by a reel and its items, so items are never clipped. */
+  --of-reel-h: 48px;
+
+  /* Accent color (rgb triplet so Tailwind alpha modifiers keep working).
+     Overridden by html[data-accent="..."] below; default = blue. */
+  --accent-rgb: 26 115 232;
+
+  /* Focus + selection rings. The offset is negative on purpose: rings are
+     drawn INSIDE the border-box, so an ancestor's `overflow-y: auto` cannot
+     slice them off at the left/right edges. Both the focus ring and every
+     selected state consume these two values for one consistent look. */
+  --ring-width: 2px;
+  --ring-offset: -2px;
+
+  /* Horizontal safe zone for vertical scrollers. An outset ring/shadow needs
+     room outside the border-box; scrollers pair this padding with an equal
+     negative margin so content alignment never shifts. */
+  --scroll-safe-zone: 4px;
+  /* Breathing room below the last row of a scrollable body, so its subtext
+     is never cut off at the scroll boundary. */
+  --scroll-pad-end: 16px;
+
+  /* Legacy accents kept for compatibility, migrate gradually */
+  --google-blue: #1a73e8;
+  --google-red: #ea4335;
+  --google-yellow: #fbbc05;
+  --google-green: #34a853;
+}
+
+html[data-accent="teal"] { --accent-rgb: 13 148 136; }
+html[data-accent="green"] { --accent-rgb: 22 163 74; }
+html[data-accent="purple"] { --accent-rgb: 124 58 237; }
+html[data-accent="pink"] { --accent-rgb: 219 39 119; }
+html[data-accent="orange"] { --accent-rgb: 234 88 12; }
+html[data-accent="red"] { --accent-rgb: 220 38 38; }
+html[data-accent="navy"] { --accent-rgb: 33 40 50; }
+
+/* Navy is near-black: on dark surfaces every accent-driven text/toggle would
+   vanish (e.g. news feed names). Lighten it to a steel blue in dark mode —
+   same hue family, readable everywhere. Other accents are mid-tones and
+   already legible in both modes. */
+html.dark[data-accent="navy"] { --accent-rgb: 139 155 180; }
+
+/* Dark theme counterparts for the New Tab foundation. */
+html.dark {
+  --nt-surface: #28313d;
+  --nt-border: rgba(255, 255, 255, 0.11);
+  --nt-divider: rgba(255, 255, 255, 0.10);
+  --nt-border-content: rgba(255, 255, 255, 0.12);
+  --nt-text-muted: rgba(238, 238, 238, 0.66);
+  --nt-text-faint: rgba(238, 238, 238, 0.46);
+  --of-field-alpha: 0.06;
+}
