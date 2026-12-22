@@ -136,10 +136,12 @@ async function waitClosed(page) {
   });
 
   await check('portable preferences contain no onboarding field', async () => {
-    await page.waitForFunction((k) => new Promise((res) => {
-      chrome.storage.local.get(k, (o) => res(Boolean(o && o[k])));
-    }), PREFS_KEY, { timeout: 5000 }).catch(() => {});
-    const prefs = await readStore(page, PREFS_KEY);
+    let prefs = null;
+    for (let i = 0; i < 60; i++) {
+      prefs = await readStore(page, PREFS_KEY);
+      if (prefs && typeof prefs === 'object') break;
+      await delay(50);
+    }
     assert.ok(prefs && typeof prefs === 'object', 'prefs snapshot missing');
     for (const k of [KEY, 'onboard', 'onboarding', 'onboardState']) {
       assert.equal(k in prefs, false, k + ' leaked into prefs');
