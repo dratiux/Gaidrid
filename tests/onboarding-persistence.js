@@ -122,6 +122,10 @@ async function waitClosed(page) {
   let page = await newAppPage(context);
 
   await check('fresh install: onboarding is visible with incomplete local state', async () => {
+    await page.waitForFunction(() => {
+      const m = document.getElementById('onboardModal');
+      return m && !m.classList.contains('opacity-0') && !m.hasAttribute('inert');
+    }, null, { timeout: 5000 }).catch(() => {});
     assert.equal(await isOpen(page), true);
     const v = await readStore(page, KEY);
     assert.deepStrictEqual(v, { completed: false, step: 'welcome', version: 1 });
