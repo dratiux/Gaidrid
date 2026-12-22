@@ -20,8 +20,28 @@ jobs:
       - run: npm ci
       - run: npm run validate
       - run: npm run build
+      - name: Extract release metadata from README.md
+        id: meta
+        run: |
+          node -e '
+            const fs = require("fs");
+            const tag = process.env.GITHUB_REF_NAME || "";
+            const ver = tag.replace(/^v/, "");
+            const readme = fs.readFileSync("README.md", "utf8");
+            const esc = ver.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const re = new RegExp("\\*\\*What'\''s new in " + esc + "(?:\\s*—\\s*\"([^\"]+)\")?:\\*\\*\\s*([\\s\\S]*?)(?=\\n\\s*\\n|$)");
+            const m = readme.match(re);
+            const theme = m && m[1] ? m[1].trim() : "";
+            const title = theme ? `Gaidrid v${ver} — ${theme}` : `Gaidrid v${ver}`;
+            const raw = m && m[2] ? m[2].replace(/\s+/g, " ").trim() : `Release v${ver}.`;
+            const body = raw.charAt(0).toUpperCase() + raw.slice(1);
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `title=${title}\n`);
+            fs.writeFileSync("release-notes.md", body + "\n");
+          '
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          name: ${{ steps.meta.outputs.title }}
+          body_path: release-notes.md
           files: dist/gaidrid-*.zip
-          generate_release_notes: true
+          generate_release_notes: false
