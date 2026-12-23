@@ -2683,3 +2683,82 @@ header button,
     padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
   }
 }
+
+/* ---- Context menu -------------------------------------------------------
+   One surface for every context, using the same window shadow and tokens. */
+.ctx-menu {
+  position: fixed;
+  z-index: 500;
+  min-width: 190px;
+  max-width: min(280px, calc(100vw - 16px));
+  padding: 4px;
+  background: #fff;
+  border: 1px solid var(--nt-border);
+  border-radius: 12px;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+  color: var(--nt-text-muted);
+  font-size: 13px;
+  line-height: 1.2;
+  overflow: visible;
+}
+.dark .ctx-menu { background: #232c38; }
+.ctx-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 32px;
+  padding-block: 0;
+  padding-inline: 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: start;
+  white-space: nowrap;
+}
+.ctx-icon {
+  width: 16px;
+  min-width: 16px;
+  font-size: 13px;
+  text-align: center;
+}
+.ctx-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ctx-shortcut {
+  margin-inline-start: auto;
+  font-size: 11px;
+  color: var(--nt-text-faint);
+  font-variant-numeric: tabular-nums;
+}
+.ctx-item:hover,
+.ctx-item:focus,
+.ctx-item:focus-visible {
+  background: rgb(var(--accent-rgb) / 0.08);
+  color: inherit;
+  outline: none;
+}
+.ctx-item[aria-disabled="true"],
+.ctx-item:disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+.ctx-danger { color: #dc2626; }
+.dark .ctx-danger { color: #f87171; }
+.ctx-sep {
+  height: 1px;
+  margin: 4px 10px;
+  background: var(--nt-divider);
+}
+.ctx-group-label {
+  padding: 6px 10px 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--nt-text-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

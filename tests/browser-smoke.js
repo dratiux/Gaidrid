@@ -861,6 +861,253 @@ const check = (name, ok, detail) => {
     check('About links resolve', await page.evaluate(() => ['LICENSE', 'NOTICE', 'PRIVACY.md']
       .every((p) => { const a = document.querySelector('#aboutModal a[href="' + p + '"]'); return a && a.textContent.trim(); })));
 
+    // Context menu: one component, native menus preserved where the browser
+    // owns the interaction, and every edge stays inside the viewport.
+    const closeAllWindows = () => page.evaluate(() => {
+      let n = 0;
+      while (window.GaidridModals && window.GaidridModals.depth() && n++ < 20) window.GaidridModals.closeTop();
+      const tray = document.getElementById('windowTray');
+      if (tray) tray.innerHTML = '';
+    });
+    const openMenuAt = async (x, y) => {
+      await page.evaluate(([px, py]) => {
+        document.body.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: px, clientY: py }));
+      }, [x, y]);
+      await page.waitForTimeout(120);
+    };
+
+    // Windows: cascade, drag clamping, and resize re-clamping.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await closeAllWindows();
+    await page.evaluate(() => ['settingsBtn', 'tasksBtn', 'notesBtn', 'pomoBtn'].forEach((id) => document.getElementById(id).click()));
+    await page.waitForTimeout(350);
+    const cascade = await page.evaluate(() => {
+      const ids = ['settingsModal', 'tasksModal', 'notesModal', 'pomoModal'];
+      const wins = ids.map((id) => document.getElementById(id));
+      const headers = wins.map((w) => w.querySelector('.window-head').getBoundingClientRect());
+      const clickable = headers.map((h, i) => {
+        for (const fy of [0.15, 0.35, 0.5, 0.65, 0.85]) {
+          for (let f = 0.005; f < 0.995; f += 0.02) {
+            const hit = document.elementFromPoint(h.left + h.width * f, h.top + h.height * fy);
+            const owner = hit && hit.closest('[role="dialog"], #appsDrawer, #weatherPanel');
+            if (owner === wins[i]) return true;
+          }
+        }
+        return false;
+      });
+      let fullyCovered = false;
+      headers.forEach((a, i) => headers.forEach((b, j) => {
+        if (i !== j && b.left <= a.left + 1 && b.top <= a.top + 1 && b.right >= a.right - 1 && b.bottom >= a.bottom - 1) fullyCovered = true;
+      }));
+      return { translates: wins.map((w) => w.querySelector(':scope > div').style.translate), clickable, fullyCovered };
+    });
+    check('four windows cascade with every header reachable',
+      cascade.clickable.every(Boolean) && !cascade.fullyCovered && new Set(cascade.translates).size === 4,
+      JSON.stringify(cascade));
+
+    const dragTitleBox = await page.locator('#settingsModal .window-title').boundingBox();
+    await page.mouse.move(dragTitleBox.x + 8, dragTitleBox.y + 8);
+    await page.mouse.down();
+    await page.mouse.move(dragTitleBox.x + 2000, dragTitleBox.y + 1200, { steps: 6 });
+    await page.mouse.up();
+    const dragged = await page.evaluate(() => {
+      const r = document.querySelector('#settingsModal > div').getBoundingClientRect();
+      return { left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), vw: innerWidth, vh: innerHeight,
+        visible: Math.round(Math.min(r.right, innerWidth) - Math.max(r.left, 0)), headerVisible: Math.round(Math.min(r.bottom, innerHeight) - Math.max(r.top, 0)) };
+    });
+    check('dragging to an edge keeps 240px of header on screen',
+      dragged.visible >= 239 && dragged.top >= 11 && dragged.top <= dragged.vh - 44,
+      JSON.stringify(dragged));
+
+    await page.setViewportSize({ width: 1100, height: 800 });
+    await page.waitForTimeout(180);
+    const resized = await page.evaluate(() => ['settingsModal', 'tasksModal', 'notesModal', 'pomoModal']
+      .filter((id) => !document.getElementById(id).inert)
+      .map((id) => {
+        const r = document.querySelector('#' + id + ' > div').getBoundingClientRect();
+        return { id, left: Math.round(r.left), right: Math.round(r.right),
+          visible: Math.round(Math.min(r.right, innerWidth) - Math.max(r.left, 0)),
+          top: Math.round(r.top), bottom: Math.round(r.bottom), vw: innerWidth, vh: innerHeight };
+      }));
+    check('resize re-clamps every open window at 1100px',
+      resized.length >= 1 && resized.every((w) => w.visible >= 239 && w.top >= 11 && w.top <= w.vh - 44),
+      JSON.stringify(resized));
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(220);
+    const stacked = await page.evaluate(() => {
+      const panels = ['settingsModal', 'tasksModal', 'notesModal', 'pomoModal'].filter((id) => !document.getElementById(id).inert);
+      const close = document.querySelector('#' + panels[0] + ' .window-head button[id^="close"], #' + panels[0] + ' .window-head .window-close');
+      const r = close ? close.getBoundingClientRect() : { width: 0, height: 0 };
+      return { panels, chips: [...document.querySelectorAll('#windowTray [data-win]')].map((b) => b.dataset.win),
+        tray: (() => { const tr = document.getElementById('windowTray'); return tr ? getComputedStyle(tr).display : null; })(),
+        close: [Math.round(r.width), Math.round(r.height)] };
+    });
+    check('a small viewport falls back to one window plus the tray',
+      stacked.panels.length === 1 && stacked.chips.length === 3 && stacked.tray === 'flex'
+        && stacked.close[0] === 44 && stacked.close[1] === 44,
+      JSON.stringify(stacked));
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.waitForTimeout(120);
+    await closeAllWindows();
+
+    await page.evaluate(() => document.getElementById('settingsBtn').click());
+    await page.waitForTimeout(120);
+    const openFocus = await page.evaluate(() => {
+      const a = document.activeElement;
+      return { id: a.id, tag: a.tagName, min: a.classList.contains('window-min'),
+        grabber: a.classList.contains('window-grabber'), silent: a.classList.contains('focus-silent'),
+        outline: getComputedStyle(a).outlineStyle };
+    });
+    check('opening a window never focuses minimise or the grabber',
+      !openFocus.min && !openFocus.grabber && openFocus.outline === 'none', JSON.stringify(openFocus));
+    await closeAllWindows();
+
+    await page.evaluate(() => document.getElementById('openAddAppBtn').click());
+    await page.waitForTimeout(120);
+    const formChrome = await page.evaluate(() => ({
+      min: !!document.querySelector('#addAppModal .window-min'),
+      grabber: !!document.querySelector('#addAppModal .window-grabber'),
+      chip: !!document.querySelector('#windowTray [data-win="addAppModal"]')
+    }));
+    check('a form question has no minimise, grabber or tray entry',
+      !formChrome.min && !formChrome.grabber && !formChrome.chip, JSON.stringify(formChrome));
+    await closeAllWindows();
+
+    await page.evaluate(() => document.getElementById('settingsBtn').click());
+    await page.waitForTimeout(120);
+    const divider = await page.evaluate(() => {
+      const sticky = document.getElementById('settingsSticky');
+      const head = sticky.querySelector('.window-head');
+      const card = document.querySelector('#settingsModal > div');
+      const sr = sticky.getBoundingClientRect();
+      const cr = card.getBoundingClientRect();
+      return { sticky: getComputedStyle(sticky).borderBottomWidth, head: getComputedStyle(head).borderBottomWidth,
+        gapLeft: Math.round(sr.left - cr.left), gapRight: Math.round(cr.right - sr.right) };
+    });
+    check('the settings header draws one full-bleed divider',
+      parseFloat(divider.sticky) === 1 && parseFloat(divider.head) === 0
+        && Math.abs(divider.gapLeft - 1) <= 1 && Math.abs(divider.gapRight - 1) <= 1,
+      JSON.stringify(divider));
+    await closeAllWindows();
+
+    const selectedStyles = await page.evaluate(async () => {
+      const read = (el) => { const s = getComputedStyle(el); return { bg: s.backgroundColor, ring: s.boxShadow, color: s.color }; };
+      document.getElementById('settingsBtn').click();
+      await new Promise((r) => setTimeout(r, 80));
+      const settingsTab = document.querySelector('#settingsTabs [aria-selected="true"]');
+      const out = { settings: read(settingsTab) };
+      window.GaidridModals.close('settingsModal');
+      document.getElementById('sportsBtn').click();
+      await new Promise((r) => setTimeout(r, 120));
+      out.sportsTab = read(document.querySelector('#sportsModal [role="tab"][aria-selected="true"]'));
+      out.sportsChip = read(document.querySelector('#sportsLeagues [data-league][aria-pressed="true"]'));
+      window.GaidridModals.close('sportsModal');
+      return out;
+    });
+    check('one selected treatment across tabs and chips',
+      JSON.stringify(selectedStyles.settings) === JSON.stringify(selectedStyles.sportsTab)
+        && JSON.stringify(selectedStyles.settings) === JSON.stringify(selectedStyles.sportsChip),
+      JSON.stringify(selectedStyles));
+    await closeAllWindows();
+    await closeAllWindows();
+    await page.evaluate(() => window.GaidridModals.open('notesModal'));
+    await page.waitForTimeout(80);
+    check('context: a textarea keeps the native menu', await page.evaluate(() => {
+      const ta = document.getElementById('notesArea');
+      const ev = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 });
+      const notCancelled = ta.dispatchEvent(ev);
+      return notCancelled && !ev.defaultPrevented && !document.getElementById('contextMenu');
+    }));
+    await closeAllWindows();
+    const selectionGuard = await page.evaluate(async () => {
+      const prev = document.body.style.userSelect;
+      document.body.style.userSelect = 'text';
+      const p = document.createElement('p');
+      p.id = '__selectionProbe';
+      p.textContent = 'selected text';
+      document.body.appendChild(p);
+      const range = document.createRange();
+      range.selectNodeContents(p);
+      const sel = getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      const ev = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 });
+      const notCancelled = document.body.dispatchEvent(ev);
+      await new Promise((r) => setTimeout(r, 30));
+      const out = { text: String(sel).slice(0, 20), nonEmpty: String(sel).trim().length > 0, notCancelled, menu: !!document.getElementById('contextMenu') };
+      sel.removeAllRanges();
+      p.remove();
+      document.body.style.userSelect = prev;
+      if (window.GaidridContextMenu) window.GaidridContextMenu.close(false);
+      return out;
+    });
+    check('context: a non-empty text selection keeps the native menu',
+      selectionGuard.nonEmpty && selectionGuard.notCancelled && !selectionGuard.menu, JSON.stringify(selectionGuard));
+    await page.evaluate(() => { if (window.GaidridContextMenu) window.GaidridContextMenu.close(false); });
+    for (const edge of ['right', 'bottom', 'left']) {
+      const measured = await page.evaluate(async (which) => {
+        const x = which === 'right' ? innerWidth - 2 : which === 'left' ? 2 : innerWidth / 2;
+        const y = which === 'bottom' ? innerHeight - 2 : innerHeight / 2;
+        document.body.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x, clientY: y }));
+        await new Promise((r) => setTimeout(r, 140));
+        const m = document.getElementById('contextMenu');
+        const out = { menu: !!m, x, y, vw: innerWidth, vh: innerHeight };
+        if (m) {
+          const r = m.getBoundingClientRect();
+          out.rect = [r.left, r.top, r.right, r.bottom];
+          if (window.GaidridContextMenu) window.GaidridContextMenu.close(false);
+        }
+        return out;
+      }, edge);
+      check('context: menu stays inside the viewport at the ' + edge + ' edge', !!measured.menu
+        && measured.rect[0] >= 7.5 && measured.rect[1] >= 7.5
+        && measured.rect[2] <= measured.vw - 7.5 && measured.rect[3] <= measured.vh - 7.5
+        && (edge === 'right' ? measured.rect[2] <= measured.x
+          : edge === 'bottom' ? measured.rect[3] < measured.y : measured.rect[0] >= 8),
+      JSON.stringify(measured));
+    }
+    await page.evaluate(() => { document.documentElement.dir = 'rtl'; document.documentElement.lang = 'ar'; });
+    await openMenuAt(300, 300);
+    check('context: RTL opens toward the inline start', await page.evaluate(() => {
+      const m = document.getElementById('contextMenu');
+      const r = m.getBoundingClientRect();
+      return r.right <= 300 && r.left >= 8;
+    }));
+    await page.evaluate(() => { if (window.GaidridContextMenu) window.GaidridContextMenu.close(false); });
+    await page.evaluate(() => { document.documentElement.dir = 'ltr'; document.documentElement.lang = 'en'; });
+    await page.click('#appsDrawerBtn');
+    await page.waitForTimeout(300);
+    check('context: Shift+F10 opens on the focused shortcut', await page.evaluate(async () => {
+      const link = document.querySelector('#appsGrid .app-link');
+      if (!link) return false;
+      link.focus();
+      document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'F10', shiftKey: true, bubbles: true, cancelable: true }));
+      await new Promise((r) => setTimeout(r, 30));
+      const m = document.getElementById('contextMenu');
+      return !!m && [...m.querySelectorAll('.ctx-item')].some((b) => b.dataset.ctxId === 'shortcut:open')
+        && document.activeElement === m.querySelector('.ctx-item');
+    }));
+    check('context: Escape closes and returns focus', await page.evaluate(async () => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      await new Promise((r) => setTimeout(r, 20));
+      return !document.getElementById('contextMenu') && document.activeElement === document.querySelector('#appsGrid .app-link');
+    }));
+    await page.click('#closeDrawerBtn');
+    await page.waitForTimeout(200);
+    await page.evaluate(() => document.getElementById('settingsBtn').click());
+    await page.waitForTimeout(100);
+    await openMenuAt(700, 700);
+    check('context: the page menu names the open window', await page.evaluate(() => {
+      const m = document.getElementById('contextMenu');
+      if (!m) return false;
+      const group = m.querySelector('.ctx-group');
+      return !!group && /Settings/i.test(group.getAttribute('aria-label'))
+        && ['window:minimize', 'window:recentre', 'window:close'].every((id) => group.querySelector('[data-ctx-id="' + id + '"]'));
+    }));
+    await page.evaluate(() => { if (window.GaidridContextMenu) window.GaidridContextMenu.close(false); });
+    await closeAllWindows();
+
     // Side panel page: iframe of the same workspace.
     const panel = await context.newPage();
     watch(panel);

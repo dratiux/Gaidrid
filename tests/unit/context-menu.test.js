@@ -1,0 +1,72 @@
+// Context-menu item lists are pure: each context produces a deterministic
+// tree before any DOM exists. These tests pin that tree.
+const { test } = require('node:test');
+const assert = require('node:assert');
+const { loadScript } = require('./lib.js');
+
+const { contextMenuItems } = loadScript('js/context-menu.js', ['contextMenuItems']);
+
+const ids = (items) => Array.from(items.flatMap((item) => {
+  if (item.type === 'group') return item.items.map((i) => i.id);
+  return item.id ? [item.id] : [];
+}));
+const types = (items) => Array.from(items, (i) => i.type);
+
+test('page: base commands in a stable order', () => {
+  const items = contextMenuItems('page', {});
+  assert.deepStrictEqual(ids(items), [
+    'page:add-shortcut', 'page:new-note', 'page:start-focus', 'page:change-theme', 'page:settings'
+  ]);
+  assert.ok(!types(items).includes('group'));
+});
+
+test('page: paste and search appears only when the clipboard holds text', () => {
+  assert.ok(!ids(contextMenuItems('page', { clipboardText: '' })).includes('page:paste-search'));
+  const items = contextMenuItems('page', { clipboardText: 'gaidrid' });
+  assert.ok(ids(items).includes('page:paste-search'));
+});
+
+test('page: an open window appends a named window group after a separator', () => {
+  const items = contextMenuItems('page', { hasWindow: true, windowName: 'Tasks' });
+  assert.strictEqual(items[items.length - 2].type, 'separator');
+  const group = items[items.length - 1];
+  assert.strictEqual(group.type, 'group');
+  assert.strictEqual(group.label, 'Tasks');
+  assert.deepStrictEqual(Array.from(group.items, (i) => i.id), ['window:minimize', 'window:recentre', 'window:close']);
+});
+
+test('shortcut: commands then a separator and the danger delete last', () => {
+  const items = contextMenuItems('shortcut', {});
+  assert.deepStrictEqual(ids(items), [
+    'shortcut:open', 'shortcut:edit', 'shortcut:color', 'shortcut:new-tab', 'shortcut:delete'
+  ]);
+  assert.strictEqual(items[items.length - 2].type, 'separator');
+  assert.strictEqual(items[items.length - 1].danger, true);
+});
+
+test('window: only the three window commands', () => {
+  assert.deepStrictEqual(ids(contextMenuItems('window', {})), ['window:minimize', 'window:recentre', 'window:close']);
+});
+
+test('task: toggle, edit, then a confirmed danger delete', () => {
+  const items = contextMenuItems('task', {});
+  assert.deepStrictEqual(ids(items), ['task:toggle', 'task:edit', 'task:delete']);
+  assert.strictEqual(items[items.length - 1].danger, true);
+  assert.ok(items[items.length - 1].confirm);
+});
+
+test('news: the mark label follows the read state', () => {
+  const unread = contextMenuItems('news', { read: false });
+  const read = contextMenuItems('news', { read: true });
+  assert.deepStrictEqual(ids(unread), ['news:open', 'news:mark', 'news:copy-link']);
+  assert.match(unread[1].label, /read/i);
+  assert.notStrictEqual(unread[1].label, read[1].label);
+});
+
+test('tab: close, close others, copy URL', () => {
+  assert.deepStrictEqual(ids(contextMenuItems('tab', {})), ['tab:close', 'tab:close-others', 'tab:copy-url']);
+});
+
+test('unknown: empty list so the native menu stays', () => {
+  assert.strictEqual(contextMenuItems('other', {}).length, 0);
+});

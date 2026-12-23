@@ -2825,7 +2825,7 @@ function closeTabManager() {
       tab.active ? '<span class="text-[10px] font-medium text-google-blue">' + api.esc(translate('tm_active')) + '</span>' : '',
       vm.duplicateFlags[tab.key] ? '<span class="text-[10px] font-medium text-google-yellow">' + api.esc(translate('tm_duplicate')) + '</span>' : ''
     ].filter(Boolean).join(' ');
-    return '<label class="flex items-center gap-2 px-3 py-2 rounded-xl bg-gray-50 dark:bg-white/[0.06] border border-gray-200 dark:border-white/10 hover:bg-gray-100 dark:hover:bg-white/10 cursor-pointer">'
+    return '<label data-tm-row="1" data-tm-key="' + api.esc(tab.key) + '" data-tm-id="' + api.esc(String(tab.id == null ? '' : tab.id)) + '" data-tm-url="' + api.esc(tab.url || '') + '" tabindex="-1" class="flex items-center gap-2 px-3 py-2 rounded-xl bg-gray-50 dark:bg-white/[0.06] border border-gray-200 dark:border-white/10 hover:bg-gray-100 dark:hover:bg-white/10 cursor-pointer">'
       + '<input type="checkbox" data-tm-key="' + api.esc(tab.key) + '"' + (vm.selected.indexOf(tab.key) !== -1 ? ' checked' : '') + ' class="w-4 h-4 shrink-0">'
       + fav
       + '<span class="flex-1 min-w-0"><span class="block text-xs font-medium text-gray-700 dark:text-gray-200 truncate">' + api.esc(title) + '</span>'
@@ -2992,6 +2992,20 @@ function closeTabManager() {
     const g = bridge();
     const keys = selected.slice();
     g.confirm(translate('tm_close_confirm', { n: keys.length }), () => closeTabs(keys));
+  });
+
+  // Small action surface for the shared context menu. It reuses the same
+  // permission checks and close path as the toolbar buttons.
+  window.GaidridTabManagerActions = Object.freeze({
+    closeTab: (key) => { if (requirePermission()) closeTabs([key]); },
+    closeOthers: (key) => {
+      if (!requirePermission()) return;
+      closeTabs(tabs.filter((t) => t.key !== key && t.closeable).map((t) => t.key));
+    },
+    copyUrl: (key) => {
+      const found = tabs.find((t) => t.key === key);
+      if (found && found.url && navigator.clipboard) navigator.clipboard.writeText(found.url).catch(() => {});
+    }
   });
 })();
 
@@ -4187,7 +4201,7 @@ function paintTasks() {
   if (box) {
     const list = taskList();
     box.innerHTML = list.length ? list.map((tk) =>
-      '<div class="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-gray-50 dark:bg-white/[0.06] border border-gray-100 dark:border-white/10">'
+      '<div data-task-row="' + escHtml(tk.id) + '" tabindex="-1" class="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-gray-50 dark:bg-white/[0.06] border border-gray-100 dark:border-white/10">'
       + '<button type="button" data-tasktoggle="' + escHtml(tk.id) + '" aria-label="' + escHtml(t('task_toggle')) + '" class="w-6 h-6 rounded-md border flex items-center justify-center shrink-0 transition-colors ' + (tk.done ? 'bg-google-blue border-google-blue text-white' : 'border-gray-300 dark:border-white/20 text-transparent hover:border-google-blue') + '"><i class="fa-solid fa-check text-[10px]"></i></button>'
       + '<span class="text-xs flex-1 truncate ' + (tk.done ? 'line-through text-gray-400' : 'text-gray-700 dark:text-gray-200') + '">' + escHtml(tk.text) + '</span>'
       + '<button type="button" data-taskdel="' + escHtml(tk.id) + '" aria-label="' + escHtml(t('task_delete')) + '" class="w-8 h-8 rounded-full flex items-center justify-center text-gray-300 dark:text-gray-600 hover:text-red-500 transition-colors shrink-0"><i class="fa-solid fa-xmark text-[10px]"></i></button>'
@@ -4804,4 +4818,117 @@ function closeCardMenus() {
     new MutationObserver(sync).observe(box, { childList: true, subtree: true });
   }
   sync();
+})();
+
+/* ---- Context-menu actions ------------------------------------------------
+   One registry owned by js/context-menu.js. Each action closes over the same
+   state and helpers the visible controls use, so the menu cannot drift from
+   the product's own behaviour. Destructive entries are confirmed by the menu
+   before these run. */
+(function gaidridContextActions() {
+  const reg = window.GaidridContextMenu && window.GaidridContextMenu.registerAction;
+  if (typeof reg !== 'function') return;
+  const save = () => { if (window.GaidridSave) window.GaidridSave(); };
+  const copy = (text) => {
+    if (!text || !navigator.clipboard) return;
+    navigator.clipboard.writeText(text).then(() => {
+      if (typeof wsNotify === 'function') wsNotify(t('notes_copied'));
+    }).catch(() => {});
+  };
+
+  reg('page:add-shortcut', () => openAddAppModal(null));
+  reg('window:minimize', (d) => { if (window.GaidridWindows) window.GaidridWindows.minimize(d.windowId); });
+  reg('window:recentre', (d) => { if (window.GaidridWindows) window.GaidridWindows.recentre(d.windowId); });
+  reg('window:close', (d) => { if (window.GaidridWindows) window.GaidridWindows.close(d.windowId); });
+  reg('page:new-note', () => { if (typeof openNotes === 'function') openNotes(); });
+  reg('page:start-focus', () => { if (typeof openPomo === 'function') openPomo(); });
+  reg('page:change-theme', () => cycleTheme());
+  reg('page:settings', () => openSettings());
+  reg('page:paste-search', (d) => {
+    const text = String((d && d.clipboardText) || '').trim();
+    if (!text) return;
+    const input = document.getElementById('searchInput');
+    const form = document.getElementById('searchForm');
+    if (input) {
+      input.value = text;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    if (form) form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  });
+
+  reg('shortcut:open', (d) => {
+    const app = state.apps[d.appIndex];
+    if (app && app.url) window.location.href = app.url;
+  });
+  reg('shortcut:edit', (d) => {
+    const app = state.apps[d.appIndex];
+    if (app) openAddAppModal(app);
+  });
+  reg('shortcut:color', (d) => {
+    const app = state.apps[d.appIndex];
+    if (!app) return;
+    openAddAppModal(app);
+    requestAnimationFrame(() => {
+      const row = document.getElementById('appColorRow');
+      const first = row && row.querySelector('button');
+      if (first) first.focus();
+    });
+  });
+  reg('shortcut:new-tab', (d) => {
+    const app = state.apps[d.appIndex];
+    if (app && app.url) window.open(app.url, '_blank', 'noopener');
+  });
+  reg('shortcut:delete', (d) => {
+    if (!state.apps[d.appIndex]) return;
+    state.apps.splice(d.appIndex, 1);
+    renderApps();
+    save();
+  });
+
+  reg('task:toggle', (d) => {
+    state.tasks = taskList().map((tk) => (tk.id === d.taskId ? { id: tk.id, text: tk.text, done: !tk.done } : tk));
+    paintTasks();
+    save();
+  });
+  reg('task:edit', (d) => {
+    const task = taskList().find((tk) => tk.id === d.taskId);
+    if (!task) return;
+    openPromptModal({ title: t('prompt_default'), value: task.text }, (value) => {
+      const text = String(value || '').trim().slice(0, 120);
+      if (!text) return;
+      state.tasks = taskList().map((tk) => (tk.id === d.taskId ? { id: tk.id, text: text, done: tk.done } : tk));
+      paintTasks();
+      save();
+    });
+  });
+  reg('task:delete', (d) => {
+    state.tasks = taskList().filter((tk) => tk.id !== d.taskId);
+    if (state.activeTask === d.taskId) state.activeTask = null;
+    paintTasks();
+    save();
+  });
+
+  reg('news:open', (d) => { if (typeof openArticle === 'function') openArticle(d.newsIndex); });
+  reg('news:mark', (d) => {
+    const link = d.newsLink;
+    if (!link) return;
+    if (isNewsRead(link)) state.newsRead = (state.newsRead || []).filter((l) => l !== link);
+    else markNewsRead(link);
+    renderNewsList();
+    save();
+  });
+  reg('news:copy-link', (d) => copy(d.newsLink));
+
+  reg('tab:close', (d) => {
+    if (!window.GaidridTabManagerActions) return;
+    openConfirmModal(t('tm_close_confirm').replace('{n}', '1'), t('delete'), () => window.GaidridTabManagerActions.closeTab(d.tabKey));
+  });
+  reg('tab:close-others', (d) => {
+    if (!window.GaidridTabManagerActions) return;
+    openConfirmModal(t('ctx_close_others_confirm'), t('delete'), () => window.GaidridTabManagerActions.closeOthers(d.tabKey));
+  });
+  reg('tab:copy-url', (d) => {
+    if (window.GaidridTabManagerActions) window.GaidridTabManagerActions.copyUrl(d.tabKey);
+    else copy(d.tabUrl);
+  });
 })();
