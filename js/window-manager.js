@@ -6,7 +6,12 @@
 
   const MOBILE_BP = 1024;
   const POS_KEY = 'gaidrid-win-pos-v1';
-  const NO_MINIMIZE = new Set(['confirmModal', 'promptModal', 'voiceModal', 'onboardModal']);
+  // Cascade step keeps each window's header clear of the previous one.
+  const CASCADE_STEP = 28;
+  const CASCADE_SLOTS = 8;
+  // At least this much of a window header must stay inside the viewport.
+  const MIN_HEADER_VISIBLE = 240;
+  const NO_MINIMIZE = new Set(['confirmModal', 'promptModal', 'voiceModal', 'onboardModal', 'addAppModal']);
   const MIDDLE_CONTROLS = new Set(['openAddAppBtn', 'sportsRefreshBtn', 'newsRefreshBtn', 'tmRefreshBtn', 'weatherRefreshBtn']);
   const WINDOW_ICONS = {
     settingsModal: 'fa-solid fa-gear',
@@ -38,23 +43,94 @@
       localStorage.setItem(POS_KEY, JSON.stringify(map));
     } catch (e) {}
   }
+  // Clamp a translate so the window can never be dragged (or resized) fully
+  // off screen: at least MIN_HEADER_VISIBLE of its header stays reachable.
   function clampPosToViewport(el, x, y) {
     const r = el.getBoundingClientRect();
     const cur = positions.get(el) || { x: 0, y: 0 };
     const originLeft = r.left - cur.x;
     const originTop = r.top - cur.y;
-    const minX = -(originLeft + r.width - 80);
-    const maxX = window.innerWidth - originLeft - 80;
-    const minY = -(originTop - 12);
+    const minX = MIN_HEADER_VISIBLE - originLeft - r.width;
+    const maxX = window.innerWidth - MIN_HEADER_VISIBLE - originLeft;
+    const minY = 12 - originTop;
     const maxY = window.innerHeight - originTop - 48;
+    const loX = Math.min(minX, maxX);
+    const hiX = Math.max(minX, maxX);
     return {
-      x: Math.max(minX, Math.min(x, maxX)),
+      x: Math.max(loX, Math.min(x, hiX)),
       y: Math.max(minY, Math.min(y, maxY))
     };
   }
 
   function isMobile() { return window.innerWidth <= MOBILE_BP; }
   function cardOf(win) { return win && win.querySelector(':scope > div'); }
+  function cardFor(win) {
+    if (!win) return null;
+    return win.getAttribute('aria-modal') === 'true' ? (cardOf(win) || win) : win;
+  }
+  function isPanel(win) { return !!win && !NO_MINIMIZE.has(win.id); }
+  function isWindowVisible(win) {
+    if (!win || win.hasAttribute('inert') || win.hasAttribute('aria-hidden') || win.hidden) return false;
+    if (win.classList.contains('opacity-0') || win.classList.contains('pointer-events-none')) return false;
+    const r = win.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  }
+  function openWindowEls() {
+    const out = [];
+    document.querySelectorAll('[role="dialog"][aria-modal="true"]').forEach((w) => { if (isWindowVisible(w)) out.push(w); });
+    ['appsDrawer', 'weatherPanel'].forEach((id) => {
+      const w = document.getElementById(id);
+      if (w && isWindowVisible(w)) out.push(w);
+    });
+    return out;
+  }
+  function rectContains(outer, inner, tol) {
+    const t = tol || 1;
+    return inner.left >= outer.left - t && inner.top >= outer.top - t
+      && inner.right <= outer.right + t && inner.bottom <= outer.bottom + t;
+  }
+  // Pick a cascade slot one step past the furthest existing window that
+  // neither sits fully inside nor fully covers another open window. Falls
+  // back to one that at least never covers an existing header completely.
+  function cascadeOffsetFor(card) {
+    const cur = positions.get(card) || { x: 0, y: 0 };
+    const r = card.getBoundingClientRect();
+    const origin = { left: r.left - cur.x, top: r.top - cur.y, width: r.width, height: r.height };
+    const ownHead = card.querySelector('.window-head');
+    const headRect = ownHead ? ownHead.getBoundingClientRect() : r;
+    const headOffset = { left: headRect.left - r.left, top: headRect.top - r.top, width: headRect.width, height: headRect.height };
+    const otherCards = openWindowEls().map(cardFor).filter((c) => c && c !== card && c.getClientRects().length);
+    const others = otherCards.map((c) => c.getBoundingClientRect());
+    const headers = otherCards.map((c) => {
+      const h = c.querySelector('.window-head');
+      return h ? h.getBoundingClientRect() : c.getBoundingClientRect();
+    });
+    const offsets = otherCards.map((c) => positions.get(c) || { x: 0, y: 0 });
+    const last = offsets.length ? Math.max(...offsets.map((p) => Math.max(Math.abs(p.x), Math.abs(p.y)))) : -CASCADE_STEP;
+    const firstSlot = ((Math.round(last / CASCADE_STEP) + 1) % CASCADE_SLOTS + CASCADE_SLOTS) % CASCADE_SLOTS;
+    const candidate = (slot) => {
+      const n = slot * CASCADE_STEP;
+      const c = clampPosToViewport(card, n, n);
+      return {
+        x: c.x, y: c.y,
+        rect: { left: origin.left + c.x, top: origin.top + c.y, right: origin.left + c.x + origin.width, bottom: origin.top + c.y + origin.height },
+        head: { left: origin.left + c.x + headOffset.left, top: origin.top + c.y + headOffset.top, right: origin.left + c.x + headOffset.left + headOffset.width, bottom: origin.top + c.y + headOffset.top + headOffset.height }
+      };
+    };
+    let fallback = null;
+    for (let n = 0; n < CASCADE_SLOTS; n++) {
+      const c = candidate((firstSlot + n) % CASCADE_SLOTS);
+      const inside = others.some((o) => rectContains(o, c.rect));
+      const covers = others.some((o) => rectContains(c.rect, o));
+      // A new window must never swallow an existing header, and its own header
+      // should not land fully inside an existing window.
+      const coversHeader = headers.some((h) => rectContains(c.rect, h));
+      const headInside = others.some((o) => rectContains(o, c.head));
+      if (!fallback && !covers && !coversHeader) fallback = c;
+      if (!inside && !covers && !coversHeader && !headInside) return c;
+    }
+    return fallback || candidate(firstSlot);
+  }
   function closeOf(win) {
     return win && win.querySelector('button[id^="close"], #tmCloseBtn, #weatherCloseBtn, #closeDrawerBtn');
   }
@@ -127,6 +203,8 @@
     } else if (window.GaidridModals) {
       window.GaidridModals.close(win.id);
     }
+    const card = cardFor(win);
+    if (card) positions.delete(card);
   }
 
   function minimize(win) {
@@ -155,12 +233,9 @@
       if (!start) return;
       let x = start.px + (e.clientX - start.x);
       let y = start.py + (e.clientY - start.y);
-      const minX = -(start.originLeft + start.w - 80);
-      const maxX = window.innerWidth - start.originLeft - 80;
-      const minY = -(start.originTop - 12);
-      const maxY = window.innerHeight - start.originTop - 48;
-      x = Math.max(minX, Math.min(x, maxX));
-      y = Math.max(minY, Math.min(y, maxY));
+      const clamped = clampPosToViewport(el, x, y);
+      x = clamped.x;
+      y = clamped.y;
       positions.set(el, { x, y });
       el.style.translate = x + 'px ' + y + 'px';
     });
@@ -214,13 +289,12 @@
     // Place the mobile grabber at the top of the sticky header in Settings so
     // the sticky block never covers it; otherwise at the top of the card.
     const grabberHost = (win.id === 'settingsModal' && card.querySelector('#settingsSticky')) || card;
-    if (!card.querySelector('.window-grabber')) {
+    if (isPanel(win) && !card.querySelector('.window-grabber')) {
       const g = document.createElement('button');
       g.type = 'button';
       g.className = 'window-grabber';
       g.id = 'grabber-' + win.id;
       g.setAttribute('aria-label', 'Close');
-      g.setAttribute('data-initial-focus', '');
       g.addEventListener('click', () => {
         if (g.dataset.dragged === '1') {
           delete g.dataset.dragged;
@@ -328,12 +402,14 @@
   function wire(win) {
     if (!win || win.dataset.winWired) return;
     win.dataset.winWired = '1';
-    const card = win.getAttribute('aria-modal') === 'true' ? (cardOf(win) || win) : win;
+    const card = cardFor(win);
     const close = closeOf(win);
     const header = ensureHeader(win, card, close);
-    draggable(card, header);
-    const grabber = card.querySelector('.window-grabber');
-    sheetDrag(grabber, header, win, card);
+    if (isPanel(win)) {
+      draggable(card, header);
+      const grabber = card.querySelector('.window-grabber');
+      sheetDrag(grabber, header, win, card);
+    }
     card.addEventListener('pointerdown', () => {
       zTop += 1;
       win.style.zIndex = String(zTop);
@@ -341,9 +417,50 @@
     }, true);
   }
 
+  // On small screens a cascade cannot keep several full-width sheets
+  // reachable, so only one panel is open at a time; the tray switches.
+  function stackOneAtATime(opened) {
+    if (!isMobile() || !isPanel(opened)) return;
+    openWindowEls().forEach((w) => {
+      if (w !== opened && isPanel(w)) minimize(w);
+    });
+  }
+
+  function recenter(win) {
+    if (!win) return;
+    const card = cardFor(win);
+    if (!card) return;
+    positions.set(card, { x: 0, y: 0 });
+    card.style.translate = '0px 0px';
+    if (win.id && !NO_MINIMIZE.has(win.id)) saveWindowPos(win.id, null);
+  }
+
+  function reclampOpenWindows() {
+    openWindowEls().forEach((win) => {
+      const card = cardFor(win);
+      if (!card) return;
+      if (isMobile()) {
+        positions.set(card, { x: 0, y: 0 });
+        card.style.translate = '0px 0px';
+        return;
+      }
+      const p = positions.get(card) || { x: 0, y: 0 };
+      const c = clampPosToViewport(card, p.x, p.y);
+      positions.set(card, c);
+      card.style.translate = c.x + 'px ' + c.y + 'px';
+    });
+  }
+
   document.querySelectorAll('[role="dialog"]').forEach(wire);
   const drawer = document.getElementById('appsDrawer');
   if (drawer) wire(drawer);
+
+  document.addEventListener('gaidrid:window-close', (e) => {
+    const id = e && e.detail && e.detail.id;
+    const win = id && document.getElementById(id);
+    const card = win && cardFor(win);
+    if (card) positions.delete(card);
+  });
 
   document.addEventListener('gaidrid:window-open', (e) => {
     const id = e && e.detail && e.detail.id;
@@ -351,34 +468,52 @@
     if (!win) return;
     removeChip(id);
     wire(win);
-    const card = win.getAttribute('aria-modal') === 'true' ? (cardOf(win) || win) : win;
+    const card = cardFor(win);
     if (card) {
-      if (isMobile()) {
+      if (NO_MINIMIZE.has(id)) {
+        positions.set(card, { x: 0, y: 0 });
+        card.style.translate = '0px 0px';
+      } else if (isMobile()) {
         positions.set(card, { x: 0, y: 0 });
         card.style.translate = '0px 0px';
       } else if (!positions.has(card)) {
-        const saved = !NO_MINIMIZE.has(id) ? loadSavedPositions()[id] : null;
+        const saved = loadSavedPositions()[id];
         if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
           const clamped = clampPosToViewport(card, saved.x, saved.y);
           positions.set(card, clamped);
           card.style.translate = clamped.x + 'px ' + clamped.y + 'px';
         } else {
-          positions.set(card, { x: 0, y: 0 });
-          card.style.translate = '0px 0px';
+          const c = cascadeOffsetFor(card);
+          positions.set(card, { x: c.x, y: c.y });
+          card.style.translate = c.x + 'px ' + c.y + 'px';
         }
       }
     }
     zTop += 1;
     win.style.zIndex = String(zTop);
+    stackOneAtATime(win);
+    if (isMobile() && isPanel(win) && window.GaidridModals && window.GaidridModals.focusInitial) {
+      window.GaidridModals.focusInitial(id, true);
+    }
   });
 
-  window.addEventListener('resize', () => {
-    if (!isMobile()) return;
-    document.querySelectorAll('[role="dialog"][aria-modal="true"] > div, #appsDrawer, #weatherPanel').forEach((el) => {
-      positions.set(el, { x: 0, y: 0 });
-      el.style.translate = '';
-    });
-  });
+  let viewportT = null;
+  const onViewportChange = () => {
+    clearTimeout(viewportT);
+    viewportT = setTimeout(() => {
+      if (isMobile()) {
+        const panels = openWindowEls().filter(isPanel).sort((a, b) => {
+          const za = parseInt(getComputedStyle(a).zIndex, 10) || 0;
+          const zb = parseInt(getComputedStyle(b).zIndex, 10) || 0;
+          return zb - za;
+        });
+        panels.slice(1).forEach(minimize);
+      }
+      reclampOpenWindows();
+    }, 50);
+  };
+  window.addEventListener('resize', onViewportChange);
+  window.addEventListener('orientationchange', onViewportChange);
 
   // On phones/tablets a bottom sheet closes when the user taps outside it.
   document.addEventListener('pointerdown', (e) => {
@@ -392,5 +527,9 @@
     if (wp && !wp.hidden) closeWindow(wp);
   }, true);
 
-  globalThis.GaidridWindows = Object.freeze({ minimize: (id) => minimize(document.getElementById(id)) });
+  globalThis.GaidridWindows = Object.freeze({
+    minimize: (id) => minimize(document.getElementById(id)),
+    recenter: (id) => recenter(document.getElementById(id)),
+    close: (id) => closeWindow(document.getElementById(id))
+  });
 })();

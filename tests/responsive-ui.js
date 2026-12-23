@@ -511,24 +511,31 @@ const rect = (page, sel) => page.evaluate((s) => {
     const { context, page } = await openPage(browser, port, w, h);
     await page.click('#settingsBtn');
     await page.waitForTimeout(200);
-    await check(`window ${w}x${h}: bottom sheet without window controls`, async () => {
+    await check(`window ${w}x${h}: bottom sheet with a visible close`, async () => {
       const m = await page.evaluate(() => {
         const card = document.querySelector('#settingsModal > div');
         const r = card.getBoundingClientRect();
         const cs = getComputedStyle(card);
         const controls = document.querySelector('#settingsModal .window-controls');
+        const min = document.querySelector('#settingsModal .window-min');
+        const close = document.getElementById('closeSettingsBtn');
+        const cr = close.getBoundingClientRect();
         const grab = document.querySelector('#settingsModal .window-grabber');
         return {
           left: Math.round(r.left), width: Math.round(r.width), bottomGap: Math.round(window.innerHeight - r.bottom),
           topRadius: parseFloat(cs.borderTopLeftRadius), bottomRadius: parseFloat(cs.borderBottomLeftRadius),
           controls: controls ? getComputedStyle(controls).display : null,
+          min: min ? getComputedStyle(min).display : null,
+          close: [Math.round(cr.width), Math.round(cr.height)],
           grabber: grab ? getComputedStyle(grab).display : null
         };
       });
       assert.ok(Math.abs(m.width - w) < 2, 'sheet spans the viewport: ' + m.width);
       assert.ok(Math.abs(m.bottomGap) < 2, 'sheet is bottom-aligned: ' + m.bottomGap);
       assert.ok(m.topRadius >= 20 && m.bottomRadius === 0, 'top-only radius');
-      assert.strictEqual(m.controls, 'none', 'desktop controls hidden');
+      assert.strictEqual(m.controls, 'flex', 'the sheet keeps its controls');
+      assert.strictEqual(m.min, 'none', 'minimise is not offered on a sheet');
+      assert.deepStrictEqual(m.close, [44, 44], 'the visible close is 44x44');
       assert.strictEqual(m.grabber, 'block', 'grabber present');
       await page.mouse.click(5, 5);
       await page.waitForTimeout(150);
@@ -569,6 +576,48 @@ const rect = (page, sel) => page.evaluate((s) => {
       assert.ok(panel.x >= 0 && panel.right <= 320 + 1, 'panel outside viewport in RTL');
       assert.equal(await page.evaluate(() => document.getElementById('weatherPanelTitle').textContent), 'تفاصيل الطقس');
       await page.keyboard.press('Escape');
+    });
+    await context.close();
+  }
+
+  // --- Touch: every sheet keeps a visible 44px close and 44px icon controls ---
+  for (const [w, h] of [[390, 844], [320, 640]]) {
+    const context = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true });
+    const page = await context.newPage();
+    await page.goto(`http://127.0.0.1:${port}/newtab.html`, { waitUntil: 'load' });
+    await page.evaluate(() => {
+      const b = document.getElementById('onboardDoneBtn');
+      const m = document.getElementById('onboardModal');
+      if (b && m && !m.classList.contains('opacity-0')) b.click();
+      const sp = document.getElementById('splash');
+      if (sp) sp.remove();
+    });
+    await page.waitForFunction(() => {
+      const m = document.getElementById('onboardModal');
+      return !m || m.classList.contains('opacity-0');
+    });
+    await check(`touch ${w}x${h}: every sheet close and icon control is 44px`, async () => {
+      const out = [];
+      for (const id of ['settingsModal', 'tasksModal', 'newsModal', 'addAppModal']) {
+        await page.evaluate((dialogId) => window.GaidridModals.open(dialogId), id);
+        await page.waitForTimeout(80);
+        out.push(await page.evaluate((dialogId) => {
+          const d = document.getElementById(dialogId);
+          const close = d.querySelector('.window-controls button[id^="close"], .window-head button[id^="close"], #tmCloseBtn, #weatherCloseBtn, .window-close');
+          const r = close ? close.getBoundingClientRect() : { width: 0, height: 0 };
+          const buttons = [...d.querySelectorAll('.window-head button')]
+            .filter((b) => b.getClientRects().length && getComputedStyle(b).display !== 'none')
+            .map((b) => { const q = b.getBoundingClientRect(); return { id: b.id, w: Math.round(q.width), h: Math.round(q.height) }; });
+          const a = document.activeElement;
+          return { id: dialogId, close: [Math.round(r.width), Math.round(r.height)], buttons,
+            focusMin: a.classList.contains('window-min'), focusGrabber: a.classList.contains('window-grabber') };
+        }, id));
+        await page.evaluate((dialogId) => window.GaidridModals.close(dialogId), id);
+        await page.waitForTimeout(40);
+      }
+      assert.ok(out.every((x) => x.close[0] >= 44 && x.close[1] >= 44), 'close target ' + JSON.stringify(out));
+      assert.ok(out.every((x) => x.buttons.every((b) => b.w >= 44 && b.h >= 44)), 'icon controls ' + JSON.stringify(out));
+      assert.ok(out.every((x) => !x.focusMin && !x.focusGrabber), 'initial focus ' + JSON.stringify(out));
     });
     await context.close();
   }

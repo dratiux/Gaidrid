@@ -25,9 +25,10 @@
   }
 
   function initialTarget(dialog) {
+    const usable = (el) => isFocusable(el) && !el.matches('.window-min, .window-grabber');
     const preferred = dialog.querySelector('[data-initial-focus]');
-    if (isFocusable(preferred)) return preferred;
-    return focusables(dialog)[0] || dialog;
+    if (usable(preferred)) return preferred;
+    return focusables(dialog).filter(usable)[0] || dialog;
   }
 
   function markClosed(dialog) {
@@ -48,8 +49,14 @@
     return document.getElementById('searchInput') || null;
   }
 
-  function focus(el) {
-    if (el && typeof el.focus === 'function') el.focus();
+  function clearSilent() {
+    document.querySelectorAll('.focus-silent').forEach((el) => el.classList.remove('focus-silent'));
+  }
+
+  function focus(el, silent) {
+    if (!el || typeof el.focus !== 'function') return;
+    if (silent) el.classList.add('focus-silent');
+    el.focus();
   }
 
   function open(dialogId) {
@@ -58,7 +65,7 @@
     if (stack.some((e) => e.id === dialogId)) {
       raise(dialogId);
       markOpen(dialog);
-      focus(initialTarget(dialog));
+      focus(initialTarget(dialog), true);
       try { document.dispatchEvent(new CustomEvent('gaidrid:window-open', { detail: { id: dialogId } })); } catch (e) {}
       return true;
     }
@@ -69,7 +76,7 @@
     // Windows stay open together: the parent is not made inert.
     try { if (dialog.style) dialog.style.zIndex = String(50 + stack.length); } catch (e) {}
     stack.push({ id: dialogId, dialog: dialog, trigger: trigger, parent: parent, lastFocus: null });
-    focus(initialTarget(dialog));
+    focus(initialTarget(dialog), true);
     try { document.dispatchEvent(new CustomEvent('gaidrid:window-open', { detail: { id: dialogId } })); } catch (e) {}
     return true;
   }
@@ -83,6 +90,7 @@
     }
     const entry = stack.splice(idx, 1)[0];
     markClosed(entry.dialog);
+    try { document.dispatchEvent(new CustomEvent('gaidrid:window-close', { detail: { id: dialogId } })); } catch (e) {}
     const parent = stack[stack.length - 1];
     if (parent) {
       focus(parent.lastFocus || initialTarget(parent.dialog));
@@ -109,6 +117,7 @@
   }
 
   function onKeydown(e) {
+    clearSilent();
     const top = stack[stack.length - 1];
     if (!top) return;
     if (e.key !== 'Tab') return;
@@ -135,6 +144,7 @@
     listening = true;
     dialogs().forEach(markClosed);
     document.addEventListener('keydown', onKeydown, true);
+    document.addEventListener('pointerdown', clearSilent, true);
   }
 
   init();
@@ -145,6 +155,10 @@
     raise: raise,
     focusables: focusables,
     initialTarget: initialTarget,
+    focusInitial: (id, silent) => {
+      const dialog = document.getElementById(id);
+      if (dialog) focus(initialTarget(dialog), silent !== false);
+    },
     isOpen: (id) => stack.some((e) => e.id === id),
     depth: () => stack.length
   });

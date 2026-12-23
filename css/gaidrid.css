@@ -542,6 +542,12 @@ textarea:focus-visible,
 .dark [tabindex]:focus-visible {
   outline-color: color-mix(in srgb, rgb(var(--accent-rgb)) 60%, white);
 }
+/* Programmatic focus on open must not read as a selected control. The class
+   is removed on the first real key or pointer interaction. */
+.focus-silent:focus,
+.focus-silent:focus-visible {
+  outline: none !important;
+}
 /* #searchWrap already glows on focus-within; a second ring would double up. */
 #searchInput:focus-visible {
   outline: none;
@@ -798,7 +804,9 @@ html.theme-swap body * {
   top: -24px;
   z-index: 10;
   margin-top: -24px;
+  margin-inline: -24px;
   padding-top: 24px;
+  padding-inline: 24px;
   background: #fff;
   border-block-end: 1px solid var(--nt-divider);
 }
@@ -831,6 +839,19 @@ html.theme-swap body * {
 }
 .settings-tab[aria-selected="true"] {
   background: rgb(var(--accent-rgb) / 0.12);
+  box-shadow: inset 0 0 0 2px rgb(var(--accent-rgb));
+  color: rgb(var(--accent-rgb));
+}
+/* Sports tabs consume the same selected treatment as every chip and tab. */
+#sportsTabMatches, #sportsTabTable, #sportsTabFav {
+  background: transparent;
+  color: var(--nt-text-muted);
+}
+#sportsTabMatches[aria-selected="true"],
+#sportsTabTable[aria-selected="true"],
+#sportsTabFav[aria-selected="true"] {
+  background: rgb(var(--accent-rgb) / 0.12);
+  box-shadow: inset 0 0 0 2px rgb(var(--accent-rgb));
   color: rgb(var(--accent-rgb));
 }
 
@@ -2452,6 +2473,7 @@ header button,
 #settingsSticky .window-head {
   padding-bottom: 10px;
   margin-block-end: 4px;
+  border-bottom: 0;
 }
 @media (min-width: 1025px) {
   .window-head {
@@ -2526,11 +2548,21 @@ header button,
   display: none;
 }
 @media (pointer: coarse) {
-  .window-actions > button:not(.hidden),
-  .window-controls > button:not(.hidden) {
+  [role="dialog"][aria-modal="true"] .window-head .window-controls > button:not(.hidden),
+  [role="dialog"][aria-modal="true"] .window-head .window-actions > button:not(.hidden),
+  [role="dialog"][aria-modal="true"] .window-head > button:not(.hidden),
+  #appsDrawer .window-head .window-controls > button:not(.hidden),
+  #appsDrawer .window-head > button:not(.hidden),
+  #weatherPanel .window-head .window-controls > button:not(.hidden) {
     width: 2.75rem;
     height: 2.75rem;
     min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+  [role="dialog"][aria-modal="true"] :where(button:not(.color-swatch):not(:has(> div))):has(> i:only-child) {
+    width: 2.75rem;
+    min-width: 2.75rem;
+    height: 2.75rem;
     min-height: 2.75rem;
   }
 }
@@ -2597,23 +2629,21 @@ header button,
   [role="dialog"][aria-modal="true"][inert] > div {
     transform: translateY(32px);
   }
-  .window-controls { display: none !important; }
-  #appsDrawer .window-controls,
-  #sportsModal .window-controls,
-  #newsModal .window-controls,
-  #tabManagerModal .window-controls,
-  #weatherPanel .window-controls { display: flex !important; }
-  #appsDrawer .window-controls > .window-min,
-  #appsDrawer .window-controls > #closeDrawerBtn,
-  #sportsModal .window-controls > .window-min,
-  #sportsModal .window-controls > #closeSportsBtn,
-  #newsModal .window-controls > .window-min,
-  #newsModal .window-controls > #closeNewsBtn,
-  #tabManagerModal .window-controls > .window-min,
-  #tabManagerModal .window-controls > #tmCloseBtn,
-  #weatherPanel .window-controls > .window-min,
-  #weatherPanel .window-controls > #weatherCloseBtn { display: none !important; }
-  .window-tray { display: none !important; }
+  .window-controls { display: flex !important; }
+  .window-controls > .window-min { display: none !important; }
+  /* Sheets keep a real, visible close target; the grabber is optional. */
+  [role="dialog"][aria-modal="true"] .window-head .window-controls > button:not(.hidden):is([id^="close"], #tmCloseBtn, #weatherCloseBtn, .window-close),
+  [role="dialog"][aria-modal="true"] .window-head > button:not(.hidden):is([id^="close"], #tmCloseBtn, #weatherCloseBtn, .window-close),
+  #appsDrawer .window-head .window-controls > button:not(.hidden):is([id^="close"], #tmCloseBtn, #weatherCloseBtn, .window-close),
+  #weatherPanel .window-head .window-controls > button:not(.hidden):is([id^="close"], #tmCloseBtn, #weatherCloseBtn, .window-close) {
+    width: 2.75rem;
+    height: 2.75rem;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+  .window-tray {
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
   #appsOverlay {
     background: rgba(0, 0, 0, 0.34) !important;
   }

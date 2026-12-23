@@ -88,12 +88,11 @@ function closeSports() {
   if (was) refreshSportsHome();
 }
 function paintSportsTabs() {
-  const on = 'flex-1 px-2.5 py-1 rounded-md bg-white dark:bg-white/10 text-gray-800 dark:text-white shadow-xs font-semibold';
-  const off = 'flex-1 px-2.5 py-1 rounded-md text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-white';
+  const base = 'flex-1';
   const tabs = { matches: 'sportsTabMatches', table: 'sportsTabTable', favs: 'sportsTabFav' };
   Object.keys(tabs).forEach((k) => {
     const el = document.getElementById(tabs[k]);
-    if (el) { el.className = sportsTab === k ? on : off; el.setAttribute('aria-selected', sportsTab === k ? 'true' : 'false'); }
+    if (el) { el.className = base; el.setAttribute('aria-selected', sportsTab === k ? 'true' : 'false'); }
   });
   const day = document.getElementById('sportsDayRow');
   if (day) day.classList.toggle('hidden', sportsTab !== 'matches');
