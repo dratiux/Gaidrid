@@ -2359,11 +2359,13 @@ header button,
   left: 50%;
   bottom: 16px;
   transform: translateX(-50%);
-  z-index: 200;
+  z-index: calc(var(--window-z-top, 100) + 10);
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 6px;
   max-width: calc(100vw - 32px);
-  overflow-x: auto;
+  overflow: visible;
   padding: 6px;
   border: 1px solid var(--nt-border);
   border-radius: 9999px;
@@ -2445,6 +2447,7 @@ header button,
   align-items: center;
   align-self: stretch;
   gap: 10px;
+  min-height: 44px;
   margin-inline: -24px;
   padding-inline: 24px;
   padding-bottom: 12px;

@@ -881,56 +881,95 @@ const check = (name, ok, detail) => {
     await closeAllWindows();
     await page.evaluate(() => ['settingsBtn', 'tasksBtn', 'notesBtn', 'pomoBtn'].forEach((id) => document.getElementById(id).click()));
     await page.waitForTimeout(350);
-    const cascade = await page.evaluate(() => {
-      const ids = ['settingsModal', 'tasksModal', 'notesModal', 'pomoModal'];
-      const wins = ids.map((id) => document.getElementById(id));
-      const headers = wins.map((w) => w.querySelector('.window-head').getBoundingClientRect());
-      const clickable = headers.map((h, i) => {
-        for (const fy of [0.15, 0.35, 0.5, 0.65, 0.85]) {
-          for (let f = 0.005; f < 0.995; f += 0.02) {
-            const hit = document.elementFromPoint(h.left + h.width * f, h.top + h.height * fy);
+    await page.evaluate(() => localStorage.removeItem('gaidrid-win-pos-v1'));
+    await closeAllWindows();
+    const eightIds = ['settingsModal', 'tasksModal', 'notesModal', 'pomoModal', 'sportsModal', 'newsModal', 'aboutModal', 'tabManagerModal'];
+    await page.evaluate(() => ['settingsBtn', 'tasksBtn', 'notesBtn', 'pomoBtn', 'sportsBtn', 'newsBtn', 'infoBtn', 'tabsBtn']
+      .forEach((id) => document.getElementById(id).click()));
+    await page.waitForTimeout(500);
+    const stack = await page.evaluate(async (ids) => {
+      const headerWidth = (win) => {
+        const head = win.querySelector('.window-head');
+        if (!head) return 0;
+        const hr = head.getBoundingClientRect();
+        const left = Math.max(hr.left, 0);
+        const right = Math.min(hr.right, innerWidth);
+        if (right <= left) return 0;
+        let best = 0;
+        [0.25, 0.5, 0.75].forEach((fy) => {
+          let run = 0;
+          for (let x = left; x <= right; x += 4) {
+            const hit = document.elementFromPoint(x, hr.top + hr.height * fy);
             const owner = hit && hit.closest('[role="dialog"], #appsDrawer, #weatherPanel');
-            if (owner === wins[i]) return true;
+            if (owner === win) { run += 4; best = Math.max(best, run); } else run = 0;
           }
-        }
-        return false;
+        });
+        return best;
+      };
+      const out = { chips: [...document.querySelectorAll('#windowTray [data-win]')].map((b) => b.dataset.win), steps: [] };
+      for (const id of ids) {
+        const chip = document.querySelector('#windowTray [data-win="' + id + '"]');
+        if (!chip) { out.steps.push({ id, chip: false }); continue; }
+        chip.click();
+        await new Promise((r) => setTimeout(r, 35));
+        const openIds = ids.filter((other) => !document.getElementById(other).inert);
+        out.steps.push({
+          id,
+          chip: true,
+          raised: !document.getElementById(id).inert,
+          open: openIds.map((other) => [other, headerWidth(document.getElementById(other))])
+        });
+      }
+      return out;
+    }, eightIds);
+    const everyStepReachable = stack.steps.every((s) => s.chip && s.raised
+      && (s.open || []).every(([, width]) => width >= 44));
+    check('eight windows, including the tab manager, stay reachable from the tray',
+      everyStepReachable && eightIds.every((id) => stack.chips.includes(id)),
+      JSON.stringify(stack));
+
+    await closeAllWindows();
+    await page.evaluate(() => document.getElementById('settingsBtn').click());
+    await page.waitForTimeout(120);
+    const vp = page.viewportSize();
+    const dragged = {};
+    for (const edge of ['right', 'left', 'bottom', 'top']) {
+      await page.evaluate(() => window.GaidridWindows.recentre('settingsModal'));
+      await page.waitForTimeout(30);
+      const box = await page.locator('#settingsModal .window-title').boundingBox();
+      const tx = edge === 'right' ? vp.width - 2 : edge === 'left' ? 2 : box.x + 20;
+      const ty = edge === 'bottom' ? vp.height - 2 : edge === 'top' ? 2 : box.y + 20;
+      await page.mouse.move(box.x + 8, box.y + 8);
+      await page.mouse.down();
+      await page.mouse.move(tx, ty, { steps: 6 });
+      await page.mouse.up();
+      dragged[edge] = await page.evaluate(() => {
+        const h = document.querySelector('#settingsModal .window-head').getBoundingClientRect();
+        return {
+          left: Math.round(h.left), right: Math.round(h.right), top: Math.round(h.top), bottom: Math.round(h.bottom),
+          vw: innerWidth, vh: innerHeight,
+          width: Math.round(Math.min(h.right, innerWidth) - Math.max(h.left, 0)),
+          height: Math.round(Math.min(h.bottom, innerHeight) - Math.max(h.top, 0))
+        };
       });
-      let fullyCovered = false;
-      headers.forEach((a, i) => headers.forEach((b, j) => {
-        if (i !== j && b.left <= a.left + 1 && b.top <= a.top + 1 && b.right >= a.right - 1 && b.bottom >= a.bottom - 1) fullyCovered = true;
-      }));
-      return { translates: wins.map((w) => w.querySelector(':scope > div').style.translate), clickable, fullyCovered };
-    });
-    check('four windows cascade with every header reachable',
-      cascade.clickable.every(Boolean) && !cascade.fullyCovered && new Set(cascade.translates).size === 4,
-      JSON.stringify(cascade));
+    }
+    check('dragging to every edge keeps the header itself visible',
+      Object.values(dragged).every((d) => d.width >= 239 && d.height >= 43), JSON.stringify(dragged));
 
-    const dragTitleBox = await page.locator('#settingsModal .window-title').boundingBox();
-    await page.mouse.move(dragTitleBox.x + 8, dragTitleBox.y + 8);
-    await page.mouse.down();
-    await page.mouse.move(dragTitleBox.x + 2000, dragTitleBox.y + 1200, { steps: 6 });
-    await page.mouse.up();
-    const dragged = await page.evaluate(() => {
-      const r = document.querySelector('#settingsModal > div').getBoundingClientRect();
-      return { left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), vw: innerWidth, vh: innerHeight,
-        visible: Math.round(Math.min(r.right, innerWidth) - Math.max(r.left, 0)), headerVisible: Math.round(Math.min(r.bottom, innerHeight) - Math.max(r.top, 0)) };
-    });
-    check('dragging to an edge keeps 240px of header on screen',
-      dragged.visible >= 239 && dragged.top >= 11 && dragged.top <= dragged.vh - 44,
-      JSON.stringify(dragged));
-
+    await page.evaluate(() => ['tasksBtn', 'notesBtn', 'pomoBtn'].forEach((id) => document.getElementById(id).click()));
+    await page.waitForTimeout(200);
     await page.setViewportSize({ width: 1100, height: 800 });
     await page.waitForTimeout(180);
     const resized = await page.evaluate(() => ['settingsModal', 'tasksModal', 'notesModal', 'pomoModal']
       .filter((id) => !document.getElementById(id).inert)
       .map((id) => {
-        const r = document.querySelector('#' + id + ' > div').getBoundingClientRect();
-        return { id, left: Math.round(r.left), right: Math.round(r.right),
-          visible: Math.round(Math.min(r.right, innerWidth) - Math.max(r.left, 0)),
-          top: Math.round(r.top), bottom: Math.round(r.bottom), vw: innerWidth, vh: innerHeight };
+        const h = document.querySelector('#' + id + ' .window-head').getBoundingClientRect();
+        return { id, left: Math.round(h.left), right: Math.round(h.right),
+          width: Math.round(Math.min(h.right, innerWidth) - Math.max(h.left, 0)),
+          top: Math.round(h.top), bottom: Math.round(h.bottom), vw: innerWidth, vh: innerHeight };
       }));
-    check('resize re-clamps every open window at 1100px',
-      resized.length >= 1 && resized.every((w) => w.visible >= 239 && w.top >= 11 && w.top <= w.vh - 44),
+    check('resize re-clamps every open window header at 1100px',
+      resized.length >= 1 && resized.every((w) => w.width >= 239 && w.top <= w.vh - 44),
       JSON.stringify(resized));
 
     await page.setViewportSize({ width: 390, height: 844 });
@@ -944,7 +983,8 @@ const check = (name, ok, detail) => {
         close: [Math.round(r.width), Math.round(r.height)] };
     });
     check('a small viewport falls back to one window plus the tray',
-      stacked.panels.length === 1 && stacked.chips.length === 3 && stacked.tray === 'flex'
+      stacked.panels.length === 1 && stacked.chips.length >= 4 && stacked.tray === 'flex'
+        && stacked.chips.includes(stacked.panels[0])
         && stacked.close[0] === 44 && stacked.close[1] === 44,
       JSON.stringify(stacked));
     await page.setViewportSize({ width: 1440, height: 900 });

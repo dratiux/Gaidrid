@@ -6,11 +6,12 @@
 
   const MOBILE_BP = 1024;
   const POS_KEY = 'gaidrid-win-pos-v1';
-  // Cascade step keeps each window's header clear of the previous one.
-  const CASCADE_STEP = 28;
-  const CASCADE_SLOTS = 8;
-  // At least this much of a window header must stay inside the viewport.
-  const MIN_HEADER_VISIBLE = 240;
+  // Cascade by the header height so each new header clears the previous one.
+  const CASCADE_STEP = 53;
+  const CASCADE_SLOTS = 12;
+  // Keep this much of the header itself (not the card) reachable on screen.
+  const MIN_HEADER_W = 240;
+  const MIN_HEADER_H = 44;
   const NO_MINIMIZE = new Set(['confirmModal', 'promptModal', 'voiceModal', 'onboardModal', 'addAppModal']);
   const MIDDLE_CONTROLS = new Set(['openAddAppBtn', 'sportsRefreshBtn', 'newsRefreshBtn', 'tmRefreshBtn', 'weatherRefreshBtn']);
   const WINDOW_ICONS = {
@@ -28,8 +29,11 @@
     addAppModal: 'fa-solid fa-plus'
   };
   const positions = new WeakMap();
+  const tracked = new Map();
   let zTop = 100;
+  let openSeq = 0;
   let tray = null;
+  document.documentElement.style.setProperty('--window-z-top', String(zTop));
 
   function loadSavedPositions() {
     try { return JSON.parse(localStorage.getItem(POS_KEY) || '{}') || {}; } catch (e) { return {}; }
@@ -43,17 +47,19 @@
       localStorage.setItem(POS_KEY, JSON.stringify(map));
     } catch (e) {}
   }
-  // Clamp a translate so the window can never be dragged (or resized) fully
-  // off screen: at least MIN_HEADER_VISIBLE of its header stays reachable.
+  // Clamp a translate so the header itself stays reachable on every edge.
+  // The previous clamp reserved space for the card, but the header starts
+  // ~25px inside it, so a bottom-parked window lost half its close button.
   function clampPosToViewport(el, x, y) {
-    const r = el.getBoundingClientRect();
     const cur = positions.get(el) || { x: 0, y: 0 };
-    const originLeft = r.left - cur.x;
-    const originTop = r.top - cur.y;
-    const minX = MIN_HEADER_VISIBLE - originLeft - r.width;
-    const maxX = window.innerWidth - MIN_HEADER_VISIBLE - originLeft;
-    const minY = 12 - originTop;
-    const maxY = window.innerHeight - originTop - 48;
+    const head = el.querySelector('.window-head') || el;
+    const hr = head.getBoundingClientRect();
+    const headOriginLeft = hr.left - cur.x;
+    const headOriginTop = hr.top - cur.y;
+    const minX = MIN_HEADER_W - headOriginLeft - hr.width;
+    const maxX = window.innerWidth - MIN_HEADER_W - headOriginLeft;
+    const minY = MIN_HEADER_H - headOriginTop - hr.height;
+    const maxY = window.innerHeight - MIN_HEADER_H - headOriginTop;
     const loX = Math.min(minX, maxX);
     const hiX = Math.max(minX, maxX);
     return {
@@ -117,7 +123,6 @@
         head: { left: origin.left + c.x + headOffset.left, top: origin.top + c.y + headOffset.top, right: origin.left + c.x + headOffset.left + headOffset.width, bottom: origin.top + c.y + headOffset.top + headOffset.height }
       };
     };
-    let fallback = null;
     for (let n = 0; n < CASCADE_SLOTS; n++) {
       const c = candidate((firstSlot + n) % CASCADE_SLOTS);
       const inside = others.some((o) => rectContains(o, c.rect));
@@ -126,10 +131,9 @@
       // should not land fully inside an existing window.
       const coversHeader = headers.some((h) => rectContains(c.rect, h));
       const headInside = others.some((o) => rectContains(o, c.head));
-      if (!fallback && !covers && !coversHeader) fallback = c;
       if (!inside && !covers && !coversHeader && !headInside) return c;
     }
-    return fallback || candidate(firstSlot);
+    return null;
   }
   function closeOf(win) {
     return win && win.querySelector('button[id^="close"], #tmCloseBtn, #weatherCloseBtn, #closeDrawerBtn');
@@ -149,6 +153,23 @@
     return tray;
   }
 
+  function track(win) {
+    let entry = tracked.get(win.id);
+    if (!entry) {
+      entry = { id: win.id, seq: ++openSeq, minimized: false };
+      tracked.set(win.id, entry);
+    }
+    return entry;
+  }
+
+  function untrack(id, force) {
+    const entry = tracked.get(id);
+    if (!entry) return;
+    if (!force && entry.minimized) return;
+    tracked.delete(id);
+    removeChip(id);
+  }
+
   function removeChip(id) {
     if (!tray || !id) return;
     const chip = tray.querySelector('[data-win="' + id + '"]');
@@ -164,32 +185,129 @@
     }
   };
 
-  function addChip(win) {
-    const box = trayEl();
-    box.classList.remove('hidden');
-    if (box.querySelector('[data-win="' + win.id + '"]')) return;
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.dataset.win = win.id;
-    b.className = 'window-tray-chip';
-    const ic = WINDOW_ICONS[win.id];
-    if (ic) {
-      const i = document.createElement('i');
-      i.className = ic + ' text-[11px] me-1.5';
-      i.setAttribute('aria-hidden', 'true');
-      b.appendChild(i);
-    }
-    b.appendChild(document.createTextNode(titleOf(win)));
-    b.addEventListener('click', () => {
-      removeChip(win.id);
-      const fn = restore[win.id];
-      if (fn) fn();
-      else if (window.GaidridModals) window.GaidridModals.open(win.id);
-    });
-    box.appendChild(b);
+  function restoreWindow(win) {
+    const fn = restore[win.id];
+    if (fn) fn();
+    else if (window.GaidridModals) window.GaidridModals.open(win.id);
   }
 
-  function closeWindow(win) {
+  function addChip(win) {
+    if (!win || !win.id || !isPanel(win)) return;
+    const entry = track(win);
+    const box = trayEl();
+    box.classList.remove('hidden');
+    let chip = box.querySelector('[data-win="' + win.id + '"]');
+    if (!chip) {
+      chip = document.createElement('button');
+      chip.type = 'button';
+      chip.dataset.win = win.id;
+      chip.className = 'window-tray-chip';
+      const ic = WINDOW_ICONS[win.id];
+      if (ic) {
+        const i = document.createElement('i');
+        i.className = ic + ' text-[11px] me-1.5';
+        i.setAttribute('aria-hidden', 'true');
+        chip.appendChild(i);
+      }
+      chip.appendChild(document.createTextNode(titleOf(win)));
+      chip.addEventListener('click', () => {
+        const target = document.getElementById(win.id);
+        if (!target) { untrack(win.id, true); return; }
+        const current = tracked.get(win.id);
+        if (!current || current.minimized || !isWindowVisible(target)) {
+          if (current) current.minimized = false;
+          addChip(target);
+          restoreWindow(target);
+        } else {
+          raiseWindow(target);
+        }
+      });
+      box.appendChild(chip);
+    }
+    chip.classList.toggle('is-minimized', !!entry.minimized);
+    chip.setAttribute('aria-label', titleOf(win) + (entry.minimized ? ' (minimised)' : ''));
+    chip.setAttribute('aria-pressed', entry.minimized ? 'false' : 'true');
+  }
+
+  function oldestOpenWindow(excludeId) {
+    return openWindowEls().filter((w) => w.id !== excludeId && isPanel(w))
+      .sort((a, b) => ((tracked.get(a.id) || {}).seq || 0) - ((tracked.get(b.id) || {}).seq || 0))[0] || null;
+  }
+
+  function zOf(win) { return parseInt(getComputedStyle(win).zIndex, 10) || 0; }
+  function bumpZ(win) {
+    zTop += 1;
+    win.style.zIndex = String(zTop);
+    document.documentElement.style.setProperty('--window-z-top', String(zTop));
+  }
+
+  // Width of a window's header that is both on screen and not under a window
+  // with a higher z-index. Measured at several header rows so a window that
+  // merely clips the header's edge does not count as fully buried.
+  function exposedHeaderWidth(win) {
+    const card = cardFor(win);
+    const head = card && (card.querySelector('.window-head') || card);
+    if (!head) return 0;
+    const hr = head.getBoundingClientRect();
+    const left = Math.max(hr.left, 0);
+    const right = Math.min(hr.right, window.innerWidth);
+    if (right <= left) return 0;
+    const z = zOf(win);
+    const higher = openWindowEls().filter((other) => other !== win && zOf(other) > z)
+      .map((other) => cardFor(other).getBoundingClientRect());
+    let best = 0;
+    [0.25, 0.5, 0.75].forEach((fy) => {
+      const y = hr.top + hr.height * fy;
+      const intervals = [];
+      higher.forEach((o) => {
+        if (o.top <= y && o.bottom >= y) {
+          const l = Math.max(left, o.left);
+          const r = Math.min(right, o.right);
+          if (r > l) intervals.push([l, r]);
+        }
+      });
+      intervals.sort((a, b) => a[0] - b[0]);
+      let covered = 0;
+      let curL = -1;
+      let curR = -1;
+      intervals.forEach((pair) => {
+        if (pair[0] > curR) { covered += Math.max(0, curR - curL); curL = pair[0]; curR = pair[1]; }
+        else curR = Math.max(curR, pair[1]);
+      });
+      covered += Math.max(0, curR - curL);
+      best = Math.max(best, right - left - covered);
+    });
+    return best;
+  }
+
+  // Keep the "no window buried" promise after every open or raise: a window
+  // with less than one header control row exposed is minimised (its tray chip
+  // keeps it one click away) rather than left invisible under the stack.
+  function settleReachability(preferredId) {
+    for (let pass = 0; pass < 12; pass++) {
+      const buried = openWindowEls().filter((w) => w.id !== preferredId && isPanel(w) && exposedHeaderWidth(w) < MIN_HEADER_H)
+        .sort((a, b) => ((tracked.get(a.id) || {}).seq || 0) - ((tracked.get(b.id) || {}).seq || 0));
+      if (!buried.length) return;
+      minimize(buried[0]);
+    }
+  }
+
+  function raiseWindow(win) {
+    if (!win) return;
+    bumpZ(win);
+    const id = win.id;
+    if (win.getAttribute('aria-modal') === 'true' && window.GaidridModals) {
+      window.GaidridModals.raise(id);
+      window.GaidridModals.focusInitial(id, true);
+    } else {
+      const target = win.querySelector('button, a[href], input, [tabindex]:not([tabindex="-1"])');
+      if (target) target.focus();
+    }
+    addChip(win);
+    settleReachability(id);
+  }
+
+  function closeWindow(win, keepChip) {
     if (!win) return;
     if (win.id === 'appsDrawer') {
       const b = document.getElementById('closeDrawerBtn');
@@ -205,12 +323,15 @@
     }
     const card = cardFor(win);
     if (card) positions.delete(card);
+    if (!keepChip) untrack(win.id, true);
   }
 
   function minimize(win) {
     if (!win) return;
+    const entry = track(win);
+    entry.minimized = true;
     addChip(win);
-    closeWindow(win);
+    closeWindow(win, true);
   }
 
   function draggable(el, handle) {
@@ -411,8 +532,7 @@
       sheetDrag(grabber, header, win, card);
     }
     card.addEventListener('pointerdown', () => {
-      zTop += 1;
-      win.style.zIndex = String(zTop);
+      bumpZ(win);
       if (window.GaidridModals && window.GaidridModals.raise) window.GaidridModals.raise(win.id);
     }, true);
   }
@@ -454,20 +574,41 @@
   document.querySelectorAll('[role="dialog"]').forEach(wire);
   const drawer = document.getElementById('appsDrawer');
   if (drawer) wire(drawer);
+  ['closeDrawerBtn', 'weatherCloseBtn'].forEach((id) => {
+    const b = document.getElementById(id);
+    if (b) b.addEventListener('click', () => {
+      const target = id === 'closeDrawerBtn' ? 'appsDrawer' : 'weatherPanel';
+      const entry = tracked.get(target);
+      if (entry && !entry.minimized) untrack(target, true);
+    });
+  });
+  const weatherEl = document.getElementById('weatherPanel');
+  if (typeof MutationObserver !== 'undefined' && (drawer || weatherEl)) {
+    const dropClosedChips = () => {
+      if (drawer && drawer.inert) untrack('appsDrawer');
+      if (weatherEl && weatherEl.hidden) untrack('weatherPanel');
+    };
+    const observer = new MutationObserver(dropClosedChips);
+    if (drawer) observer.observe(drawer, { attributes: true, attributeFilter: ['inert', 'aria-hidden'] });
+    if (weatherEl) observer.observe(weatherEl, { attributes: true, attributeFilter: ['hidden', 'class'] });
+  }
 
   document.addEventListener('gaidrid:window-close', (e) => {
     const id = e && e.detail && e.detail.id;
     const win = id && document.getElementById(id);
     const card = win && cardFor(win);
     if (card) positions.delete(card);
+    const entry = tracked.get(id);
+    if (entry && !entry.minimized) untrack(id, true);
   });
 
   document.addEventListener('gaidrid:window-open', (e) => {
     const id = e && e.detail && e.detail.id;
     const win = id && document.getElementById(id);
     if (!win) return;
-    removeChip(id);
     wire(win);
+    const entry = isPanel(win) ? track(win) : null;
+    if (entry) entry.minimized = false;
     const card = cardFor(win);
     if (card) {
       if (NO_MINIMIZE.has(id)) {
@@ -483,16 +624,25 @@
           positions.set(card, clamped);
           card.style.translate = clamped.x + 'px ' + clamped.y + 'px';
         } else {
-          const c = cascadeOffsetFor(card);
+          let c = cascadeOffsetFor(card);
+          let guard = 0;
+          while (!c && guard++ < CASCADE_SLOTS) {
+            const oldest = oldestOpenWindow(id);
+            if (!oldest) break;
+            minimize(oldest);
+            c = cascadeOffsetFor(card);
+          }
+          if (!c) c = { x: 0, y: 0 };
           positions.set(card, { x: c.x, y: c.y });
           card.style.translate = c.x + 'px ' + c.y + 'px';
         }
       }
     }
-    zTop += 1;
-    win.style.zIndex = String(zTop);
+    bumpZ(win);
     stackOneAtATime(win);
-    if (isMobile() && isPanel(win) && window.GaidridModals && window.GaidridModals.focusInitial) {
+    if (entry) addChip(win);
+    settleReachability(id);
+    if (isPanel(win) && window.GaidridModals && window.GaidridModals.focusInitial) {
       window.GaidridModals.focusInitial(id, true);
     }
   });
@@ -510,6 +660,7 @@
         panels.slice(1).forEach(minimize);
       }
       reclampOpenWindows();
+      settleReachability(null);
     }, 50);
   };
   window.addEventListener('resize', onViewportChange);
@@ -529,7 +680,7 @@
 
   globalThis.GaidridWindows = Object.freeze({
     minimize: (id) => minimize(document.getElementById(id)),
-    recenter: (id) => recenter(document.getElementById(id)),
+    recentre: (id) => recenter(document.getElementById(id)),
     close: (id) => closeWindow(document.getElementById(id))
   });
 })();

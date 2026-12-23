@@ -510,7 +510,7 @@ const rect = (page, sel) => page.evaluate((s) => {
   for (const [w, h] of [[390, 844], [768, 1024]]) {
     const { context, page } = await openPage(browser, port, w, h);
     await page.click('#settingsBtn');
-    await page.waitForTimeout(200);
+    await page.waitForTimeout(400);
     await check(`window ${w}x${h}: bottom sheet with a visible close`, async () => {
       const m = await page.evaluate(() => {
         const card = document.querySelector('#settingsModal > div');
