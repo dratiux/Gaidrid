@@ -145,6 +145,36 @@ const check = (name, ok, detail) => {
     check('the divider sits between the search field and the mic',
       searchDivider.div[0] >= searchDivider.inputRight - 1 && searchDivider.div[1] <= searchDivider.micLeft + 1,
       JSON.stringify(searchDivider));
+
+    const markBox = () => page.evaluate(() => {
+      const el = document.getElementById('bgWatermark');
+      const r = el.getBoundingClientRect();
+      return { left: Math.round(r.left * 100) / 100, top: Math.round(r.top * 100) / 100,
+        width: Math.round(r.width * 100) / 100, height: Math.round(r.height * 100) / 100,
+        transform: getComputedStyle(el).transform };
+    });
+    await page.evaluate(() => { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); document.getElementById('searchInput').value = ''; });
+    await page.waitForTimeout(280);
+    const markRest = await markBox();
+    await page.hover('.nt-search-shell');
+    await page.waitForTimeout(280);
+    const markHover = await markBox();
+    await page.focus('#searchInput');
+    await page.waitForTimeout(280);
+    const markFocus = await markBox();
+    await page.evaluate(() => {
+      const input = document.getElementById('searchInput');
+      input.value = 'gaidrid';
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'g', bubbles: true }));
+    });
+    await page.waitForTimeout(280);
+    const markTyping = await markBox();
+    check('the background mark does not move on focus',
+      JSON.stringify(markRest) === JSON.stringify(markHover)
+        && JSON.stringify(markRest) === JSON.stringify(markFocus)
+        && JSON.stringify(markRest) === JSON.stringify(markTyping),
+      JSON.stringify({ rest: markRest, hover: markHover, focus: markFocus, typing: markTyping }));
+    await page.fill('#searchInput', '');
     check('About control names Gaidrid', await page.evaluate(() => {
       const b = document.getElementById('infoBtn');
       return (b.getAttribute('title') || '').includes('Gaidrid') && (b.getAttribute('aria-label') || '').includes('Gaidrid');

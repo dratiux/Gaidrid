@@ -1544,10 +1544,7 @@ html[data-wmoff] #ofField {
   transition: opacity var(--of-duration) var(--nt-ease),
               transform var(--of-duration) var(--nt-ease);
 }
-body:has(#searchForm:focus-within) #bgWatermark {
-  --of-mark-dim: 0.72;
-  transform: scale(0.99);
-}
+/* Focus keeps the mark still: the search shell's 1px accent ring is the cue. */
 
 /* Stage: time at the top edge, everything functional at the lower edge. */
 #ofStage {
@@ -1872,9 +1869,6 @@ header button,
   #ofField,
   #bgWatermark {
     transition: none;
-  }
-  body:has(#searchForm:focus-within) #bgWatermark {
-    transform: none;
   }
 }
 
