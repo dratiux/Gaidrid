@@ -620,6 +620,15 @@ const rect = (page, sel) => page.evaluate((s) => {
       assert.ok(out.every((x) => x.close[0] >= 44 && x.close[1] >= 44), 'close target ' + JSON.stringify(out));
       assert.ok(out.every((x) => x.buttons.every((b) => b.w >= 44 && b.h >= 44)), 'icon controls ' + JSON.stringify(out));
       assert.ok(out.every((x) => !x.focusMin && !x.focusGrabber), 'initial focus ' + JSON.stringify(out));
+      assert.ok(out.every((x) => x.tray !== 'flex'), 'no tray over a sheet ' + JSON.stringify(out));
+      await page.evaluate(() => { window.GaidridModals.open('settingsModal'); window.GaidridModals.open('tasksModal'); });
+      await page.waitForTimeout(120);
+      const twoSheetTray = await page.evaluate(() => {
+        const t = document.getElementById('windowTray');
+        return { display: t ? getComputedStyle(t).display : 'absent', open: ['settingsModal', 'tasksModal'].filter((id) => !document.getElementById(id).inert) };
+      });
+      assert.notStrictEqual(twoSheetTray.display, 'flex', 'tray appeared with two sheets ' + JSON.stringify(twoSheetTray));
+      await page.evaluate(() => { let n = 0; while (window.GaidridModals.depth() && n++ < 10) window.GaidridModals.closeTop(); });
     });
     await check(`touch ${w}x${h}: context rows and drawer overflow buttons are 44px`, async () => {
       const m = await page.evaluate(async () => {

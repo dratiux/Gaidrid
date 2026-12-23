@@ -4856,6 +4856,63 @@ function closeCardMenus() {
     const b = d.windowActionId && document.getElementById(d.windowActionId);
     if (b) b.click();
   });
+  reg('topsite:open', (d) => { if (d.url) window.location.href = d.url; });
+  reg('topsite:new-tab', (d) => { if (d.url) window.open(d.url, '_blank', 'noopener'); });
+  reg('topsite:copy-link', (d) => copy(d.url));
+  reg('topsite:add-shortcut', (d) => openAddAppModal({ title: d.title || '', url: d.url || '' }));
+  reg('workspace:restore', (d) => {
+    const card = [...document.querySelectorAll('#wsList [data-ws-name]')].find((c) => c.getAttribute('data-ws-name') === d.name);
+    if (card) card.click();
+  });
+  reg('workspace:rename', (d) => {
+    const b = [...document.querySelectorAll('#wsList [data-wstile]')].find((x) => x.getAttribute('data-wstile') === d.name + ':rename');
+    if (b) b.click();
+  });
+  reg('workspace:save-current', (d) => {
+    const ws = findWsByName(d.name);
+    if (!ws) return;
+    const apply = (captured) => {
+      const tabs = (captured || []).filter((tb) => tb && validTabUrl(tb.url))
+        .map((tb) => ({ title: String(tb.title || ''), url: String(tb.url) }));
+      if (!tabs.length) { if (typeof wsNotify === 'function') wsNotify(t('ws_saved_empty')); return; }
+      state.workspaces = sanitizeWorkspaceList(wsList()).map((w) => (w.name === d.name
+        ? sanitizeWorkspace({ id: w.id, name: w.name, tabs: tabs, savedAt: Date.now() }) : w)).filter(Boolean);
+      renderWorkspaces();
+      save();
+      if (typeof wsNotify === 'function') wsNotify(t('ws_saved').replace('{name}', d.name));
+    };
+    try {
+      if (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.query) {
+        chrome.tabs.query({}, (tabs) => { void (chrome.runtime && chrome.runtime.lastError); apply(tabs || []); });
+        return;
+      }
+    } catch (e) {}
+    apply(window.__gaidridPendingTabs || []);
+  });
+  reg('workspace:copy-links', (d) => {
+    const ws = findWsByName(d.name);
+    if (ws) copy((ws.tabs || []).map((tb) => tb.url).filter(Boolean).join('\n'));
+  });
+  reg('workspace:delete', (d) => {
+    const ws = findWsByName(d.name);
+    if (!ws) return;
+    openConfirmModal(t('ws_del_confirm').replace('{name}', ws.name), t('delete'), () => {
+      state.workspaces = sanitizeWorkspaceList(wsList()).filter((w) => w.name !== d.name);
+      renderWorkspaces();
+      save();
+    });
+  });
+  reg('dashboard:open', (d) => {
+    const b = document.querySelector('#dashboardRows [data-dash-tool="' + String(d.tool || '').replace(/["\\]/g, '') + '"]');
+    if (b) b.click();
+  });
+  reg('weather:open', () => { const b = document.getElementById('weatherWidget'); if (b) b.click(); });
+  reg('weather:refresh', () => { const b = document.getElementById('weatherRefreshBtn'); if (b) b.click(); });
+  reg('weather:hide', () => {
+    state.showWeather = false;
+    if (typeof syncSettingsUI === 'function') syncSettingsUI();
+    save();
+  });
   const insertText = (text, plain) => {
     const value = String(text || '');
     if (!value) return;

@@ -61,6 +61,43 @@ function contextShortcutItems() {
   ];
 }
 
+function contextWeatherItems() {
+  return [
+    ctxCommand('weather:open', ctxText('ctx_open_weather', 'Open weather'), 'fa-solid fa-cloud-sun'),
+    ctxCommand('weather:refresh', ctxText('ctx_refresh_weather', 'Refresh'), 'fa-solid fa-rotate'),
+    ctxCommand('weather:hide', ctxText('ctx_hide_weather', 'Hide weather'), 'fa-solid fa-eye-slash')
+  ];
+}
+
+function contextTopSiteItems(facts) {
+  return [
+    ctxCommand('topsite:open', ctxText('ctx_open', 'Open'), 'fa-solid fa-arrow-up-right-from-square'),
+    ctxCommand('topsite:new-tab', ctxText('ctx_open_new_tab', 'Open in new tab'), 'fa-solid fa-window-restore'),
+    ctxCommand('topsite:copy-link', ctxText('ctx_copy_link', 'Copy link'), 'fa-solid fa-link'),
+    ctxCommand('topsite:add-shortcut', ctxText('ctx_add_shortcut', 'Add as shortcut'), 'fa-solid fa-plus')
+  ];
+}
+
+function contextWorkspaceItems() {
+  return [
+    ctxCommand('workspace:restore', ctxText('ws_restore', 'Restore tabs'), 'fa-solid fa-folder-open'),
+    ctxCommand('workspace:rename', ctxText('ws_rename', 'Rename'), 'fa-solid fa-pen'),
+    ctxCommand('workspace:save-current', ctxText('ctx_save_into_workspace', 'Save current tabs into this workspace'), 'fa-solid fa-floppy-disk'),
+    ctxCommand('workspace:copy-links', ctxText('ctx_copy_all_links', 'Copy all links'), 'fa-solid fa-link'),
+    ctxSeparator(),
+    ctxCommand('workspace:delete', ctxText('delete', 'Delete'), 'fa-solid fa-trash', {
+      danger: true, confirm: ctxText('ctx_delete_workspace_confirm', 'Delete this workspace?')
+    })
+  ];
+}
+
+function contextDashboardItems(facts) {
+  return [
+    ctxCommand('dashboard:open', ctxText('ctx_open', 'Open'), 'fa-solid fa-arrow-up-right-from-square'),
+    ctxSeparator()
+  ].concat(contextPageItems(facts));
+}
+
 function contextWindowItems(facts) {
   const items = [
     ctxCommand('window:minimize', ctxText('ctx_minimize', 'Minimise'), 'fa-solid fa-minus'),
@@ -77,11 +114,17 @@ function contextWindowItems(facts) {
 function contextTextItems(facts) {
   const hasClipboard = !!(facts.clipboardText && String(facts.clipboardText).length);
   const hasSelection = !!(facts.selectedText && String(facts.selectedText).length);
+  const pasteLabel = facts.clipboardBlocked
+    ? ctxText('ctx_paste_blocked', 'Paste (clipboard permission needed)')
+    : ctxText('ctx_paste', 'Paste');
+  const plainLabel = facts.clipboardBlocked
+    ? ctxText('ctx_paste_plain_blocked', 'Paste as plain text (clipboard permission needed)')
+    : ctxText('ctx_paste_plain', 'Paste as plain text');
   return [
     ctxCommand('text:cut', ctxText('ctx_cut', 'Cut'), 'fa-solid fa-scissors', { disabled: !hasSelection }),
     ctxCommand('text:copy', ctxText('ctx_copy', 'Copy'), 'fa-solid fa-copy', { disabled: !hasSelection }),
-    ctxCommand('text:paste', ctxText('ctx_paste', 'Paste'), 'fa-solid fa-paste', { disabled: !hasClipboard }),
-    ctxCommand('text:paste-plain', ctxText('ctx_paste_plain', 'Paste as plain text'), 'fa-solid fa-align-left', { disabled: !hasClipboard }),
+    ctxCommand('text:paste', pasteLabel, 'fa-solid fa-paste', { disabled: !hasClipboard }),
+    ctxCommand('text:paste-plain', plainLabel, 'fa-solid fa-align-left', { disabled: !hasClipboard }),
     ctxSeparator(),
     ctxCommand('text:select-all', ctxText('ctx_select_all', 'Select all'), 'fa-solid fa-arrow-pointer'),
     ctxCommand('text:search-selection', ctxText('ctx_search_selection', 'Search selection'), 'fa-solid fa-magnifying-glass', { disabled: !hasSelection })
@@ -122,10 +165,15 @@ const CONTEXT_BUILDERS = {
   text: contextTextItems,
   task: contextTaskItems,
   news: contextNewsItems,
-  tab: contextTabItems
+  tab: contextTabItems,
+  topsite: contextTopSiteItems,
+  workspace: contextWorkspaceItems,
+  dashboard: contextDashboardItems,
+  weather: contextWeatherItems
 };
 
 // kind: 'page' | 'shortcut' | 'window' | 'text' | 'task' | 'news' | 'tab'
+//       | 'topsite' | 'workspace' | 'dashboard' | 'weather'
 // data: the small facts each context measured (never DOM nodes).
 function contextMenuItems(kind, data) {
   const build = CONTEXT_BUILDERS[kind];
@@ -361,14 +409,6 @@ function contextMenuItems(kind, data) {
   window.addEventListener('scroll', () => { if (el) close(false); }, true);
   window.addEventListener('resize', () => { if (el) close(false); });
 
-  function isNativeTarget(target) {
-    if (!target || !target.closest) return true;
-    if (target.closest('a[href], img, video, audio, canvas, iframe')) return true;
-    const draggable = target.closest('[draggable="true"]');
-    if (draggable && !draggable.closest('#appsGrid [data-index]')) return true;
-    return false;
-  }
-
   function topPanelWindow() {
     const list = Array.from(document.querySelectorAll('[role="dialog"][aria-modal="true"], #appsDrawer, #weatherPanel'))
       .filter((w) => !w.hasAttribute('inert') && !w.hasAttribute('aria-hidden') && !w.hidden
@@ -393,36 +433,41 @@ function contextMenuItems(kind, data) {
     return node.closest('[role="dialog"][aria-modal="true"], #appsDrawer, #weatherPanel');
   }
 
-  let clipboardPermissionAsked = false;
-  function ensureClipboardPermission() {
-    return new Promise((resolve) => {
-      try {
-        if (typeof chrome === 'undefined' || !chrome.permissions || !chrome.permissions.contains) return resolve();
-        const wanted = { permissions: ['clipboardRead', 'clipboardWrite'] };
-        chrome.permissions.contains(wanted, (granted) => {
-          if (granted) return resolve();
-          if (clipboardPermissionAsked || !chrome.permissions.request) return resolve();
-          clipboardPermissionAsked = true;
+  // Permission requests are only valid during the user gesture, so this is
+  // called synchronously from the contextmenu/menu-key handler. The returned
+  // promise lets the clipboard read wait for the decision without moving the
+  // request itself into a later task.
+  let clipboardRequestDone = false;
+  function requestClipboardPermission() {
+    if (clipboardRequestDone) return Promise.resolve();
+    clipboardRequestDone = true;
+    try {
+      if (typeof chrome !== 'undefined' && chrome.permissions && chrome.permissions.request) {
+        return new Promise((resolve) => {
           let settled = false;
           const done = () => { if (!settled) { settled = true; resolve(); } };
-          setTimeout(done, 300);
-          try { chrome.permissions.request(wanted, done); } catch (e) { done(); }
+          setTimeout(done, 1000);
+          chrome.permissions.request({ permissions: ['clipboardRead', 'clipboardWrite'] }, () => {
+            void (chrome.runtime && chrome.runtime.lastError);
+            done();
+          });
         });
-      } catch (e) { resolve(); }
-    });
+      }
+    } catch (e) {}
+    return Promise.resolve();
   }
 
-  function readClipboardText() {
-    return ensureClipboardPermission().then(() => {
-      try {
-        if (navigator.clipboard && navigator.clipboard.readText) {
-          return Promise.race([
-            navigator.clipboard.readText().catch(() => ''),
-            new Promise((resolve) => setTimeout(() => resolve(''), 400))
-          ]);
-        }
-      } catch (e) {}
-      return '';
+  function readClipboardText(ready) {
+    return (ready || Promise.resolve()).then(() => {
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        return Promise.race([
+          navigator.clipboard.readText()
+            .then((text) => ({ text: String(text || ''), blocked: false }))
+            .catch((err) => ({ text: '', blocked: !!(err && err.name === 'NotAllowedError') })),
+          new Promise((resolve) => setTimeout(() => resolve({ text: '', blocked: false }), 400))
+        ]);
+      }
+      return { text: '', blocked: false };
     });
   }
 
@@ -465,17 +510,18 @@ function contextMenuItems(kind, data) {
     return null;
   }
 
-  function pageContext() {
+  function pageFacts() {
     const top = topPanelWindow();
     return {
-      kind: 'page',
-      data: {
-        hasWindow: !!top,
-        windowId: top ? top.id : '',
-        windowName: top ? windowTitle(top) : '',
-        themeActive: document.documentElement.classList.contains('dark') ? 'dark' : 'light'
-      }
+      hasWindow: !!top,
+      windowId: top ? top.id : '',
+      windowName: top ? windowTitle(top) : '',
+      themeActive: document.documentElement.classList.contains('dark') ? 'dark' : 'light'
     };
+  }
+
+  function pageContext() {
+    return { kind: 'page', data: pageFacts() };
   }
 
   function contextAt(target) {
@@ -484,6 +530,21 @@ function contextMenuItems(kind, data) {
     if (text) return text;
     const row = rowContext(target);
     if (row) return row;
+    const topSite = target.closest('#topSitesGrid a');
+    if (topSite) {
+      return {
+        kind: 'topsite',
+        data: {
+          url: topSite.getAttribute('href') || '',
+          title: ((topSite.querySelector('.marq') || {}).textContent || topSite.textContent || '').trim()
+        }
+      };
+    }
+    const workspace = target.closest('#wsList [data-ws-name]');
+    if (workspace) return { kind: 'workspace', data: { name: workspace.getAttribute('data-ws-name') || '' } };
+    const dashboard = target.closest('#dashboardRows [data-dash-tool]');
+    if (dashboard) return { kind: 'dashboard', data: Object.assign({ tool: dashboard.getAttribute('data-dash-tool') || '' }, pageFacts()) };
+    if (target.closest('#weatherWidget')) return { kind: 'weather', data: {} };
     const head = target.closest('.window-head');
     if (head) {
       const win = windowFor(head);
@@ -491,17 +552,16 @@ function contextMenuItems(kind, data) {
     }
     const win = windowFor(target);
     if (win) return windowContext(win, false);
-    if (isNativeTarget(target)) return null;
-    if (target.closest('input, select, option, [role="slider"], [role="switch"]')) return null;
-    if (target.closest('button, [role="button"], [role="tab"], [role="menuitem"], .nt-chip, .nt-segment, [data-league], [data-newsfilter], [data-tasktoggle], [data-taskdel]')) return null;
+    // Nothing more specific matched: the nearest container owns the menu.
     return pageContext();
   }
 
-  function openAt(target, x, y, keyboard, knownContext) {
+  function openAt(target, x, y, keyboard, knownContext, clipboardReady) {
     const ctx = knownContext || contextAt(target);
     if (!ctx) return false;
-    const finish = (clipboardText) => {
-      const data = Object.assign({}, ctx.data, { clipboardText: clipboardText || '' });
+    const finish = (clipboard) => {
+      const clip = clipboard || { text: '', blocked: false };
+      const data = Object.assign({}, ctx.data, { clipboardText: clip.text, clipboardBlocked: clip.blocked });
       const items = contextMenuItems(ctx.kind, data);
       if (!items.length) return false;
       let ax = x;
@@ -522,11 +582,16 @@ function contextMenuItems(kind, data) {
       }
       return open({ items: items, x: ax, y: ay, anchor: anchor, data: data });
     };
-    if (ctx.kind === 'page' || ctx.kind === 'text') return readClipboardText().then(finish);
-    return Promise.resolve(finish(''));
+    if (ctx.kind === 'page' || ctx.kind === 'text') return readClipboardText(clipboardReady).then(finish);
+    return Promise.resolve(finish({ text: '', blocked: false }));
   }
 
   document.addEventListener('contextmenu', (e) => {
+    // Escape hatch for development: Shift+right-click keeps the browser menu.
+    if (e.shiftKey) {
+      if (el) close(false);
+      return;
+    }
     const ctx = contextAt(e.target);
     if (!ctx) {
       if (el) close(false);
@@ -535,7 +600,8 @@ function contextMenuItems(kind, data) {
     e.preventDefault();
     if (el && current && current.anchor === e.target) { close(false); return; }
     if (el) close(false);
-    openAt(e.target, e.clientX, e.clientY, false, ctx);
+    const clipboardReady = (ctx.kind === 'page' || ctx.kind === 'text') ? requestClipboardPermission() : null;
+    openAt(e.target, e.clientX, e.clientY, false, ctx, clipboardReady);
   });
 
   document.addEventListener('keydown', (e) => {
@@ -547,7 +613,8 @@ function contextMenuItems(kind, data) {
     if (!ctx) return;
     e.preventDefault();
     if (el) close(false);
-    openAt(target, 0, 0, true, ctx);
+    const clipboardReady = (ctx.kind === 'page' || ctx.kind === 'text') ? requestClipboardPermission() : null;
+    openAt(target, 0, 0, true, ctx, clipboardReady);
   });
 
   globalThis.GaidridContextMenu = Object.freeze({

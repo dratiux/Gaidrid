@@ -84,6 +84,35 @@ test('page: the theme item names the active theme', () => {
   assert.notStrictEqual(light.label, dark.label);
 });
 
+test('topsite: open, new tab, copy and add-as-shortcut', () => {
+  assert.deepStrictEqual(ids(contextMenuItems('topsite', {})),
+    ['topsite:open', 'topsite:new-tab', 'topsite:copy-link', 'topsite:add-shortcut']);
+});
+
+test('workspace: restore, rename, save, copy links, then a danger delete', () => {
+  const items = contextMenuItems('workspace', {});
+  assert.deepStrictEqual(ids(items),
+    ['workspace:restore', 'workspace:rename', 'workspace:save-current', 'workspace:copy-links', 'workspace:delete']);
+  assert.strictEqual(items[items.length - 1].danger, true);
+});
+
+test('dashboard: Open first, then the page items', () => {
+  const items = contextMenuItems('dashboard', {});
+  assert.strictEqual(items[0].id, 'dashboard:open');
+  assert.ok(ids(items).includes('page:settings'));
+});
+
+test('weather: open, refresh, hide', () => {
+  assert.deepStrictEqual(ids(contextMenuItems('weather', {})), ['weather:open', 'weather:refresh', 'weather:hide']);
+});
+
+test('text: a blocked clipboard explains the paste state', () => {
+  const items = contextMenuItems('text', { clipboardBlocked: true });
+  const paste = items.find((i) => i.id === 'text:paste');
+  assert.match(paste.label, /permission/i);
+  assert.strictEqual(paste.disabled, true);
+});
+
 test('task: toggle, edit, then a confirmed danger delete', () => {
   const items = contextMenuItems('task', {});
   assert.deepStrictEqual(ids(items), ['task:toggle', 'task:edit', 'task:delete']);

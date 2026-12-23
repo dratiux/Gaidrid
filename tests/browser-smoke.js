@@ -1186,19 +1186,25 @@ const check = (name, ok, detail) => {
       ta.value = 'hello world';
       ta.setSelectionRange(0, 5);
       chrome.permissions.contains = (o, cb) => cb(true);
+      window.__clipReq = 0;
+      chrome.permissions.request = (o, cb) => { window.__clipReq += 1; cb(true); };
       const original = navigator.clipboard;
       Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { readText: async () => '', writeText: async () => {} } });
       const byId = (id) => document.querySelector('[data-ctx-id="' + id + '"]');
       const readMenu = async () => {
+        const before = window.__clipReq;
         ta.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
+        const requestedInGesture = window.__clipReq > before;
         await new Promise((r) => setTimeout(r, 120));
         const m = document.getElementById('contextMenu');
         const out = {
+          requestedInGesture,
           items: m ? [...m.querySelectorAll('.ctx-item')].map((b) => b.dataset.ctxId) : [],
           pasteDisabled: !!(byId('text:paste') || {}).disabled,
           plainDisabled: !!(byId('text:paste-plain') || {}).disabled,
           copyDisabled: !!(byId('text:copy') || {}).disabled,
-          searchDisabled: !!(byId('text:search-selection') || {}).disabled
+          searchDisabled: !!(byId('text:search-selection') || {}).disabled,
+          pasteLabel: (byId('text:paste') || {}).textContent || ''
         };
         if (window.GaidridContextMenu) window.GaidridContextMenu.close(false);
         return out;
@@ -1214,17 +1220,21 @@ const check = (name, ok, detail) => {
       if (plain) plain.click();
       await new Promise((r) => setTimeout(r, 30));
       const pasted = ta.value.includes('clipboard words');
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { readText: async () => { const err = new Error('blocked'); err.name = 'NotAllowedError'; throw err; }, writeText: async () => {} } });
+      const blocked = await readMenu();
       Object.defineProperty(navigator, 'clipboard', { configurable: true, value: original });
       window.GaidridModals.close('notesModal');
-      return { empty, filled, pasted };
+      return { empty, filled, pasted, blocked };
     });
     check('context: text inputs get the text menu, with paste gated by the clipboard',
       ['text:cut', 'text:copy', 'text:paste', 'text:paste-plain', 'text:select-all', 'text:search-selection']
         .every((id) => textMenu.filled.items.includes(id))
+        && textMenu.empty.requestedInGesture
         && textMenu.empty.pasteDisabled && textMenu.empty.plainDisabled
         && !textMenu.filled.pasteDisabled && !textMenu.filled.plainDisabled
         && !textMenu.filled.copyDisabled && !textMenu.filled.searchDisabled
-        && textMenu.pasted,
+        && textMenu.pasted
+        && textMenu.blocked.pasteDisabled && /permission/i.test(textMenu.blocked.pasteLabel),
       JSON.stringify(textMenu));
     await closeAllWindows();
 
@@ -1318,6 +1328,47 @@ const check = (name, ok, detail) => {
         && ['window:minimize', 'window:recentre', 'window:close'].every((id) => windowBody.tasks.items.includes(id) && windowBody.sports.items.includes(id))
         && /Clear completed/.test(windowBody.tasks.action) && /Refresh scores/.test(windowBody.sports.action),
       JSON.stringify(windowBody));
+
+    const namedContexts = await page.evaluate(async () => {
+      chrome.permissions.contains = (o, cb) => cb(true);
+      const read = async (target) => {
+        const ev = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 60, clientY: 60 });
+        target.dispatchEvent(ev);
+        await new Promise((r) => setTimeout(r, 160));
+        const m = document.getElementById('contextMenu');
+        const out = { prevented: ev.defaultPrevented, items: m ? [...m.querySelectorAll('.ctx-item')].map((b) => b.dataset.ctxId) : [] };
+        if (window.GaidridContextMenu) window.GaidridContextMenu.close(false);
+        return out;
+      };
+      state.showTopSites = true;
+      document.getElementById('topSitesWrap').classList.remove('hidden');
+      document.getElementById('topSitesGrid').innerHTML = '<a href="https://example.test" class="group relative flex flex-col items-center gap-1.5 w-16 py-2 rounded-xl"><span class="marq block w-full">Example</span></a>';
+      await new Promise((r) => setTimeout(r, 20));
+      const top = await read(document.querySelector('#topSitesGrid a'));
+      state.showWorkspaces = true;
+      document.getElementById('wsList').innerHTML = '<div data-ws-name="Work" role="button" tabindex="0" class="group flex items-center gap-2 px-3 py-2 rounded-xl">Work</div>';
+      const workspace = await read(document.querySelector('#wsList [data-ws-name]'));
+      state.showDashboard = true;
+      document.getElementById('dashboardRows').innerHTML = '<button type="button" data-dash-tool="tasks" class="px-3 py-2">Tasks</button>';
+      const dashboard = await read(document.querySelector('#dashboardRows [data-dash-tool]'));
+      const weather = await read(document.getElementById('weatherWidget'));
+      return { top, workspace, dashboard, weather };
+    });
+    check('context: top-site, workspace, dashboard and weather pill each open their own menu',
+      namedContexts.top.prevented && namedContexts.workspace.prevented
+        && namedContexts.dashboard.prevented && namedContexts.weather.prevented
+        && ['topsite:open', 'topsite:new-tab', 'topsite:copy-link', 'topsite:add-shortcut'].every((id) => namedContexts.top.items.includes(id))
+        && ['workspace:restore', 'workspace:rename', 'workspace:save-current', 'workspace:copy-links', 'workspace:delete'].every((id) => namedContexts.workspace.items.includes(id))
+        && namedContexts.dashboard.items[0] === 'dashboard:open' && namedContexts.dashboard.items.includes('page:settings')
+        && ['weather:open', 'weather:refresh', 'weather:hide'].every((id) => namedContexts.weather.items.includes(id)),
+      JSON.stringify(namedContexts));
+
+    check('context: Shift+right-click keeps the native menu', await page.evaluate(() => {
+      if (window.GaidridContextMenu) window.GaidridContextMenu.close(false);
+      const ev = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, shiftKey: true, clientX: 20, clientY: 20 });
+      const notCancelled = document.body.dispatchEvent(ev);
+      return notCancelled && !ev.defaultPrevented && !document.getElementById('contextMenu');
+    }));
     await page.evaluate(() => { if (window.GaidridContextMenu) window.GaidridContextMenu.close(false); });
     for (const edge of ['right', 'bottom', 'left']) {
       const measured = await page.evaluate(async (which) => {
