@@ -3,8 +3,8 @@
 // The item builders below are pure: they take the context kind plus the data
 // the caller measured and return a plain item tree. The DOM component at the
 // bottom owns rendering, positioning (including RTL), keyboard handling and
-// dismissal. Native browser menus are never intercepted on editable text,
-// links, images or while a text selection exists.
+// dismissal. Links, images and browser-draggable content keep the native
+// browser menu; editable text and text selections get the text menu.
 
 function ctxText(key, fallback) {
   try {
@@ -25,11 +25,13 @@ function ctxSeparator() { return { type: 'separator' }; }
 function ctxGroup(label, items) { return { type: 'group', label: label, items: items }; }
 
 function contextPageItems(facts) {
+  const themeName = facts.themeActive === 'dark' ? ctxText('theme_dark', 'Dark') : ctxText('theme_light', 'Light');
   const items = [
     ctxCommand('page:add-shortcut', ctxText('ctx_add_shortcut', 'Add shortcut'), 'fa-solid fa-plus'),
     ctxCommand('page:new-note', ctxText('ctx_new_note', 'New note'), 'fa-solid fa-note-sticky'),
     ctxCommand('page:start-focus', ctxText('ctx_start_focus', 'Start focus timer'), 'fa-solid fa-stopwatch'),
-    ctxCommand('page:change-theme', ctxText('ctx_change_theme', 'Change theme'), 'fa-solid fa-circle-half-stroke')
+    ctxCommand('page:change-theme', ctxText('ctx_change_theme', 'Change theme') + ': ' + themeName,
+      facts.themeActive === 'dark' ? 'fa-solid fa-sun' : 'fa-solid fa-moon')
   ];
   if (facts.clipboardText) {
     items.push(ctxCommand('page:paste-search', ctxText('ctx_paste_search', 'Paste and search'), 'fa-solid fa-magnifying-glass'));
@@ -59,11 +61,30 @@ function contextShortcutItems() {
   ];
 }
 
-function contextWindowItems() {
-  return [
+function contextWindowItems(facts) {
+  const items = [
     ctxCommand('window:minimize', ctxText('ctx_minimize', 'Minimise'), 'fa-solid fa-minus'),
     ctxCommand('window:recentre', ctxText('ctx_recentre', 'Recentre'), 'fa-solid fa-crosshairs'),
     ctxCommand('window:close', ctxText('ctx_close_window', 'Close'), 'fa-solid fa-xmark')
+  ];
+  if (facts.extraAction) {
+    items.push(ctxSeparator());
+    items.push(ctxCommand('window:action', facts.extraAction.label, facts.extraAction.icon));
+  }
+  return items;
+}
+
+function contextTextItems(facts) {
+  const hasClipboard = !!(facts.clipboardText && String(facts.clipboardText).length);
+  const hasSelection = !!(facts.selectedText && String(facts.selectedText).length);
+  return [
+    ctxCommand('text:cut', ctxText('ctx_cut', 'Cut'), 'fa-solid fa-scissors', { disabled: !hasSelection }),
+    ctxCommand('text:copy', ctxText('ctx_copy', 'Copy'), 'fa-solid fa-copy', { disabled: !hasSelection }),
+    ctxCommand('text:paste', ctxText('ctx_paste', 'Paste'), 'fa-solid fa-paste', { disabled: !hasClipboard }),
+    ctxCommand('text:paste-plain', ctxText('ctx_paste_plain', 'Paste as plain text'), 'fa-solid fa-align-left', { disabled: !hasClipboard }),
+    ctxSeparator(),
+    ctxCommand('text:select-all', ctxText('ctx_select_all', 'Select all'), 'fa-solid fa-arrow-pointer'),
+    ctxCommand('text:search-selection', ctxText('ctx_search_selection', 'Search selection'), 'fa-solid fa-magnifying-glass', { disabled: !hasSelection })
   ];
 }
 
@@ -98,12 +119,13 @@ const CONTEXT_BUILDERS = {
   page: contextPageItems,
   shortcut: contextShortcutItems,
   window: contextWindowItems,
+  text: contextTextItems,
   task: contextTaskItems,
   news: contextNewsItems,
   tab: contextTabItems
 };
 
-// kind: 'page' | 'shortcut' | 'window' | 'task' | 'news' | 'tab'
+// kind: 'page' | 'shortcut' | 'window' | 'text' | 'task' | 'news' | 'tab'
 // data: the small facts each context measured (never DOM nodes).
 function contextMenuItems(kind, data) {
   const build = CONTEXT_BUILDERS[kind];
@@ -120,6 +142,48 @@ function contextMenuItems(kind, data) {
 
   function isRtl() { return document.documentElement.dir === 'rtl'; }
 
+  const WINDOW_ACTIONS = {
+    tasksModal: { id: 'tasksClearBtn', label: () => ctxText('tasks_clear', 'Clear completed'), icon: 'fa-solid fa-broom' },
+    weatherPanel: { id: 'weatherRefreshBtn', label: () => ctxText('ctx_refresh_weather', 'Refresh weather'), icon: 'fa-solid fa-rotate' },
+    sportsModal: { id: 'sportsRefreshBtn', label: () => ctxText('sports_refresh', 'Refresh scores'), icon: 'fa-solid fa-rotate' },
+    newsModal: { id: 'newsRefreshBtn', label: () => ctxText('news_refresh', 'Refresh feeds'), icon: 'fa-solid fa-rotate' },
+    tabManagerModal: { id: 'tmRefreshBtn', label: () => ctxText('tm_refresh', 'Refresh tabs'), icon: 'fa-solid fa-rotate' }
+  };
+
+  function textInputType(el) {
+    if (!el || el.tagName !== 'INPUT') return false;
+    const type = (el.getAttribute('type') || 'text').toLowerCase();
+    return ['text', 'search', 'url', 'email', 'tel', 'password', 'number'].includes(type);
+  }
+
+  function textHost(target) {
+    if (!target || !target.closest) return null;
+    const el = target.closest('input, textarea, [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]');
+    if (!el) return null;
+    if (el.tagName === 'INPUT' && !textInputType(el)) return null;
+    return el;
+  }
+
+  function selectedTextFor(target) {
+    const host = textHost(target);
+    if (host && (host.tagName === 'INPUT' || host.tagName === 'TEXTAREA')) {
+      const start = typeof host.selectionStart === 'number' ? host.selectionStart : 0;
+      const end = typeof host.selectionEnd === 'number' ? host.selectionEnd : 0;
+      return String(host.value || '').slice(start, end);
+    }
+    try {
+      const sel = window.getSelection && window.getSelection();
+      return sel ? String(sel) : '';
+    } catch (e) { return ''; }
+  }
+
+  function textContext(target) {
+    const host = textHost(target);
+    const selected = selectedTextFor(target);
+    if (!host && !selected.trim().length) return null;
+    return { kind: 'text', data: { selectedText: selected, editableId: host ? host.id : '' } };
+  }
+
   function registerAction(id, fn) {
     if (typeof id === 'string' && typeof fn === 'function') actions.set(id, fn);
   }
@@ -131,7 +195,7 @@ function contextMenuItems(kind, data) {
 
   function perform(item, data) {
     const payload = data || {};
-    close(false);
+    close(true);
     if (item.danger && typeof openConfirmModal === 'function') {
       openConfirmModal(item.confirm || ctxText('delete', 'Delete'), ctxText('delete', 'Delete'), () => run(item, payload));
       return;
@@ -297,18 +361,6 @@ function contextMenuItems(kind, data) {
   window.addEventListener('scroll', () => { if (el) close(false); }, true);
   window.addEventListener('resize', () => { if (el) close(false); });
 
-  function isEditable(target) {
-    if (!target || !target.closest) return false;
-    return !!target.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]');
-  }
-
-  function hasSelection() {
-    try {
-      const s = window.getSelection && window.getSelection();
-      return !!(s && String(s).trim().length);
-    } catch (e) { return false; }
-  }
-
   function isNativeTarget(target) {
     if (!target || !target.closest) return true;
     if (target.closest('a[href], img, video, audio, canvas, iframe')) return true;
@@ -341,29 +393,56 @@ function contextMenuItems(kind, data) {
     return node.closest('[role="dialog"][aria-modal="true"], #appsDrawer, #weatherPanel');
   }
 
-  function readClipboardText() {
-    try {
-      if (navigator.clipboard && navigator.clipboard.readText) {
-        return Promise.race([
-          navigator.clipboard.readText().catch(() => ''),
-          new Promise((resolve) => setTimeout(() => resolve(''), 80))
-        ]);
-      }
-    } catch (e) {}
-    return Promise.resolve('');
+  let clipboardPermissionAsked = false;
+  function ensureClipboardPermission() {
+    return new Promise((resolve) => {
+      try {
+        if (typeof chrome === 'undefined' || !chrome.permissions || !chrome.permissions.contains) return resolve();
+        const wanted = { permissions: ['clipboardRead', 'clipboardWrite'] };
+        chrome.permissions.contains(wanted, (granted) => {
+          if (granted) return resolve();
+          if (clipboardPermissionAsked || !chrome.permissions.request) return resolve();
+          clipboardPermissionAsked = true;
+          let settled = false;
+          const done = () => { if (!settled) { settled = true; resolve(); } };
+          setTimeout(done, 300);
+          try { chrome.permissions.request(wanted, done); } catch (e) { done(); }
+        });
+      } catch (e) { resolve(); }
+    });
   }
 
-  function contextAt(target) {
-    if (!target || !target.closest) return null;
+  function readClipboardText() {
+    return ensureClipboardPermission().then(() => {
+      try {
+        if (navigator.clipboard && navigator.clipboard.readText) {
+          return Promise.race([
+            navigator.clipboard.readText().catch(() => ''),
+            new Promise((resolve) => setTimeout(() => resolve(''), 400))
+          ]);
+        }
+      } catch (e) {}
+      return '';
+    });
+  }
+
+  function windowContext(win, atHeader) {
+    if (!win) return null;
+    if (atHeader) return { kind: 'window', data: { windowId: win.id } };
+    const extra = WINDOW_ACTIONS[win.id];
+    return {
+      kind: 'window',
+      data: {
+        windowId: win.id,
+        windowActionId: extra ? extra.id : '',
+        extraAction: extra ? { label: extra.label(), icon: extra.icon } : null
+      }
+    };
+  }
+
+  function rowContext(target) {
     const shortcut = target.closest('#appsGrid [data-index]');
-    if (shortcut) {
-      return { kind: 'shortcut', data: { appIndex: parseInt(shortcut.getAttribute('data-index'), 10) } };
-    }
-    const head = target.closest('.window-head');
-    if (head) {
-      const win = windowFor(head);
-      if (win) return { kind: 'window', data: { windowId: win.id } };
-    }
+    if (shortcut) return { kind: 'shortcut', data: { appIndex: parseInt(shortcut.getAttribute('data-index'), 10) } };
     const task = target.closest('#tasksList [data-task-row]');
     if (task) return { kind: 'task', data: { taskId: task.getAttribute('data-task-row') } };
     const news = target.closest('#newsList [data-news-idx]');
@@ -383,17 +462,43 @@ function contextMenuItems(kind, data) {
         }
       };
     }
-    if (windowFor(target)) return null;
-    if (target.closest('button, [role="button"], [role="tab"], [role="menuitem"], .nt-chip, .nt-segment, [data-league], [data-newsfilter], [data-tasktoggle], [data-taskdel]')) return null;
-    const win = topPanelWindow();
+    return null;
+  }
+
+  function pageContext() {
+    const top = topPanelWindow();
     return {
       kind: 'page',
-      data: { hasWindow: !!win, windowId: win ? win.id : '', windowName: win ? windowTitle(win) : '' }
+      data: {
+        hasWindow: !!top,
+        windowId: top ? top.id : '',
+        windowName: top ? windowTitle(top) : '',
+        themeActive: document.documentElement.classList.contains('dark') ? 'dark' : 'light'
+      }
     };
   }
 
-  function openAt(target, x, y, keyboard) {
-    const ctx = contextAt(target);
+  function contextAt(target) {
+    if (!target || !target.closest) return null;
+    const text = textContext(target);
+    if (text) return text;
+    const row = rowContext(target);
+    if (row) return row;
+    const head = target.closest('.window-head');
+    if (head) {
+      const win = windowFor(head);
+      if (win) return windowContext(win, true);
+    }
+    const win = windowFor(target);
+    if (win) return windowContext(win, false);
+    if (isNativeTarget(target)) return null;
+    if (target.closest('input, select, option, [role="slider"], [role="switch"]')) return null;
+    if (target.closest('button, [role="button"], [role="tab"], [role="menuitem"], .nt-chip, .nt-segment, [data-league], [data-newsfilter], [data-tasktoggle], [data-taskdel]')) return null;
+    return pageContext();
+  }
+
+  function openAt(target, x, y, keyboard, knownContext) {
+    const ctx = knownContext || contextAt(target);
     if (!ctx) return false;
     const finish = (clipboardText) => {
       const data = Object.assign({}, ctx.data, { clipboardText: clipboardText || '' });
@@ -417,21 +522,20 @@ function contextMenuItems(kind, data) {
       }
       return open({ items: items, x: ax, y: ay, anchor: anchor, data: data });
     };
-    if (ctx.kind === 'page') return readClipboardText().then(finish);
+    if (ctx.kind === 'page' || ctx.kind === 'text') return readClipboardText().then(finish);
     return Promise.resolve(finish(''));
   }
 
   document.addEventListener('contextmenu', (e) => {
-    if (isEditable(e.target) || hasSelection() || isNativeTarget(e.target)) {
+    const ctx = contextAt(e.target);
+    if (!ctx) {
       if (el) close(false);
       return;
     }
-    const ctx = contextAt(e.target);
-    if (!ctx) return;
     e.preventDefault();
     if (el && current && current.anchor === e.target) { close(false); return; }
     if (el) close(false);
-    openAt(e.target, e.clientX, e.clientY, false);
+    openAt(e.target, e.clientX, e.clientY, false, ctx);
   });
 
   document.addEventListener('keydown', (e) => {
@@ -439,11 +543,11 @@ function contextMenuItems(kind, data) {
     if (!isMenuKey) return;
     const target = document.activeElement;
     if (!target) return;
-    if (isEditable(target) || hasSelection() || isNativeTarget(target)) return;
-    if (!contextAt(target)) return;
+    const ctx = contextAt(target);
+    if (!ctx) return;
     e.preventDefault();
     if (el) close(false);
-    openAt(target, 0, 0, true);
+    openAt(target, 0, 0, true, ctx);
   });
 
   globalThis.GaidridContextMenu = Object.freeze({

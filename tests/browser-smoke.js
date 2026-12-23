@@ -60,6 +60,8 @@ const check = (name, ok, detail) => {
     check('service worker loaded', !!id, id);
     const manifestVersion = await sw.evaluate(() => chrome.runtime.getManifest().version);
     check('manifest version available', /^\d+\.\d+\.\d+$/.test(manifestVersion), manifestVersion);
+    const manifestPerms = await sw.evaluate(() => (chrome.runtime.getManifest().optional_permissions || []).concat(chrome.runtime.getManifest().permissions || []));
+    check('clipboard read/write are declared', manifestPerms.includes('clipboardRead') && manifestPerms.includes('clipboardWrite'), manifestPerms.join(','));
     // First-run onboarding covers the workspace; mark it complete in the
     // test profile so the checks exercise the normal new-tab UI.
     await sw.evaluate(() => new Promise((resolve) => chrome.storage.local.set(
@@ -1053,37 +1055,144 @@ const check = (name, ok, detail) => {
     await closeAllWindows();
     await page.evaluate(() => window.GaidridModals.open('notesModal'));
     await page.waitForTimeout(80);
-    check('context: a textarea keeps the native menu', await page.evaluate(() => {
+    const textMenu = await page.evaluate(async () => {
       const ta = document.getElementById('notesArea');
-      const ev = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 });
-      const notCancelled = ta.dispatchEvent(ev);
-      return notCancelled && !ev.defaultPrevented && !document.getElementById('contextMenu');
-    }));
+      ta.focus();
+      ta.value = 'hello world';
+      ta.setSelectionRange(0, 5);
+      chrome.permissions.contains = (o, cb) => cb(true);
+      const original = navigator.clipboard;
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { readText: async () => '', writeText: async () => {} } });
+      const byId = (id) => document.querySelector('[data-ctx-id="' + id + '"]');
+      const readMenu = async () => {
+        ta.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
+        await new Promise((r) => setTimeout(r, 120));
+        const m = document.getElementById('contextMenu');
+        const out = {
+          items: m ? [...m.querySelectorAll('.ctx-item')].map((b) => b.dataset.ctxId) : [],
+          pasteDisabled: !!(byId('text:paste') || {}).disabled,
+          plainDisabled: !!(byId('text:paste-plain') || {}).disabled,
+          copyDisabled: !!(byId('text:copy') || {}).disabled,
+          searchDisabled: !!(byId('text:search-selection') || {}).disabled
+        };
+        if (window.GaidridContextMenu) window.GaidridContextMenu.close(false);
+        return out;
+      };
+      const empty = await readMenu();
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { readText: async () => 'clipboard words', writeText: async () => {} } });
+      const filled = await readMenu();
+      ta.focus();
+      ta.setSelectionRange(ta.value.length, ta.value.length);
+      ta.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
+      await new Promise((r) => setTimeout(r, 120));
+      const plain = byId('text:paste-plain');
+      if (plain) plain.click();
+      await new Promise((r) => setTimeout(r, 30));
+      const pasted = ta.value.includes('clipboard words');
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: original });
+      window.GaidridModals.close('notesModal');
+      return { empty, filled, pasted };
+    });
+    check('context: text inputs get the text menu, with paste gated by the clipboard',
+      ['text:cut', 'text:copy', 'text:paste', 'text:paste-plain', 'text:select-all', 'text:search-selection']
+        .every((id) => textMenu.filled.items.includes(id))
+        && textMenu.empty.pasteDisabled && textMenu.empty.plainDisabled
+        && !textMenu.filled.pasteDisabled && !textMenu.filled.plainDisabled
+        && !textMenu.filled.copyDisabled && !textMenu.filled.searchDisabled
+        && textMenu.pasted,
+      JSON.stringify(textMenu));
     await closeAllWindows();
-    const selectionGuard = await page.evaluate(async () => {
+
+    const selectionMenu = await page.evaluate(async () => {
+      chrome.permissions.contains = (o, cb) => cb(true);
       const prev = document.body.style.userSelect;
       document.body.style.userSelect = 'text';
       const p = document.createElement('p');
-      p.id = '__selectionProbe';
-      p.textContent = 'selected text';
+      p.textContent = 'selected words';
       document.body.appendChild(p);
       const range = document.createRange();
       range.selectNodeContents(p);
       const sel = getSelection();
       sel.removeAllRanges();
       sel.addRange(range);
-      const ev = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 });
-      const notCancelled = document.body.dispatchEvent(ev);
-      await new Promise((r) => setTimeout(r, 30));
-      const out = { text: String(sel).slice(0, 20), nonEmpty: String(sel).trim().length > 0, notCancelled, menu: !!document.getElementById('contextMenu') };
+      p.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
+      await new Promise((r) => setTimeout(r, 140));
+      const m = document.getElementById('contextMenu');
+      const out = {
+        text: String(sel).trim(),
+        items: m ? [...m.querySelectorAll('.ctx-item')].map((b) => b.dataset.ctxId) : [],
+        searchDisabled: !!((m && m.querySelector('[data-ctx-id="text:search-selection"]')) || {}).disabled
+      };
       sel.removeAllRanges();
       p.remove();
       document.body.style.userSelect = prev;
       if (window.GaidridContextMenu) window.GaidridContextMenu.close(false);
       return out;
     });
-    check('context: a non-empty text selection keeps the native menu',
-      selectionGuard.nonEmpty && selectionGuard.notCancelled && !selectionGuard.menu, JSON.stringify(selectionGuard));
+    check('context: a non-empty selection gets the text menu',
+      selectionMenu.text === 'selected words' && selectionMenu.items.includes('text:search-selection')
+        && !selectionMenu.searchDisabled, JSON.stringify(selectionMenu));
+
+    const themeToggle = await page.evaluate(async () => {
+      chrome.permissions.contains = (o, cb) => cb(true);
+      const readMenu = async () => {
+        document.body.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 400, clientY: 400 }));
+        await new Promise((r) => setTimeout(r, 160));
+        return document.querySelector('[data-ctx-id="page:change-theme"]');
+      };
+      state.themeMode = 'light';
+      applyTheme();
+      const lightItem = await readMenu();
+      const lightLabel = lightItem ? lightItem.textContent.trim() : '';
+      if (lightItem) lightItem.click();
+      await new Promise((r) => setTimeout(r, 30));
+      const afterFirst = { dark: document.documentElement.classList.contains('dark'), mode: state.themeMode };
+      const darkItem = await readMenu();
+      const darkLabel = darkItem ? darkItem.textContent.trim() : '';
+      if (darkItem) darkItem.click();
+      await new Promise((r) => setTimeout(r, 30));
+      const afterSecond = { dark: document.documentElement.classList.contains('dark'), mode: state.themeMode };
+      return { lightLabel, darkLabel, afterFirst, afterSecond };
+    });
+    check('context: Change theme names the active theme and toggles light/dark only',
+      /Light/.test(themeToggle.lightLabel) && /Dark/.test(themeToggle.darkLabel)
+        && themeToggle.afterFirst.dark && themeToggle.afterFirst.mode === 'dark'
+        && !themeToggle.afterSecond.dark && themeToggle.afterSecond.mode === 'light',
+      JSON.stringify(themeToggle));
+    await page.evaluate(() => { if (window.GaidridContextMenu) window.GaidridContextMenu.close(false); });
+
+    const windowBody = await page.evaluate(async () => {
+      chrome.permissions.contains = (o, cb) => cb(true);
+      const read = async (target) => {
+        const ev = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 40 });
+        target.dispatchEvent(ev);
+        await new Promise((r) => setTimeout(r, 40));
+        const m = document.getElementById('contextMenu');
+        const action = m && m.querySelector('[data-ctx-id="window:action"]');
+        const out = {
+          prevented: ev.defaultPrevented,
+          items: m ? [...m.querySelectorAll('.ctx-item')].map((b) => b.dataset.ctxId) : [],
+          action: action ? action.textContent.trim() : ''
+        };
+        if (window.GaidridContextMenu) window.GaidridContextMenu.close(false);
+        return out;
+      };
+      openTasks();
+      state.tasks = [{ id: 'a', text: 'A', done: true }];
+      paintTasks();
+      const tasks = await read(document.getElementById('tasksList'));
+      window.GaidridModals.close('tasksModal');
+      document.getElementById('sportsBtn').click();
+      await new Promise((r) => setTimeout(r, 120));
+      const sports = await read(document.getElementById('sportsBody'));
+      window.GaidridModals.close('sportsModal');
+      return { tasks, sports };
+    });
+    check('context: a window body gets window controls plus its own action',
+      windowBody.tasks.prevented && windowBody.sports.prevented
+        && ['window:minimize', 'window:recentre', 'window:close'].every((id) => windowBody.tasks.items.includes(id) && windowBody.sports.items.includes(id))
+        && /Clear completed/.test(windowBody.tasks.action) && /Refresh scores/.test(windowBody.sports.action),
+      JSON.stringify(windowBody));
     await page.evaluate(() => { if (window.GaidridContextMenu) window.GaidridContextMenu.close(false); });
     for (const edge of ['right', 'bottom', 'left']) {
       const measured = await page.evaluate(async (which) => {

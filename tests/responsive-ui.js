@@ -619,6 +619,25 @@ const rect = (page, sel) => page.evaluate((s) => {
       assert.ok(out.every((x) => x.buttons.every((b) => b.w >= 44 && b.h >= 44)), 'icon controls ' + JSON.stringify(out));
       assert.ok(out.every((x) => !x.focusMin && !x.focusGrabber), 'initial focus ' + JSON.stringify(out));
     });
+    await check(`touch ${w}x${h}: context rows and drawer overflow buttons are 44px`, async () => {
+      const m = await page.evaluate(async () => {
+        document.body.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 20, clientY: 20 }));
+        await new Promise((r) => setTimeout(r, 500));
+        const ctx = [...document.querySelectorAll('.ctx-item')].map((b) => Math.round(b.getBoundingClientRect().height));
+        if (window.GaidridContextMenu) window.GaidridContextMenu.close(false);
+        document.getElementById('appsDrawerBtn').click();
+        await new Promise((r) => setTimeout(r, 300));
+        const card = [...document.querySelectorAll('#appsDrawer .card-menu-btn')].map((b) => {
+          const q = b.getBoundingClientRect();
+          return [Math.round(q.width), Math.round(q.height)];
+        });
+        const close = document.getElementById('closeDrawerBtn');
+        if (close) close.click();
+        return { ctx, card };
+      });
+      assert.ok(m.ctx.length > 0 && m.ctx.every((h) => h >= 44), 'context rows ' + JSON.stringify(m.ctx));
+      assert.ok(m.card.length > 0 && m.card.every(([cw, ch]) => cw >= 44 && ch >= 44), 'card menu buttons ' + JSON.stringify(m.card));
+    });
     await context.close();
   }
 

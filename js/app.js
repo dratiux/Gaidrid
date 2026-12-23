@@ -3835,6 +3835,14 @@ function cycleTheme() {
   if (typeof paintThemeSeg === 'function') paintThemeSeg();
   if (window.GaidridSave) window.GaidridSave();
 }
+// The context menu offers the two explicit themes only: auto is a Settings
+// choice, and showing the resolved one keeps the next click predictable.
+function toggleThemeQuick() {
+  state.themeMode = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
+  if (typeof applyTheme === 'function') applyTheme();
+  if (typeof paintThemeSeg === 'function') paintThemeSeg();
+  if (window.GaidridSave) window.GaidridSave();
+}
 function toggleLangQuick() {
   const cur = (state.lang && state.lang !== 'auto') ? state.lang : (String(navigator.language || 'en').toLowerCase().startsWith('ar') ? 'ar' : 'en');
   state.lang = cur === 'ar' ? 'en' : 'ar';
@@ -4842,8 +4850,48 @@ function closeCardMenus() {
   reg('window:close', (d) => { if (window.GaidridWindows) window.GaidridWindows.close(d.windowId); });
   reg('page:new-note', () => { if (typeof openNotes === 'function') openNotes(); });
   reg('page:start-focus', () => { if (typeof openPomo === 'function') openPomo(); });
-  reg('page:change-theme', () => cycleTheme());
+  reg('page:change-theme', () => toggleThemeQuick());
   reg('page:settings', () => openSettings());
+  reg('window:action', (d) => {
+    const b = d.windowActionId && document.getElementById(d.windowActionId);
+    if (b) b.click();
+  });
+  const insertText = (text, plain) => {
+    const value = String(text || '');
+    if (!value) return;
+    const active = document.activeElement;
+    if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA') && typeof active.setRangeText === 'function') {
+      active.setRangeText(value, active.selectionStart, active.selectionEnd, 'end');
+      active.dispatchEvent(new Event('input', { bubbles: true }));
+      return;
+    }
+    if (!plain && document.execCommand) {
+      try { if (document.execCommand('paste')) return; } catch (e) {}
+    }
+    if (document.execCommand) {
+      try { document.execCommand('insertText', false, value); } catch (e) {}
+    }
+  };
+  reg('text:cut', () => { try { document.execCommand('cut'); } catch (e) {} });
+  reg('text:copy', () => { try { document.execCommand('copy'); } catch (e) {} });
+  reg('text:paste', (d) => insertText(d.clipboardText, false));
+  reg('text:paste-plain', (d) => insertText(d.clipboardText, true));
+  reg('text:select-all', () => {
+    const active = document.activeElement;
+    if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA') && active.select) active.select();
+    else { try { document.execCommand('selectAll'); } catch (e) {} }
+  });
+  reg('text:search-selection', (d) => {
+    const text = String((d && d.selectedText) || '').trim();
+    if (!text) return;
+    const input = document.getElementById('searchInput');
+    const form = document.getElementById('searchForm');
+    if (input) {
+      input.value = text;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    if (form) form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  });
   reg('page:paste-search', (d) => {
     const text = String((d && d.clipboardText) || '').trim();
     if (!text) return;

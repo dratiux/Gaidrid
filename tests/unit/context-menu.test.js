@@ -48,6 +48,42 @@ test('window: only the three window commands', () => {
   assert.deepStrictEqual(ids(contextMenuItems('window', {})), ['window:minimize', 'window:recentre', 'window:close']);
 });
 
+test('window: an extra action follows a separator', () => {
+  const items = contextMenuItems('window', { extraAction: { label: 'Clear completed', icon: 'fa-broom' } });
+  assert.deepStrictEqual(ids(items), ['window:minimize', 'window:recentre', 'window:close', 'window:action']);
+  assert.strictEqual(items[items.length - 2].type, 'separator');
+  assert.strictEqual(items[items.length - 1].label, 'Clear completed');
+});
+
+test('text: paste items are gated by clipboard text', () => {
+  const empty = contextMenuItems('text', { selectedText: 'hello' });
+  const withClipboard = contextMenuItems('text', { selectedText: 'hello', clipboardText: 'paste me' });
+  const byId = (items, id) => items.find((i) => i.id === id);
+  assert.strictEqual(byId(empty, 'text:paste').disabled, true);
+  assert.strictEqual(byId(empty, 'text:paste-plain').disabled, true);
+  assert.strictEqual(byId(withClipboard, 'text:paste').disabled, false);
+  assert.strictEqual(byId(withClipboard, 'text:paste-plain').disabled, false);
+});
+
+test('text: cut, copy and search need a selection', () => {
+  const noSelection = contextMenuItems('text', { clipboardText: 'x' });
+  const selected = contextMenuItems('text', { selectedText: 'word' });
+  const byId = (items, id) => items.find((i) => i.id === id);
+  assert.strictEqual(byId(noSelection, 'text:cut').disabled, true);
+  assert.strictEqual(byId(noSelection, 'text:copy').disabled, true);
+  assert.strictEqual(byId(noSelection, 'text:search-selection').disabled, true);
+  assert.strictEqual(byId(selected, 'text:cut').disabled, false);
+  assert.strictEqual(byId(selected, 'text:search-selection').disabled, false);
+});
+
+test('page: the theme item names the active theme', () => {
+  const light = contextMenuItems('page', { themeActive: 'light' }).find((i) => i.id === 'page:change-theme');
+  const dark = contextMenuItems('page', { themeActive: 'dark' }).find((i) => i.id === 'page:change-theme');
+  assert.match(light.label, /Light/);
+  assert.match(dark.label, /Dark/);
+  assert.notStrictEqual(light.label, dark.label);
+});
+
 test('task: toggle, edit, then a confirmed danger delete', () => {
   const items = contextMenuItems('task', {});
   assert.deepStrictEqual(ids(items), ['task:toggle', 'task:edit', 'task:delete']);

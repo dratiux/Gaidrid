@@ -2568,6 +2568,15 @@ header button,
     height: 2.75rem;
     min-height: 2.75rem;
   }
+  .ctx-item {
+    height: 2.75rem;
+  }
+  .card-menu-btn {
+    width: 2.75rem;
+    height: 2.75rem;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
 }
 #paletteModal { align-items: center; }
 #paletteModal > div { margin-top: 0; }
@@ -2691,7 +2700,7 @@ header button,
    One surface for every context, using the same window shadow and tokens. */
 .ctx-menu {
   position: fixed;
-  z-index: 500;
+  z-index: calc(var(--window-z-top, 100) + 20);
   min-width: 190px;
   max-width: min(280px, calc(100vw - 16px));
   padding: 4px;
@@ -2764,4 +2773,7 @@ header button,
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+@media (pointer: coarse) {
+  .ctx-menu .ctx-item { height: 2.75rem; }
 }
