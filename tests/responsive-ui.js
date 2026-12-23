@@ -609,7 +609,9 @@ const rect = (page, sel) => page.evaluate((s) => {
             .filter((b) => b.getClientRects().length && getComputedStyle(b).display !== 'none')
             .map((b) => { const q = b.getBoundingClientRect(); return { id: b.id, w: Math.round(q.width), h: Math.round(q.height) }; });
           const a = document.activeElement;
+          const tray = document.getElementById('windowTray');
           return { id: dialogId, close: [Math.round(r.width), Math.round(r.height)], buttons,
+            tray: tray ? getComputedStyle(tray).display : 'absent',
             focusMin: a.classList.contains('window-min'), focusGrabber: a.classList.contains('window-grabber') };
         }, id));
         await page.evaluate((dialogId) => window.GaidridModals.close(dialogId), id);

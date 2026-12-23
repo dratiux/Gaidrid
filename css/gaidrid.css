@@ -2771,3 +2771,29 @@ header button,
 @media (pointer: coarse) {
   .ctx-menu .ctx-item { height: 2.75rem; }
 }
+
+/* Header window switcher: sheet mode has no tray, so the switcher lives in
+   the sheet header. Hidden on desktop where the tray takes over. */
+.window-head .window-controls > .window-switch { display: none; }
+@media (max-width: 1024px) {
+  .window-head .window-controls > .window-switch {
+    display: flex;
+    width: 2.75rem;
+    height: 2.75rem;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9999px;
+    color: var(--nt-text-muted);
+  }
+  .window-tray { display: none !important; }
+}
+.window-tray-chip.is-minimized {
+  background: rgba(0, 0, 0, 0.08);
+  color: var(--nt-text-faint);
+  box-shadow: inset 0 0 0 1px var(--nt-border);
+}
+.dark .window-tray-chip.is-minimized {
+  background: rgba(255, 255, 255, 0.05);
+}

@@ -174,7 +174,7 @@
     if (!tray || !id) return;
     const chip = tray.querySelector('[data-win="' + id + '"]');
     if (chip) chip.remove();
-    if (!tray.children.length) tray.classList.add('hidden');
+    refreshTray();
   }
 
   const restore = {
@@ -191,42 +191,63 @@
     else if (window.GaidridModals) window.GaidridModals.open(win.id);
   }
 
+  function activateTracked(id) {
+    const target = document.getElementById(id);
+    if (!target) { untrack(id, true); return; }
+    const entry = tracked.get(id);
+    if (!entry || entry.minimized || !isWindowVisible(target)) {
+      if (entry) entry.minimized = false;
+      refreshTray();
+      restoreWindow(target);
+    } else {
+      raiseWindow(target);
+    }
+  }
+
+  // The tray is a desktop affordance. In sheet mode the header switcher is
+  // the control, so no tray is rendered over the sheet content.
+  function refreshTray() {
+    if (isMobile()) {
+      if (tray) { tray.replaceChildren(); tray.classList.add('hidden'); }
+      return;
+    }
+    const box = trayEl();
+    [...box.querySelectorAll('[data-win]')].forEach((chip) => {
+      if (!tracked.has(chip.dataset.win)) chip.remove();
+    });
+    tracked.forEach((entry, id) => {
+      const win = document.getElementById(id);
+      if (!win) return;
+      let chip = box.querySelector('[data-win="' + id + '"]');
+      if (!chip) {
+        chip = document.createElement('button');
+        chip.type = 'button';
+        chip.dataset.win = id;
+        chip.className = 'window-tray-chip';
+        const i = document.createElement('i');
+        i.className = (WINDOW_ICONS[id] || 'fa-solid fa-window-restore') + ' text-[11px] me-1.5';
+        i.setAttribute('aria-hidden', 'true');
+        const label = document.createElement('span');
+        label.className = 'window-tray-label';
+        chip.appendChild(i);
+        chip.appendChild(label);
+        chip.addEventListener('click', () => activateTracked(id));
+        box.appendChild(chip);
+      }
+      const label = chip.querySelector('.window-tray-label');
+      if (label) label.textContent = titleOf(win);
+      chip.classList.toggle('is-minimized', !!entry.minimized);
+      chip.setAttribute('aria-label', titleOf(win) + (entry.minimized ? ' (minimised)' : ''));
+      chip.setAttribute('aria-pressed', entry.minimized ? 'false' : 'true');
+    });
+    const anyMinimized = [...tracked.values()].some((entry) => entry.minimized);
+    box.classList.toggle('hidden', !anyMinimized);
+  }
+
   function addChip(win) {
     if (!win || !win.id || !isPanel(win)) return;
-    const entry = track(win);
-    const box = trayEl();
-    box.classList.remove('hidden');
-    let chip = box.querySelector('[data-win="' + win.id + '"]');
-    if (!chip) {
-      chip = document.createElement('button');
-      chip.type = 'button';
-      chip.dataset.win = win.id;
-      chip.className = 'window-tray-chip';
-      const ic = WINDOW_ICONS[win.id];
-      if (ic) {
-        const i = document.createElement('i');
-        i.className = ic + ' text-[11px] me-1.5';
-        i.setAttribute('aria-hidden', 'true');
-        chip.appendChild(i);
-      }
-      chip.appendChild(document.createTextNode(titleOf(win)));
-      chip.addEventListener('click', () => {
-        const target = document.getElementById(win.id);
-        if (!target) { untrack(win.id, true); return; }
-        const current = tracked.get(win.id);
-        if (!current || current.minimized || !isWindowVisible(target)) {
-          if (current) current.minimized = false;
-          addChip(target);
-          restoreWindow(target);
-        } else {
-          raiseWindow(target);
-        }
-      });
-      box.appendChild(chip);
-    }
-    chip.classList.toggle('is-minimized', !!entry.minimized);
-    chip.setAttribute('aria-label', titleOf(win) + (entry.minimized ? ' (minimised)' : ''));
-    chip.setAttribute('aria-pressed', entry.minimized ? 'false' : 'true');
+    track(win);
+    refreshTray();
   }
 
   function oldestOpenWindow(excludeId) {
@@ -290,6 +311,26 @@
       if (!buried.length) return;
       minimize(buried[0]);
     }
+  }
+
+  function openWindowSwitcher(anchor) {
+    if (!window.GaidridContextMenu || !window.GaidridContextMenu.open) return;
+    const entries = [...tracked.values()].filter((entry) => document.getElementById(entry.id))
+      .sort((a, b) => b.seq - a.seq);
+    if (!entries.length) return;
+    const items = entries.map((entry) => {
+      const win = document.getElementById(entry.id);
+      const suffix = entry.minimized ? ' · ' + (typeof ctxText === 'function' ? ctxText('ctx_minimized', 'minimised') : 'minimised') : '';
+      return { type: 'command', id: 'switch:' + entry.id, label: titleOf(win) + suffix, icon: WINDOW_ICONS[entry.id] || 'fa-solid fa-window-restore' };
+    });
+    entries.forEach((entry) => {
+      if (window.GaidridContextMenu.registerAction) {
+        window.GaidridContextMenu.registerAction('switch:' + entry.id, () => activateTracked(entry.id));
+      }
+    });
+    const r = anchor.getBoundingClientRect();
+    const rtl = document.documentElement.dir === 'rtl';
+    window.GaidridContextMenu.open({ items: items, x: rtl ? r.right : r.left, y: r.bottom, anchor: anchor, data: {} });
   }
 
   function raiseWindow(win) {
@@ -406,6 +447,15 @@
 
     header.classList.add('window-head');
     controls.classList.add('window-controls');
+    if (isPanel(win) && !header.querySelector('.window-switch')) {
+      const sw = document.createElement('button');
+      sw.type = 'button';
+      sw.className = 'window-switch';
+      sw.setAttribute('aria-label', 'Switch windows');
+      sw.innerHTML = '<i class="fa-solid fa-layer-group"></i>';
+      sw.addEventListener('click', (e) => { e.stopPropagation(); openWindowSwitcher(sw); });
+      controls.insertBefore(sw, controls.firstChild);
+    }
 
     // Place the mobile grabber at the top of the sticky header in Settings so
     // the sticky block never covers it; otherwise at the top of the card.
@@ -439,7 +489,7 @@
     // Keep font-size buttons in .window-actions; keep add/refresh controls
     // inside .window-controls between minimize and close.
     const actionBtns = Array.from(controls.querySelectorAll('button')).filter(
-      (b) => b !== close && !b.classList.contains('window-min') && !MIDDLE_CONTROLS.has(b.id)
+      (b) => b !== close && !b.classList.contains('window-min') && !b.classList.contains('window-switch') && !MIDDLE_CONTROLS.has(b.id)
     );
     if (actionBtns.length) {
       actions = header.querySelector('.window-actions');
@@ -534,6 +584,7 @@
     card.addEventListener('pointerdown', () => {
       bumpZ(win);
       if (window.GaidridModals && window.GaidridModals.raise) window.GaidridModals.raise(win.id);
+      settleReachability(win.id);
     }, true);
   }
 
@@ -661,6 +712,7 @@
       }
       reclampOpenWindows();
       settleReachability(null);
+      refreshTray();
     }, 50);
   };
   window.addEventListener('resize', onViewportChange);

@@ -895,11 +895,18 @@ const check = (name, ok, detail) => {
 
     // Context menu: one component, native menus preserved where the browser
     // owns the interaction, and every edge stays inside the viewport.
-    const closeAllWindows = () => page.evaluate(() => {
-      let n = 0;
-      while (window.GaidridModals && window.GaidridModals.depth() && n++ < 20) window.GaidridModals.closeTop();
+    const closeAllWindows = () => page.evaluate(async () => {
+      const flush = () => new Promise((r) => setTimeout(r, 12));
+      for (let pass = 0; pass < 30; pass++) {
+        let n = 0;
+        while (window.GaidridModals && window.GaidridModals.depth() && n++ < 30) window.GaidridModals.closeTop();
+        const chip = document.querySelector('#windowTray .window-tray-chip.is-minimized');
+        if (!chip) break;
+        chip.click();
+        await flush();
+      }
       const tray = document.getElementById('windowTray');
-      if (tray) tray.innerHTML = '';
+      if (tray) { tray.innerHTML = ''; tray.classList.add('hidden'); }
     });
     const openMenuAt = async (x, y) => {
       await page.evaluate(([px, py]) => {
@@ -952,12 +959,61 @@ const check = (name, ok, detail) => {
           open: openIds.map((other) => [other, headerWidth(document.getElementById(other))])
         });
       }
+      out.headerRaises = [];
+      for (const id of ids) {
+        const win = document.getElementById(id);
+        if (win.inert) continue;
+        const head = win.querySelector('.window-head');
+        if (!head) continue;
+        const hr = head.getBoundingClientRect();
+        let point = null;
+        for (const fy of [0.25, 0.5, 0.75]) {
+          for (let x = Math.max(hr.left, 0); x < Math.min(hr.right, innerWidth); x += 4) {
+            const hit = document.elementFromPoint(x, hr.top + hr.height * fy);
+            const owner = hit && hit.closest('[role="dialog"], #appsDrawer, #weatherPanel');
+            if (owner === win) { point = { x, y: hr.top + hr.height * fy }; break; }
+          }
+          if (point) break;
+        }
+        if (!point) continue;
+        head.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, clientX: point.x, clientY: point.y, pointerId: 1 }));
+        head.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, clientX: point.x, clientY: point.y, pointerId: 1 }));
+        await new Promise((r) => setTimeout(r, 30));
+        out.headerRaises.push({
+          id,
+          bad: ids.filter((other) => !document.getElementById(other).inert && headerWidth(document.getElementById(other)) < 44)
+            .map((other) => [other, headerWidth(document.getElementById(other))])
+        });
+      }
+      // Deterministic worst case: pile every open window on one spot, then
+      // raise the widest window by its header. The raise path itself must
+      // restore reachability, not only the tray-chip path.
+      if (document.getElementById('tabManagerModal').inert) {
+        const chip = document.querySelector('#windowTray [data-win="tabManagerModal"]');
+        if (chip) { chip.click(); await new Promise((r) => setTimeout(r, 40)); }
+      }
+      ids.filter((id) => !document.getElementById(id).inert).forEach((id) => {
+        const card = document.querySelector('#' + id + ' > div') || document.getElementById(id);
+        if (card) card.style.translate = '0px 0px';
+      });
+      const big = document.getElementById('tabManagerModal');
+      const bigHead = big.querySelector('.window-head');
+      const br = bigHead.getBoundingClientRect();
+      bigHead.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, clientX: br.left + 5, clientY: br.top + 5, pointerId: 2 }));
+      bigHead.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, clientX: br.left + 5, clientY: br.top + 5, pointerId: 2 }));
+      await new Promise((r) => setTimeout(r, 50));
+      out.forcedRaise = {
+        bad: ids.filter((id) => !document.getElementById(id).inert && headerWidth(document.getElementById(id)) < 44)
+          .map((id) => [id, headerWidth(document.getElementById(id))])
+      };
       return out;
     }, eightIds);
     const everyStepReachable = stack.steps.every((s) => s.chip && s.raised
       && (s.open || []).every(([, width]) => width >= 44));
-    check('eight windows, including the tab manager, stay reachable from the tray',
-      everyStepReachable && eightIds.every((id) => stack.chips.includes(id)),
+    const everyHeaderRaiseSafe = stack.headerRaises.length > 0 && stack.headerRaises.every((s) => s.bad.length === 0);
+    const forcedRaiseSafe = stack.forcedRaise && stack.forcedRaise.bad.length === 0;
+    check('eight windows, including the tab manager, stay reachable from the tray and header raises',
+      everyStepReachable && everyHeaderRaiseSafe && forcedRaiseSafe && eightIds.every((id) => stack.chips.includes(id)),
       JSON.stringify(stack));
 
     await closeAllWindows();
@@ -1010,29 +1066,68 @@ const check = (name, ok, detail) => {
       const panels = ['settingsModal', 'tasksModal', 'notesModal', 'pomoModal'].filter((id) => !document.getElementById(id).inert);
       const close = document.querySelector('#' + panels[0] + ' .window-head button[id^="close"], #' + panels[0] + ' .window-head .window-close');
       const r = close ? close.getBoundingClientRect() : { width: 0, height: 0 };
-      return { panels, chips: [...document.querySelectorAll('#windowTray [data-win]')].map((b) => b.dataset.win),
-        tray: (() => { const tr = document.getElementById('windowTray'); return tr ? getComputedStyle(tr).display : null; })(),
+      const sw = document.querySelector('#' + panels[0] + ' .window-switch');
+      const tr = document.getElementById('windowTray');
+      return { panels,
+        tray: tr ? getComputedStyle(tr).display : 'absent',
+        switchShown: !!sw && getComputedStyle(sw).display !== 'none',
         close: [Math.round(r.width), Math.round(r.height)] };
     });
-    check('a small viewport falls back to one window plus the tray',
-      stacked.panels.length === 1 && stacked.chips.length >= 4 && stacked.tray === 'flex'
-        && stacked.chips.includes(stacked.panels[0])
+    check('a small viewport falls back to one sheet, a header switcher and no tray',
+      stacked.panels.length === 1 && stacked.tray === 'none' && stacked.switchShown
         && stacked.close[0] === 44 && stacked.close[1] === 44,
       JSON.stringify(stacked));
+    const switched = await page.evaluate(async () => {
+      const openId = [...document.querySelectorAll('[role="dialog"][aria-modal="true"]')].find((d) => !d.inert).id;
+      const trigger = document.querySelector('#' + openId + ' .window-switch');
+      if (!trigger) return { items: [], opened: false };
+      trigger.click();
+      await new Promise((r) => setTimeout(r, 40));
+      const items = [...document.querySelectorAll('#contextMenu [data-ctx-id^="switch:"]')].map((b) => b.dataset.ctxId);
+      const target = items.find((id) => id !== 'switch:' + openId);
+      if (target) document.querySelector('[data-ctx-id="' + target + '"]').click();
+      await new Promise((r) => setTimeout(r, 60));
+      return { items, target, opened: !!target && !document.getElementById(target.slice(7)).inert };
+    });
+    check('the sheet header switcher reaches another window', switched.items.length >= 2 && switched.opened, JSON.stringify(switched));
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.waitForTimeout(120);
+    await closeAllWindows();
+
+    await page.evaluate(() => { document.getElementById('settingsBtn').click(); document.getElementById('tasksBtn').click(); });
+    await page.waitForTimeout(180);
+    const trayBefore = await page.evaluate(() => { const t = document.getElementById('windowTray'); return t ? getComputedStyle(t).display : 'absent'; });
+    await page.evaluate(() => window.GaidridWindows.minimize('tasksModal'));
+    await page.waitForTimeout(120);
+    const trayAfter = await page.evaluate(() => {
+      const t = document.getElementById('windowTray');
+      const chip = (id) => t && t.querySelector('[data-win="' + id + '"]');
+      const bg = (id) => { const c = chip(id); return c ? getComputedStyle(c).backgroundColor : ''; };
+      return {
+        display: t ? getComputedStyle(t).display : 'absent',
+        tasksMin: !!(chip('tasksModal') || {}).classList && chip('tasksModal').classList.contains('is-minimized'),
+        settingsMin: !!(chip('settingsModal') || {}).classList && chip('settingsModal').classList.contains('is-minimized'),
+        tasksBg: bg('tasksModal'), settingsBg: bg('settingsModal')
+      };
+    });
+    check('desktop tray appears only with a minimised window and marks that chip',
+      trayBefore === 'none' && trayAfter.display === 'flex' && trayAfter.tasksMin && !trayAfter.settingsMin
+        && trayAfter.tasksBg !== trayAfter.settingsBg,
+      JSON.stringify({ trayBefore, trayAfter }));
     await closeAllWindows();
 
     await page.evaluate(() => document.getElementById('settingsBtn').click());
     await page.waitForTimeout(120);
     const openFocus = await page.evaluate(() => {
       const a = document.activeElement;
+      const sw = document.querySelector('#settingsModal .window-switch');
       return { id: a.id, tag: a.tagName, min: a.classList.contains('window-min'),
         grabber: a.classList.contains('window-grabber'), silent: a.classList.contains('focus-silent'),
+        switchShown: !!sw && getComputedStyle(sw).display !== 'none',
         outline: getComputedStyle(a).outlineStyle };
     });
     check('opening a window never focuses minimise or the grabber',
-      !openFocus.min && !openFocus.grabber && openFocus.outline === 'none', JSON.stringify(openFocus));
+      !openFocus.min && !openFocus.grabber && !openFocus.switchShown && openFocus.outline === 'none', JSON.stringify(openFocus));
     await closeAllWindows();
 
     await page.evaluate(() => document.getElementById('openAddAppBtn').click());
