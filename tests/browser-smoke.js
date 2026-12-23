@@ -736,6 +736,18 @@ const check = (name, ok, detail) => {
     });
     check('tab manager gate is 36px and selection actions are disabled',
       tmSizes.gate.h >= 36 && tmSizes.padX >= 14 && tmSizes.disabled.every(Boolean), JSON.stringify(tmSizes));
+    const tmRow = await page.evaluate(() => {
+      const list = document.getElementById('tmList');
+      list.classList.remove('hidden');
+      list.innerHTML = '<label data-tm-row="1" data-tm-key="k1" data-tm-id="7" data-tm-url="https://example.test" tabindex="-1" class="flex items-center gap-2 px-3 py-2 rounded-xl bg-gray-50 border border-gray-200"><input type="checkbox" data-tm-key="k1" class="w-4 h-4 shrink-0"><span class="flex-1 min-w-0"><span class="block text-xs font-medium truncate">A long tab title for layout checks</span><span class="block text-[10px] text-gray-400 truncate">example.test</span></span></label>';
+      const row = list.querySelector('[data-tm-row]');
+      const title = row.querySelector('.text-xs');
+      const rr = row.getBoundingClientRect();
+      const tr = title.getBoundingClientRect();
+      return { w: Math.round(rr.width), h: Math.round(rr.height), titleW: Math.round(tr.width), titleText: title.textContent.trim() };
+    });
+    check('tab manager rows are full-width and show the title',
+      tmRow.w > 200 && tmRow.h >= 36 && tmRow.titleW > 150, JSON.stringify(tmRow));
     await page.click('#tmCloseBtn');
 
     // Tasks: clear/delete/checkbox targets.

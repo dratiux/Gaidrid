@@ -2153,7 +2153,7 @@ header button,
 
 /* Custom checkbox: keeps the native input semantics, keyboard and change
    handlers, but replaces the classic OS control with an accent check. */
-[data-tm-key] {
+input[data-tm-key] {
   appearance: none;
   -webkit-appearance: none;
   display: inline-grid;
@@ -2167,7 +2167,7 @@ header button,
   background: transparent;
   cursor: pointer;
 }
-[data-tm-key]::after {
+input[data-tm-key]::after {
   content: '';
   width: 8px;
   height: 5px;
@@ -2176,18 +2176,18 @@ header button,
   transform: rotate(-45deg) translateY(-1px);
   opacity: 0;
 }
-[data-tm-key]:checked {
+input[data-tm-key]:checked {
   background: rgb(var(--accent-rgb));
   border-color: rgb(var(--accent-rgb));
 }
-[data-tm-key]:checked::after {
+input[data-tm-key]:checked::after {
   opacity: 1;
 }
-[data-tm-key]:focus-visible {
+input[data-tm-key]:focus-visible {
   outline: var(--ring-width) solid rgb(var(--accent-rgb));
   outline-offset: var(--ring-offset);
 }
-.dark [data-tm-key]:focus-visible {
+.dark input[data-tm-key]:focus-visible {
   outline-color: color-mix(in srgb, rgb(var(--accent-rgb)) 60%, white);
 }
 
