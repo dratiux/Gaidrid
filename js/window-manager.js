@@ -276,6 +276,13 @@
     const z = zOf(win);
     const higher = openWindowEls().filter((other) => other !== win && zOf(other) > z)
       .map((other) => cardFor(other).getBoundingClientRect());
+    // The tray and the dock also sit above windows: a header strip under
+    // them cannot be grabbed, so they count as covering occluders too.
+    [tray, document.getElementById('navDock')].forEach((el) => {
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) higher.push(r);
+    });
     let best = 0;
     [0.25, 0.5, 0.75].forEach((fy) => {
       const y = hr.top + hr.height * fy;
