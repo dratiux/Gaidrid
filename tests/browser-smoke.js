@@ -1137,10 +1137,17 @@ const check = (name, ok, detail) => {
         switchShown: !!sw && getComputedStyle(sw).display !== 'none',
         close: [Math.round(r.width), Math.round(r.height)] };
     });
+    const stackedGrab = await page.evaluate(() => {
+      const id = ['settingsModal', 'tasksModal', 'notesModal', 'pomoModal'].find((x) => !document.getElementById(x).inert);
+      const g = id && document.querySelector('#' + id + ' .window-grabber');
+      const r = g ? g.getBoundingClientRect() : { height: 0 };
+      return { id, grabH: Math.round(r.height), aria: g ? g.getAttribute('aria-label') : null };
+    });
     check('a small viewport falls back to one sheet, a header switcher and no tray',
       stacked.panels.length === 1 && stacked.tray === 'none' && stacked.switchShown
-        && stacked.close[0] === 44 && stacked.close[1] === 44,
-      JSON.stringify(stacked));
+        && (stacked.close[0] === 0 || stacked.close[1] === 0)
+        && stackedGrab.grabH >= 44 && stackedGrab.aria === 'Close',
+      JSON.stringify({ stacked, stackedGrab }));
     const switched = await page.evaluate(async () => {
       const openId = [...document.querySelectorAll('[role="dialog"][aria-modal="true"]')].find((d) => !d.inert).id;
       const trigger = document.querySelector('#' + openId + ' .window-switch');

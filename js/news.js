@@ -288,7 +288,7 @@ async function fetchNews() {
   }
   items.sort((a, b) => b.ts - a.ts);
   newsAll = items;
-  newsWarn = failed.length ? '<div class="px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 text-[11px] text-amber-700 dark:text-amber-300">' + escHtml(t('news_failed_one')) + escHtml(failed.join(', ')) + '</div>' : '';
+  newsWarn = failed.length ? '<div class="px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 text-xs text-amber-700 dark:text-amber-300">' + escHtml(t('news_failed_one')) + escHtml(failed.join(', ')) + '</div>' : '';
   renderNewsList();
 }
 function wireNewsImgs(box) {

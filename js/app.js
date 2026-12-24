@@ -2337,7 +2337,7 @@ function bkmTileHTML(it, idx) {
   return '<a href="' + escHtml(it.url) + '" class="group relative flex flex-col items-center gap-1.5 w-16 py-2 rounded-xl hover:bg-gray-100 dark:hover:bg-white/10 transition-all">'
     + '<span class="absolute top-1 end-1.5 text-[9px] font-bold text-gray-300 dark:text-gray-600">' + (idx + 1) + '</span>'
     + iconBox
-    + '<span class="text-[11px] text-gray-500 dark:text-gray-400 truncate w-full text-center"><span class="marq">' + escHtml(it.title) + '</span></span>'
+    + '<span class="text-xs text-gray-500 dark:text-gray-400 truncate w-full text-center"><span class="marq">' + escHtml(it.title) + '</span></span>'
     + actions + '</a>';
 }
 function findBkmItem(id) {
@@ -3649,6 +3649,11 @@ function paintThemeSeg() {
   pomoRestore();
   const pt = document.getElementById('pomoToggle');
   if (pt) pt.addEventListener('click', () => { if (state.pomoRunning) pomoPause(); else pomoStart(); });
+  // Switch rows: on touch the whole row is the target; the track stays 48x24.
+  document.querySelectorAll('.nt-switch-row').forEach((row) => {
+    const btn = row.querySelector('button');
+    if (btn) row.addEventListener('click', (e) => { if (!e.target.closest('button')) btn.click(); });
+  });
   const ps = document.getElementById('pomoSkip');
   if (ps) ps.addEventListener('click', pomoSkipBreakNow);
   document.querySelectorAll('#pomoDurations [data-pomo-min]').forEach((b) => {
@@ -4790,7 +4795,7 @@ function topTileHTML(s, idx) {
      span, so without it long labels escape the 64px tile and touch the next
      one. The inner marquee span is a block of the same width, so the clip box
      and the animated text share one geometry at every viewport width. */
-  const titleBox = '<span class="block text-[11px] text-gray-500 dark:text-gray-400 truncate w-full min-w-0 text-center"><span class="marq block w-full">' + escHtml(label) + '</span></span>';
+  const titleBox = '<span class="block text-xs text-gray-500 dark:text-gray-400 truncate w-full min-w-0 text-center"><span class="marq block w-full">' + escHtml(label) + '</span></span>';
   return '<a href="' + escHtml(s.url) + '" class="group relative flex flex-col items-center gap-1.5 w-16 py-2 rounded-xl shrink-0 min-w-0 hover:bg-gray-100 dark:hover:bg-white/10 transition-all">'
     + '<span class="absolute top-1 end-1.5 text-[9px] font-bold text-gray-300 dark:text-gray-600">' + (idx + 1) + '</span>'
     + iconBox + titleBox + '</a>';
