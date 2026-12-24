@@ -50,7 +50,8 @@ const state = {
             sportsFav: {},
             sportsAuto: true,
             sportsShowFinished: true,
-            pomoNotify: false,
+            pomoNotify: true,
+            pomoEndsAt: 0, pomoMode: 'focus', pomoRunning: false, pomoDuration: 25,
             newsFeeds: JSON.parse(JSON.stringify(NEWS_DEFAULTS)),
             newsAuto: true,
             newsRead: [],
@@ -1643,6 +1644,7 @@ const state = {
       if (typeof fetchLiveWeather === 'function') fetchLiveWeather(state.weatherLocation || 'Cairo');
       refreshSportsHome();
       refreshNewsHome();
+      if (typeof pomoRestore === 'function') pomoRestore();
       if (typeof applyI18n === 'function') applyI18n();
     } catch (e) { console.warn('Gaidrid restore failed:', e); }
   }
@@ -2335,7 +2337,7 @@ function bkmTileHTML(it, idx) {
   return '<a href="' + escHtml(it.url) + '" class="group relative flex flex-col items-center gap-1.5 w-16 py-2 rounded-xl hover:bg-gray-100 dark:hover:bg-white/10 transition-all">'
     + '<span class="absolute top-1 end-1.5 text-[9px] font-bold text-gray-300 dark:text-gray-600">' + (idx + 1) + '</span>'
     + iconBox
-    + '<span class="text-[11px] text-gray-500 dark:text-gray-400 truncate w-full text-center"><span class="marq">' + escHtml(it.title) + '</span></span>'
+    + '<span class="text-xs text-gray-500 dark:text-gray-400 truncate w-full text-center"><span class="marq">' + escHtml(it.title) + '</span></span>'
     + actions + '</a>';
 }
 function findBkmItem(id) {
@@ -2825,7 +2827,7 @@ function closeTabManager() {
       tab.active ? '<span class="text-[10px] font-medium text-google-blue">' + api.esc(translate('tm_active')) + '</span>' : '',
       vm.duplicateFlags[tab.key] ? '<span class="text-[10px] font-medium text-google-yellow">' + api.esc(translate('tm_duplicate')) + '</span>' : ''
     ].filter(Boolean).join(' ');
-    return '<label class="flex items-center gap-2 px-3 py-2 rounded-xl bg-gray-50 dark:bg-white/[0.06] border border-gray-200 dark:border-white/10 hover:bg-gray-100 dark:hover:bg-white/10 cursor-pointer">'
+    return '<label data-tm-row="1" data-tm-key="' + api.esc(tab.key) + '" data-tm-id="' + api.esc(String(tab.id == null ? '' : tab.id)) + '" data-tm-url="' + api.esc(tab.url || '') + '" tabindex="-1" class="flex items-center gap-2 px-3 py-2 rounded-xl bg-gray-50 dark:bg-white/[0.06] border border-gray-200 dark:border-white/10 hover:bg-gray-100 dark:hover:bg-white/10 cursor-pointer">'
       + '<input type="checkbox" data-tm-key="' + api.esc(tab.key) + '"' + (vm.selected.indexOf(tab.key) !== -1 ? ' checked' : '') + ' class="w-4 h-4 shrink-0">'
       + fav
       + '<span class="flex-1 min-w-0"><span class="block text-xs font-medium text-gray-700 dark:text-gray-200 truncate">' + api.esc(title) + '</span>'
@@ -2992,6 +2994,20 @@ function closeTabManager() {
     const g = bridge();
     const keys = selected.slice();
     g.confirm(translate('tm_close_confirm', { n: keys.length }), () => closeTabs(keys));
+  });
+
+  // Small action surface for the shared context menu. It reuses the same
+  // permission checks and close path as the toolbar buttons.
+  window.GaidridTabManagerActions = Object.freeze({
+    closeTab: (key) => { if (requirePermission()) closeTabs([key]); },
+    closeOthers: (key) => {
+      if (!requirePermission()) return;
+      closeTabs(tabs.filter((t) => t.key !== key && t.closeable).map((t) => t.key));
+    },
+    copyUrl: (key) => {
+      const found = tabs.find((t) => t.key === key);
+      if (found && found.url && navigator.clipboard) navigator.clipboard.writeText(found.url).catch(() => {});
+    }
   });
 })();
 
@@ -3290,37 +3306,81 @@ function fmtNum(v) {
   return parseFloat(v.toPrecision(10)).toString();
 }
 
-/* ---- Pomodoro (25 focus / 5 break, silent) ---- */
-const POMO_FOCUS = 25 * 60;
-const POMO_BREAK = 5 * 60;
-let pomoMode = 'focus';
-let pomoLeft = POMO_FOCUS;
-let pomoOn = false;
+/* ---- Focus timer -------------------------------------------------------
+   Timestamp-based and alarm-backed: pomoEndsAt survives reloads, and
+   chrome.alarms finishes the session while the page is closed. */
+const ALARM_NAME = 'gaidrid-focus-timer';
 let pomoTimer = null;
-let pomoEndsAt = 0;
+let pomoStarted = false;
+
+function pomoLeftSeconds() {
+  if (state.pomoRunning) return focusSecondsLeft(state.pomoEndsAt, Date.now());
+  if (typeof state.pomoLeftCached === 'number' && state.pomoLeftCached > 0) return state.pomoLeftCached;
+  return state.pomoMode === 'break' ? FOCUS_BREAK_MIN * 60 : focusDurationSeconds(state.pomoDuration);
+}
+function pomoAlarmSet(endsAt) {
+  try {
+    if (typeof chrome === 'undefined' || !chrome.alarms || !endsAt) return;
+    chrome.alarms.create(ALARM_NAME, { when: endsAt });
+  } catch (e) {}
+}
+function pomoAlarmClear() {
+  try { if (typeof chrome !== 'undefined' && chrome.alarms) chrome.alarms.clear(ALARM_NAME); } catch (e) {}
+}
+function pomoTrayText() {
+  const label = (typeof titleOf === 'function') ? null : null;
+  return state.pomoRunning ? focusFormatClock(pomoLeftSeconds()) : '';
+}
 function pomoPaint() {
+  const left = pomoLeftSeconds();
+  const clock = localizeDigits(focusFormatClock(left));
   const timeEl = document.getElementById('pomoTime');
   const l = document.getElementById('pomoLabel');
   const ic = document.getElementById('pomoToggleIcon');
   const tb = document.getElementById('pomoToggle');
-  if (timeEl) timeEl.textContent = localizeDigits(String(Math.floor(pomoLeft / 60)).padStart(2, '0') + ':' + String(pomoLeft % 60).padStart(2, '0'));
-  if (l) l.textContent = pomoMode === 'focus' ? t('pomo_focus') : t('pomo_break');
-  if (ic) ic.className = pomoOn ? 'fa-solid fa-pause text-[10px]' : 'fa-solid fa-play text-[10px]';
-  if (tb) tb.title = pomoOn ? t('pomo_pause') : t('pomo_start');
+  const lbl = document.getElementById('pomoToggleLabel');
+  const skip = document.getElementById('pomoSkip');
+  const menu = document.getElementById('pomoMenuTime');
+  const action = focusButtonLabel(state.pomoRunning, pomoStarted, state.pomoMode);
+  if (timeEl) timeEl.textContent = clock;
+  if (l) l.textContent = state.pomoMode === 'focus' ? t('pomo_focus') : t('pomo_break');
+  if (ic) ic.className = state.pomoRunning ? 'fa-solid fa-pause text-[10px]' : 'fa-solid fa-play text-[10px]';
+  if (tb) tb.title = t('pomo_' + action);
+  if (lbl) {
+    lbl.setAttribute('data-i18n', 'pomo_' + action);
+    lbl.textContent = t('pomo_' + action);
+  }
+  if (skip) skip.classList.toggle('hidden', state.pomoMode !== 'break');
+  if (menu) {
+    menu.textContent = state.pomoRunning ? clock : '';
+    menu.classList.toggle('hidden', !state.pomoRunning);
+  }
+  document.querySelectorAll('#pomoDurations [data-pomo-min]').forEach((b) => {
+    b.setAttribute('aria-pressed', String(Number(b.getAttribute('data-pomo-min')) === Number(state.pomoDuration)));
+  });
+  const chip = document.querySelector('#windowTray [data-win="pomoModal"] .window-tray-label');
+  if (chip) chip.textContent = state.pomoRunning ? t('pomo_title') + ' ' + clock : t('pomo_title');
 }
-function pomoTick() {
-  // Timestamp-based: stays accurate when background tabs throttle intervals.
-  pomoLeft = Math.max(0, Math.round((pomoEndsAt - Date.now()) / 1000));
-  if (pomoLeft > 0) { pomoPaint(); return; }
-  const was = pomoMode;
-  pomoMode = pomoMode === 'focus' ? 'break' : 'focus';
-  pomoLeft = pomoMode === 'focus' ? POMO_FOCUS : POMO_BREAK;
-  pomoEndsAt = Date.now() + pomoLeft * 1000;
-  pomoPaint();
-  if (was === 'focus') recordPomoSession();
-  pomoNotifyDone(pomoMode === 'break' ? 'Focus done — take a break' : 'Break over — back to focus');
+function pomoChime() {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    [660, 880].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.001, ctx.currentTime + i * 0.22);
+      gain.gain.exponentialRampToValueAtTime(0.12, ctx.currentTime + i * 0.22 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.22 + 0.2);
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + i * 0.22);
+      osc.stop(ctx.currentTime + i * 0.22 + 0.22);
+    });
+    setTimeout(() => { if (ctx.close) ctx.close(); }, 900);
+  } catch (e) {}
 }
-/* Timer-end notification: optional permission, asked once at toggle time. */
 function hasNotifyPerm() {
   return new Promise((res) => {
     if (typeof chrome === 'undefined' || !chrome.notifications || !chrome.permissions || !chrome.permissions.contains) { res(true); return; }
@@ -3337,14 +3397,98 @@ function ensureNotifyPerm() {
   });
 }
 function pomoNotifyDone(msg) {
-  if (!state.pomoNotify) return;
-  try {
-    if (typeof chrome === 'undefined' || !chrome.notifications) return;
-    hasNotifyPerm().then((g) => {
-      if (!g) return;
-      chrome.notifications.create('gaidrid-pomo', { type: 'basic', iconUrl: 'assets/icons/icon128.png', title: 'Gaidrid · Focus timer', message: msg, priority: 1 });
-    });
-  } catch (e) {}
+  if (state.pomoNotify !== false) {
+    try {
+      if (typeof chrome !== 'undefined' && chrome.notifications) {
+        hasNotifyPerm().then((g) => {
+          if (!g) return;
+          chrome.notifications.create('gaidrid-pomo', {
+            type: 'basic', iconUrl: 'assets/icons/icon128.png',
+            title: 'Gaidrid · Focus timer', message: msg, priority: 1
+          });
+        });
+      }
+    } catch (e) {}
+  }
+  pomoChime();
+}
+function pomoCreditTask() {
+  const task = taskList().find((tk) => tk.id === state.activeTask);
+  if (!task || task.done) return;
+  state.tasks = taskList().map((tk) => (tk.id === task.id ? { id: tk.id, text: tk.text, done: true } : tk));
+  state.activeTask = null;
+  if (typeof paintTasks === 'function') paintTasks();
+}
+function pomoFinish(firedMode) {
+  const mode = firedMode || state.pomoMode;
+  const next = focusFinishState(mode, state.pomoDuration, Date.now());
+  pomoAlarmClear();
+  clearInterval(pomoTimer);
+  state.pomoLeftCached = 0;
+  state.pomoMode = next.mode;
+  state.pomoEndsAt = next.running ? next.endsAt : 0;
+  state.pomoRunning = next.running;
+  pomoStarted = false;
+  if (next.doneFocus) { recordPomoSession(); pomoCreditTask(); }
+  pomoPaint();
+  if (next.doneFocus) pomoNotifyDone(t('pomo_focus_done'));
+  if (window.GaidridSave) window.GaidridSave();
+}
+function pomoStart() {
+  const seconds = pomoLeftSeconds() || focusDurationSeconds(state.pomoDuration);
+  state.pomoEndsAt = Date.now() + seconds * 1000;
+  state.pomoRunning = true;
+  pomoStarted = true;
+  state.pomoLeftCached = 0;
+  pomoAlarmSet(state.pomoEndsAt);
+  clearInterval(pomoTimer);
+  pomoTimer = setInterval(pomoTick, 1000);
+  pomoPaint();
+  if (window.GaidridSave) window.GaidridSave();
+}
+function pomoPause() {
+  state.pomoLeftCached = pomoLeftSeconds();
+  state.pomoRunning = false;
+  state.pomoEndsAt = 0;
+  pomoAlarmClear();
+  clearInterval(pomoTimer);
+  pomoPaint();
+  if (window.GaidridSave) window.GaidridSave();
+}
+function pomoTick() {
+  if (!state.pomoRunning) return;
+  if (Date.now() < state.pomoEndsAt) { pomoPaint(); return; }
+  pomoFinish(state.pomoMode);
+}
+function pomoRestore() {
+  const restored = focusRestore(state, Date.now());
+  state.pomoDuration = restored.duration;
+  state.pomoMode = restored.mode;
+  state.pomoEndsAt = restored.endsAt;
+  state.pomoRunning = restored.running;
+  pomoStarted = restored.running;
+  if (restored.expired) {
+    pomoFinish(restored.expiredMode);
+    return;
+  }
+  if (restored.running) {
+    pomoAlarmSet(restored.endsAt);
+    clearInterval(pomoTimer);
+    pomoTimer = setInterval(pomoTick, 1000);
+  }
+  pomoPaint();
+}
+function pomoSkipBreakNow() {
+  const idle = focusSkipBreak(state.pomoDuration);
+  state.pomoMode = idle.mode;
+  state.pomoEndsAt = 0;
+  state.pomoRunning = false;
+  pomoStarted = false;
+  state.pomoLeftCached = 0;
+  pomoAlarmClear();
+  clearInterval(pomoTimer);
+  pomoPaint();
+  if (window.GaidridSave) window.GaidridSave();
 }
 
 /* ---- Daily quote (local rotation, no network) ---- */
@@ -3502,24 +3646,25 @@ function paintThemeSeg() {
 }
 
 (function gaidridV2() {
-  pomoPaint();
+  pomoRestore();
   const pt = document.getElementById('pomoToggle');
-  if (pt) pt.addEventListener('click', () => {
-    pomoOn = !pomoOn;
-    if (pomoOn) {
-      pomoEndsAt = Date.now() + pomoLeft * 1000;
-      pomoTimer = setInterval(pomoTick, 1000);
-    } else clearInterval(pomoTimer);
-    pomoPaint();
+  if (pt) pt.addEventListener('click', () => { if (state.pomoRunning) pomoPause(); else pomoStart(); });
+  // Switch rows: on touch the whole row is the target; the track stays 48x24.
+  document.querySelectorAll('.nt-switch-row').forEach((row) => {
+    const btn = row.querySelector('button');
+    if (btn) row.addEventListener('click', (e) => { if (!e.target.closest('button')) btn.click(); });
+  });
+  const ps = document.getElementById('pomoSkip');
+  if (ps) ps.addEventListener('click', pomoSkipBreakNow);
+  document.querySelectorAll('#pomoDurations [data-pomo-min]').forEach((b) => {
+    b.addEventListener('click', () => {
+      state.pomoDuration = Number(b.getAttribute('data-pomo-min')) || 25;
+      pomoSkipBreakNow();
+      if (window.GaidridSave) window.GaidridSave();
+    });
   });
   const pr = document.getElementById('pomoReset');
-  if (pr) pr.addEventListener('click', () => {
-    pomoOn = false;
-    clearInterval(pomoTimer);
-    pomoLeft = pomoMode === 'focus' ? POMO_FOCUS : POMO_BREAK;
-    pomoEndsAt = Date.now() + pomoLeft * 1000;
-    pomoPaint();
-  });
+  if (pr) pr.addEventListener('click', pomoSkipBreakNow);
   const pnb = document.getElementById('pomoNotifyBtn');
   if (pnb) pnb.addEventListener('click', async () => {
     if (!state.pomoNotify) {
@@ -3817,6 +3962,14 @@ function cycleTheme() {
   const order = ['light', 'dark', 'auto'];
   const cur = state.themeMode || 'auto';
   state.themeMode = order[(order.indexOf(cur) + 1) % order.length];
+  if (typeof applyTheme === 'function') applyTheme();
+  if (typeof paintThemeSeg === 'function') paintThemeSeg();
+  if (window.GaidridSave) window.GaidridSave();
+}
+// The context menu offers the two explicit themes only: auto is a Settings
+// choice, and showing the resolved one keeps the next click predictable.
+function toggleThemeQuick() {
+  state.themeMode = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
   if (typeof applyTheme === 'function') applyTheme();
   if (typeof paintThemeSeg === 'function') paintThemeSeg();
   if (window.GaidridSave) window.GaidridSave();
@@ -4187,7 +4340,7 @@ function paintTasks() {
   if (box) {
     const list = taskList();
     box.innerHTML = list.length ? list.map((tk) =>
-      '<div class="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-gray-50 dark:bg-white/[0.06] border border-gray-100 dark:border-white/10">'
+      '<div data-task-row="' + escHtml(tk.id) + '" tabindex="-1" class="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-gray-50 dark:bg-white/[0.06] border border-gray-100 dark:border-white/10">'
       + '<button type="button" data-tasktoggle="' + escHtml(tk.id) + '" aria-label="' + escHtml(t('task_toggle')) + '" class="w-6 h-6 rounded-md border flex items-center justify-center shrink-0 transition-colors ' + (tk.done ? 'bg-google-blue border-google-blue text-white' : 'border-gray-300 dark:border-white/20 text-transparent hover:border-google-blue') + '"><i class="fa-solid fa-check text-[10px]"></i></button>'
       + '<span class="text-xs flex-1 truncate ' + (tk.done ? 'line-through text-gray-400' : 'text-gray-700 dark:text-gray-200') + '">' + escHtml(tk.text) + '</span>'
       + '<button type="button" data-taskdel="' + escHtml(tk.id) + '" aria-label="' + escHtml(t('task_delete')) + '" class="w-8 h-8 rounded-full flex items-center justify-center text-gray-300 dark:text-gray-600 hover:text-red-500 transition-colors shrink-0"><i class="fa-solid fa-xmark text-[10px]"></i></button>'
@@ -4642,7 +4795,7 @@ function topTileHTML(s, idx) {
      span, so without it long labels escape the 64px tile and touch the next
      one. The inner marquee span is a block of the same width, so the clip box
      and the animated text share one geometry at every viewport width. */
-  const titleBox = '<span class="block text-[11px] text-gray-500 dark:text-gray-400 truncate w-full min-w-0 text-center"><span class="marq block w-full">' + escHtml(label) + '</span></span>';
+  const titleBox = '<span class="block text-xs text-gray-500 dark:text-gray-400 truncate w-full min-w-0 text-center"><span class="marq block w-full">' + escHtml(label) + '</span></span>';
   return '<a href="' + escHtml(s.url) + '" class="group relative flex flex-col items-center gap-1.5 w-16 py-2 rounded-xl shrink-0 min-w-0 hover:bg-gray-100 dark:hover:bg-white/10 transition-all">'
     + '<span class="absolute top-1 end-1.5 text-[9px] font-bold text-gray-300 dark:text-gray-600">' + (idx + 1) + '</span>'
     + iconBox + titleBox + '</a>';
@@ -4804,4 +4957,214 @@ function closeCardMenus() {
     new MutationObserver(sync).observe(box, { childList: true, subtree: true });
   }
   sync();
+})();
+
+/* ---- Context-menu actions ------------------------------------------------
+   One registry owned by js/context-menu.js. Each action closes over the same
+   state and helpers the visible controls use, so the menu cannot drift from
+   the product's own behaviour. Destructive entries are confirmed by the menu
+   before these run. */
+(function gaidridContextActions() {
+  const reg = window.GaidridContextMenu && window.GaidridContextMenu.registerAction;
+  if (typeof reg !== 'function') return;
+  const save = () => { if (window.GaidridSave) window.GaidridSave(); };
+  const copy = (text) => {
+    if (!text || !navigator.clipboard) return;
+    navigator.clipboard.writeText(text).then(() => {
+      if (typeof wsNotify === 'function') wsNotify(t('notes_copied'));
+    }).catch(() => {});
+  };
+
+  reg('page:add-shortcut', () => openAddAppModal(null));
+  reg('window:minimize', (d) => { if (window.GaidridWindows) window.GaidridWindows.minimize(d.windowId); });
+  reg('window:recentre', (d) => { if (window.GaidridWindows) window.GaidridWindows.recentre(d.windowId); });
+  reg('window:close', (d) => { if (window.GaidridWindows) window.GaidridWindows.close(d.windowId); });
+  reg('page:new-note', () => { if (typeof openNotes === 'function') openNotes(); });
+  reg('page:start-focus', () => { if (typeof openPomo === 'function') openPomo(); });
+  reg('page:change-theme', () => toggleThemeQuick());
+  reg('page:settings', () => openSettings());
+  reg('window:action', (d) => {
+    const b = d.windowActionId && document.getElementById(d.windowActionId);
+    if (b) b.click();
+  });
+  reg('topsite:open', (d) => { if (d.url) window.location.href = d.url; });
+  reg('topsite:new-tab', (d) => { if (d.url) window.open(d.url, '_blank', 'noopener'); });
+  reg('topsite:copy-link', (d) => copy(d.url));
+  reg('topsite:add-shortcut', (d) => openAddAppModal({ title: d.title || '', url: d.url || '' }));
+  reg('workspace:restore', (d) => {
+    const card = [...document.querySelectorAll('#wsList [data-ws-name]')].find((c) => c.getAttribute('data-ws-name') === d.name);
+    if (card) card.click();
+  });
+  reg('workspace:rename', (d) => {
+    const b = [...document.querySelectorAll('#wsList [data-wstile]')].find((x) => x.getAttribute('data-wstile') === d.name + ':rename');
+    if (b) b.click();
+  });
+  reg('workspace:save-current', (d) => {
+    const ws = findWsByName(d.name);
+    if (!ws) return;
+    const apply = (captured) => {
+      const tabs = (captured || []).filter((tb) => tb && validTabUrl(tb.url))
+        .map((tb) => ({ title: String(tb.title || ''), url: String(tb.url) }));
+      if (!tabs.length) { if (typeof wsNotify === 'function') wsNotify(t('ws_saved_empty')); return; }
+      state.workspaces = sanitizeWorkspaceList(wsList()).map((w) => (w.name === d.name
+        ? sanitizeWorkspace({ id: w.id, name: w.name, tabs: tabs, savedAt: Date.now() }) : w)).filter(Boolean);
+      renderWorkspaces();
+      save();
+      if (typeof wsNotify === 'function') wsNotify(t('ws_saved').replace('{name}', d.name));
+    };
+    try {
+      if (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.query) {
+        chrome.tabs.query({}, (tabs) => { void (chrome.runtime && chrome.runtime.lastError); apply(tabs || []); });
+        return;
+      }
+    } catch (e) {}
+    apply(window.__gaidridPendingTabs || []);
+  });
+  reg('workspace:copy-links', (d) => {
+    const ws = findWsByName(d.name);
+    if (ws) copy((ws.tabs || []).map((tb) => tb.url).filter(Boolean).join('\n'));
+  });
+  reg('workspace:delete', (d) => {
+    const ws = findWsByName(d.name);
+    if (!ws) return;
+    openConfirmModal(t('ws_del_confirm').replace('{name}', ws.name), t('delete'), () => {
+      state.workspaces = sanitizeWorkspaceList(wsList()).filter((w) => w.name !== d.name);
+      renderWorkspaces();
+      save();
+    });
+  });
+  reg('dashboard:open', (d) => {
+    const b = document.querySelector('#dashboardRows [data-dash-tool="' + String(d.tool || '').replace(/["\\]/g, '') + '"]');
+    if (b) b.click();
+  });
+  reg('weather:open', () => { const b = document.getElementById('weatherWidget'); if (b) b.click(); });
+  reg('weather:refresh', () => { const b = document.getElementById('weatherRefreshBtn'); if (b) b.click(); });
+  reg('weather:hide', () => {
+    state.showWeather = false;
+    if (typeof syncSettingsUI === 'function') syncSettingsUI();
+    save();
+  });
+  const insertText = (text, plain) => {
+    const value = String(text || '');
+    if (!value) return;
+    const active = document.activeElement;
+    if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA') && typeof active.setRangeText === 'function') {
+      active.setRangeText(value, active.selectionStart, active.selectionEnd, 'end');
+      active.dispatchEvent(new Event('input', { bubbles: true }));
+      return;
+    }
+    if (!plain && document.execCommand) {
+      try { if (document.execCommand('paste')) return; } catch (e) {}
+    }
+    if (document.execCommand) {
+      try { document.execCommand('insertText', false, value); } catch (e) {}
+    }
+  };
+  reg('text:cut', () => { try { document.execCommand('cut'); } catch (e) {} });
+  reg('text:copy', () => { try { document.execCommand('copy'); } catch (e) {} });
+  reg('text:paste', (d) => insertText(d.clipboardText, false));
+  reg('text:paste-plain', (d) => insertText(d.clipboardText, true));
+  reg('text:select-all', () => {
+    const active = document.activeElement;
+    if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA') && active.select) active.select();
+    else { try { document.execCommand('selectAll'); } catch (e) {} }
+  });
+  reg('text:search-selection', (d) => {
+    const text = String((d && d.selectedText) || '').trim();
+    if (!text) return;
+    const input = document.getElementById('searchInput');
+    const form = document.getElementById('searchForm');
+    if (input) {
+      input.value = text;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    if (form) form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  });
+  reg('page:paste-search', (d) => {
+    const text = String((d && d.clipboardText) || '').trim();
+    if (!text) return;
+    const input = document.getElementById('searchInput');
+    const form = document.getElementById('searchForm');
+    if (input) {
+      input.value = text;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    if (form) form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  });
+
+  reg('shortcut:open', (d) => {
+    const app = state.apps[d.appIndex];
+    if (app && app.url) window.location.href = app.url;
+  });
+  reg('shortcut:edit', (d) => {
+    const app = state.apps[d.appIndex];
+    if (app) openAddAppModal(app);
+  });
+  reg('shortcut:color', (d) => {
+    const app = state.apps[d.appIndex];
+    if (!app) return;
+    openAddAppModal(app);
+    requestAnimationFrame(() => {
+      const row = document.getElementById('appColorRow');
+      const first = row && row.querySelector('button');
+      if (first) first.focus();
+    });
+  });
+  reg('shortcut:new-tab', (d) => {
+    const app = state.apps[d.appIndex];
+    if (app && app.url) window.open(app.url, '_blank', 'noopener');
+  });
+  reg('shortcut:delete', (d) => {
+    if (!state.apps[d.appIndex]) return;
+    state.apps.splice(d.appIndex, 1);
+    renderApps();
+    save();
+  });
+
+  reg('task:toggle', (d) => {
+    state.tasks = taskList().map((tk) => (tk.id === d.taskId ? { id: tk.id, text: tk.text, done: !tk.done } : tk));
+    paintTasks();
+    save();
+  });
+  reg('task:edit', (d) => {
+    const task = taskList().find((tk) => tk.id === d.taskId);
+    if (!task) return;
+    openPromptModal({ title: t('prompt_default'), value: task.text }, (value) => {
+      const text = String(value || '').trim().slice(0, 120);
+      if (!text) return;
+      state.tasks = taskList().map((tk) => (tk.id === d.taskId ? { id: tk.id, text: text, done: tk.done } : tk));
+      paintTasks();
+      save();
+    });
+  });
+  reg('task:delete', (d) => {
+    state.tasks = taskList().filter((tk) => tk.id !== d.taskId);
+    if (state.activeTask === d.taskId) state.activeTask = null;
+    paintTasks();
+    save();
+  });
+
+  reg('news:open', (d) => { if (typeof openArticle === 'function') openArticle(d.newsIndex); });
+  reg('news:mark', (d) => {
+    const link = d.newsLink;
+    if (!link) return;
+    if (isNewsRead(link)) state.newsRead = (state.newsRead || []).filter((l) => l !== link);
+    else markNewsRead(link);
+    renderNewsList();
+    save();
+  });
+  reg('news:copy-link', (d) => copy(d.newsLink));
+
+  reg('tab:close', (d) => {
+    if (!window.GaidridTabManagerActions) return;
+    openConfirmModal(t('tm_close_confirm').replace('{n}', '1'), t('delete'), () => window.GaidridTabManagerActions.closeTab(d.tabKey));
+  });
+  reg('tab:close-others', (d) => {
+    if (!window.GaidridTabManagerActions) return;
+    openConfirmModal(t('ctx_close_others_confirm'), t('delete'), () => window.GaidridTabManagerActions.closeOthers(d.tabKey));
+  });
+  reg('tab:copy-url', (d) => {
+    if (window.GaidridTabManagerActions) window.GaidridTabManagerActions.copyUrl(d.tabKey);
+    else copy(d.tabUrl);
+  });
 })();

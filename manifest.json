@@ -19,8 +19,8 @@
   "background": {
     "service_worker": "js/background.js"
   },
-  "permissions": ["storage"],
-  "optional_permissions": ["topSites", "notifications", "tabs", "bookmarks"],
+  "permissions": ["storage", "alarms"],
+  "optional_permissions": ["topSites", "notifications", "tabs", "bookmarks", "clipboardRead", "clipboardWrite"],
   "commands": {
     "open-side-panel": {
       "suggested_key": {

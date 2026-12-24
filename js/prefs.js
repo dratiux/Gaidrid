@@ -28,6 +28,7 @@ const SYNC_KEYS = ['use24Hour', 'showSeconds', 'showDate', 'showGreeting', 'show
   'weatherLocation', 'isCelsius', 'userName', 'useGeolocation', 'geoLat', 'geoLon', 'geoAt',
   'showTopSites', 'themeMode', 'accent', 'autoNight', 'autoNightStart', 'autoNightEnd',
   'sportsLeague', 'sportsFav', 'sportsAuto', 'sportsShowFinished', 'pomoNotify',
+  'pomoEndsAt', 'pomoMode', 'pomoRunning', 'pomoDuration',
   'newsFeeds', 'newsAuto', 'newsFilter', 'newsFontStep',
   'lang', 'sectionOrder', 'showClock', 'showSearch', 'showQuote', 'showBookmarks', 'showWorkspaces', 'showDashboard',
   'bgStyle', 'bgWatermark', 'bgOpacity', // bgOpacity kept for backup compat; UI fixes opacity at 0.08
@@ -99,6 +100,8 @@ function collectPrefs(state, dark) {
     sportsLeague: state.sportsLeague, sportsDay: state.sportsDay,
     sportsFav: state.sportsFav, sportsAuto: state.sportsAuto, sportsShowFinished: state.sportsShowFinished,
     pomoNotify: state.pomoNotify,
+    pomoEndsAt: state.pomoEndsAt, pomoMode: state.pomoMode,
+    pomoRunning: state.pomoRunning, pomoDuration: state.pomoDuration,
     newsFeeds: state.newsFeeds, newsAuto: state.newsAuto,
     newsRead: state.newsRead, newsFilter: state.newsFilter, newsFontStep: state.newsFontStep,
     lang: state.lang,

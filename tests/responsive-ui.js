@@ -491,15 +491,16 @@ const rect = (page, sel) => page.evaluate((s) => {
             scrollPad: getComputedStyle(card).scrollPaddingTop,
             covered: !!(hit && hit.closest('#settingsSticky')),
             controls: (() => { const c = document.querySelector('#settingsModal .window-controls'); return c ? getComputedStyle(c).display : null; })(),
+            closeHidden: getComputedStyle(close).display === 'none',
             scrollTop: card.scrollTop,
             canScroll: card.scrollHeight > card.clientHeight + 1
           };
         });
         assert.ok(!m.canScroll || m.scrollTop > 0, 'a scrollable panel actually scrolled');
         assert.ok(Math.abs(m.stickyTop - m.cardTop) < 2, 'sticky block at the panel top');
-        assert.ok(m.controls === 'none' || (m.closeTop >= m.cardTop - 1 && m.closeBottom <= m.stickyBottom + 1), 'close stays visible when the sheet has controls');
+        assert.ok(m.controls === 'none' || m.closeHidden || (m.closeTop >= m.cardTop - 1 && m.closeBottom <= m.stickyBottom + 1), 'close stays visible when the sheet has controls');
         assert.ok(m.tabsTop >= m.cardTop - 1 && m.tabsTop < m.stickyBottom, 'tabs inside the block');
-        assert.strictEqual(m.scrollPad, '109px');
+        assert.strictEqual(m.scrollPad, w < 400 ? '96px' : '109px');
         assert.strictEqual(m.covered, true, 'solid block covers the band above the tabs');
       });
     }
@@ -510,25 +511,32 @@ const rect = (page, sel) => page.evaluate((s) => {
   for (const [w, h] of [[390, 844], [768, 1024]]) {
     const { context, page } = await openPage(browser, port, w, h);
     await page.click('#settingsBtn');
-    await page.waitForTimeout(200);
-    await check(`window ${w}x${h}: bottom sheet without window controls`, async () => {
+    await page.waitForTimeout(400);
+    await check(`window ${w}x${h}: bottom sheet has no X, grabber closes`, async () => {
       const m = await page.evaluate(() => {
         const card = document.querySelector('#settingsModal > div');
         const r = card.getBoundingClientRect();
         const cs = getComputedStyle(card);
         const controls = document.querySelector('#settingsModal .window-controls');
+        const min = document.querySelector('#settingsModal .window-min');
+        const close = document.getElementById('closeSettingsBtn');
+        const cr = close.getBoundingClientRect();
         const grab = document.querySelector('#settingsModal .window-grabber');
         return {
           left: Math.round(r.left), width: Math.round(r.width), bottomGap: Math.round(window.innerHeight - r.bottom),
           topRadius: parseFloat(cs.borderTopLeftRadius), bottomRadius: parseFloat(cs.borderBottomLeftRadius),
           controls: controls ? getComputedStyle(controls).display : null,
+          min: min ? getComputedStyle(min).display : null,
+          close: [Math.round(cr.width), Math.round(cr.height)],
           grabber: grab ? getComputedStyle(grab).display : null
         };
       });
       assert.ok(Math.abs(m.width - w) < 2, 'sheet spans the viewport: ' + m.width);
       assert.ok(Math.abs(m.bottomGap) < 2, 'sheet is bottom-aligned: ' + m.bottomGap);
       assert.ok(m.topRadius >= 20 && m.bottomRadius === 0, 'top-only radius');
-      assert.strictEqual(m.controls, 'none', 'desktop controls hidden');
+      assert.strictEqual(m.controls, 'flex', 'the sheet keeps its controls');
+      assert.strictEqual(m.min, 'none', 'minimise is not offered on a sheet');
+      assert.deepStrictEqual(m.close, [0, 0], 'the close X is removed from sheets');
       assert.strictEqual(m.grabber, 'block', 'grabber present');
       await page.mouse.click(5, 5);
       await page.waitForTimeout(150);
@@ -572,6 +580,362 @@ const rect = (page, sel) => page.evaluate((s) => {
     });
     await context.close();
   }
+
+  // --- Touch: sheets have no X (grabber closes) and 44px icon controls ---
+  for (const [w, h] of [[390, 844], [320, 640]]) {
+    const context = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true });
+    const page = await context.newPage();
+    await page.goto(`http://127.0.0.1:${port}/newtab.html`, { waitUntil: 'load' });
+    await page.evaluate(() => {
+      const b = document.getElementById('onboardDoneBtn');
+      const m = document.getElementById('onboardModal');
+      if (b && m && !m.classList.contains('opacity-0')) b.click();
+      const sp = document.getElementById('splash');
+      if (sp) sp.remove();
+    });
+    await page.waitForFunction(() => {
+      const m = document.getElementById('onboardModal');
+      return !m || m.classList.contains('opacity-0');
+    });
+    await check(`touch ${w}x${h}: every sheet close and icon control is 44px`, async () => {
+      const out = [];
+      for (const id of ['settingsModal', 'tasksModal', 'newsModal', 'addAppModal']) {
+        await page.evaluate((dialogId) => window.GaidridModals.open(dialogId), id);
+        await page.waitForTimeout(80);
+        out.push(await page.evaluate((dialogId) => {
+          const d = document.getElementById(dialogId);
+          const close = d.querySelector('.window-controls button[id^="close"], .window-head button[id^="close"], #tmCloseBtn, #weatherCloseBtn, .window-close');
+          const r = close ? close.getBoundingClientRect() : { width: 0, height: 0 };
+          const buttons = [...d.querySelectorAll('.window-head button')]
+            .filter((b) => b.getClientRects().length && getComputedStyle(b).display !== 'none')
+            .map((b) => { const q = b.getBoundingClientRect(); return { id: b.id, w: Math.round(q.width), h: Math.round(q.height) }; });
+          const a = document.activeElement;
+          const tray = document.getElementById('windowTray');
+          return { id: dialogId, close: [Math.round(r.width), Math.round(r.height)], buttons,
+            tray: tray ? getComputedStyle(tray).display : 'absent',
+            focusMin: a.classList.contains('window-min'), focusGrabber: a.classList.contains('window-grabber') };
+        }, id));
+        await page.evaluate((dialogId) => window.GaidridModals.close(dialogId), id);
+        await page.waitForTimeout(40);
+      }
+      assert.ok(out.every((x) => x.close[0] === 0 || x.close[1] === 0 || (x.close[0] >= 44 && x.close[1] >= 44)), 'form sheet close stays 44px, panel binders have no X ' + JSON.stringify(out));
+      assert.ok(out.every((x) => x.buttons.every((b) => b.w >= 44 && b.h >= 44)), 'icon controls ' + JSON.stringify(out));
+      assert.ok(out.every((x) => !x.focusMin && !x.focusGrabber), 'initial focus ' + JSON.stringify(out));
+      assert.ok(out.every((x) => x.tray !== 'flex'), 'no tray over a sheet ' + JSON.stringify(out));
+      await page.evaluate(() => { window.GaidridModals.open('settingsModal'); window.GaidridModals.open('tasksModal'); });
+      await page.waitForTimeout(120);
+      const twoSheetTray = await page.evaluate(() => {
+        const t = document.getElementById('windowTray');
+        return { display: t ? getComputedStyle(t).display : 'absent', open: ['settingsModal', 'tasksModal'].filter((id) => !document.getElementById(id).inert) };
+      });
+      assert.notStrictEqual(twoSheetTray.display, 'flex', 'tray appeared with two sheets ' + JSON.stringify(twoSheetTray));
+      await page.evaluate(() => { let n = 0; while (window.GaidridModals.depth() && n++ < 10) window.GaidridModals.closeTop(); });
+    });
+    await check(`touch ${w}x${h}: context rows and drawer overflow buttons are 44px`, async () => {
+      const m = await page.evaluate(async () => {
+        document.body.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 20, clientY: 20 }));
+        await new Promise((r) => setTimeout(r, 500));
+        const ctx = [...document.querySelectorAll('.ctx-item')].map((b) => Math.round(b.getBoundingClientRect().height));
+        if (window.GaidridContextMenu) window.GaidridContextMenu.close(false);
+        document.getElementById('appsDrawerBtn').click();
+        await new Promise((r) => setTimeout(r, 300));
+        const card = [...document.querySelectorAll('#appsDrawer .card-menu-btn')].map((b) => {
+          const q = b.getBoundingClientRect();
+          return [Math.round(q.width), Math.round(q.height)];
+        });
+        const close = document.getElementById('closeDrawerBtn');
+        if (close) close.click();
+        return { ctx, card };
+      });
+      assert.ok(m.ctx.length > 0 && m.ctx.every((h) => h >= 44), 'context rows ' + JSON.stringify(m.ctx));
+      assert.ok(m.card.length > 0 && m.card.every(([cw, ch]) => cw >= 44 && ch >= 44), 'card menu buttons ' + JSON.stringify(m.card));
+    });
+    await context.close();
+  }
+
+
+  // --- Part A: switcher, grabber, pressed states, targets, sticky, touch ---
+  async function openTouch(w, h) {
+    const context = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true });
+    const page = await context.newPage();
+    await page.route('**/*', (route) => {
+      const url = route.request().url();
+      if (url.startsWith(`http://127.0.0.1:${port}/`)) return route.continue();
+      return route.fulfill({ status: 200, contentType: 'application/rss+xml', body: '<?xml version="1.0"?><rss version="2.0"><channel><title>F</title><link>http://127.0.0.1/</link><item><title>Story</title><link>http://127.0.0.1/story</link><pubDate>Mon, 01 Jan 2024 00:00:00 GMT</pubDate><description>Body</description></item></channel></rss>' });
+    });
+    await page.goto(`http://127.0.0.1:${port}/newtab.html`, { waitUntil: 'load' });
+    await page.evaluate(() => {
+      const b = document.getElementById('onboardDoneBtn');
+      const m = document.getElementById('onboardModal');
+      if (b && m && !m.classList.contains('opacity-0')) b.click();
+      const sp = document.getElementById('splash');
+      if (sp) sp.remove();
+    });
+    await page.waitForFunction(() => {
+      const m = document.getElementById('onboardModal');
+      return !m || m.classList.contains('opacity-0');
+    });
+    return { context, page };
+  }
+  const pressBg = async (page, sel) => {
+    const box = await page.evaluate((s) => {
+      const r = document.querySelector(s).getBoundingClientRect();
+      return { x: r.x, y: r.y, width: r.width, height: r.height };
+    }, sel);
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(300);
+    const m = await page.evaluate((s) => {
+      const el = document.querySelector(s);
+      const cs = getComputedStyle(el);
+      const before = getComputedStyle(el, '::before');
+      const r = el.getBoundingClientRect();
+      return { bg: cs.backgroundColor, beforeBg: before.backgroundColor, beforeW: before.width, beforeH: before.height, w: r.width, h: r.height };
+    }, sel);
+    await page.mouse.up();
+    return m;
+  };
+
+  await check('touch 390: switcher appears only with more than one sheet and lists both', async () => {
+    const { context, page } = await openTouch(390, 844);
+    await page.evaluate(() => document.getElementById('settingsBtn').click());
+    await page.waitForTimeout(250);
+    const one = await page.evaluate(() => {
+      const sw = document.querySelector('#settingsModal .window-switch');
+      return sw ? getComputedStyle(sw).display : 'absent';
+    });
+    assert.strictEqual(one, 'absent', 'one sheet must have no switcher, got ' + one);
+    await page.evaluate(() => document.getElementById('tasksBtn').click());
+    await page.waitForTimeout(250);
+    const two = await page.evaluate(async () => {
+      const sw = document.querySelector('#tasksModal .window-switch');
+      const shown = !!sw && getComputedStyle(sw).display !== 'none';
+      if (!shown) return { shown, items: [] };
+      sw.click();
+      await new Promise((r) => setTimeout(r, 80));
+      const items = [...document.querySelectorAll('#contextMenu [data-ctx-id^="switch:"]')].map((b) => b.dataset.ctxId).sort();
+      return { shown, items };
+    });
+    assert.ok(two.shown, 'switcher visible with two sheets');
+    assert.deepStrictEqual(two.items, ['switch:settingsModal', 'switch:tasksModal']);
+    await context.close();
+  });
+
+  await check('touch 390: sheet has no X and the grabber is a 44px close control', async () => {
+    const { context, page } = await openTouch(390, 844);
+    await page.evaluate(() => document.getElementById('tasksBtn').click());
+    await page.waitForTimeout(250);
+    const m = await page.evaluate(() => {
+      const d = document.getElementById('tasksModal');
+      const close = d.querySelector('.window-controls button[id^="close"], .window-close');
+      const g = d.querySelector('.window-grabber');
+      const gr = g.getBoundingClientRect();
+      const after = getComputedStyle(g, '::after');
+      return {
+        closeDisplay: close ? getComputedStyle(close).display : 'absent',
+        grabH: Math.round(gr.height), handle: [after.width, after.height],
+        aria: g.getAttribute('aria-label')
+      };
+    });
+    assert.strictEqual(m.closeDisplay, 'none', 'close X must be removed from sheets');
+    assert.ok(m.grabH >= 44, 'grabber hit area height ' + m.grabH);
+    assert.strictEqual(m.handle[0], '36px');
+    assert.strictEqual(m.handle[1], '4px');
+    assert.strictEqual(m.aria, 'Close');
+    const g = await rect(page, '#grabber-tasksModal');
+    await page.touchscreen.tap(g.x + g.w / 2, g.y + g.h / 2);
+    await page.waitForTimeout(200);
+    assert.ok(await page.evaluate(() => document.getElementById('tasksModal').inert), 'grabber tap closes');
+    await page.evaluate(() => document.getElementById('notesBtn').click());
+    await page.waitForTimeout(250);
+    await page.touchscreen.tap(30, 300);
+    await page.waitForTimeout(200);
+    assert.ok(await page.evaluate(() => document.getElementById('notesModal').inert), 'outside tap closes');
+    await page.evaluate(() => { window.GaidridModals.open('pomoModal'); });
+    await page.waitForTimeout(250);
+    const pg = await rect(page, '#grabber-pomoModal');
+    await page.mouse.move(pg.x + pg.w / 2, pg.y + pg.h / 2);
+    await page.mouse.down();
+    await page.mouse.move(pg.x + pg.w / 2, pg.y + 150, { steps: 8 });
+    await page.mouse.up();
+    await page.waitForTimeout(200);
+    assert.ok(await page.evaluate(() => document.getElementById('pomoModal').inert), 'grabber swipe closes');
+    await context.close();
+  });
+
+  await check('touch 390: title drag dismisses, snap-back drag does not swallow the next tap', async () => {
+    const { context, page } = await openTouch(390, 844);
+    await page.evaluate(() => document.getElementById('pomoBtn').click());
+    await page.waitForTimeout(250);
+    const touchAction = await page.evaluate(() => getComputedStyle(document.querySelector('#pomoModal .window-head')).touchAction);
+    assert.strictEqual(touchAction, 'none', 'sheet header needs touch-action none');
+    const title = await page.locator('#pomoModal .window-title').boundingBox();
+    await page.mouse.move(title.x + 30, title.y + title.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(title.x + 30, title.y + 40, { steps: 6 });
+    await page.mouse.up();
+    await page.waitForTimeout(150);
+    assert.ok(await page.evaluate(() => !document.getElementById('pomoModal').inert), 'snap-back keeps the sheet open');
+    const g = await rect(page, '#grabber-pomoModal');
+    await page.touchscreen.tap(g.x + g.w / 2, g.y + g.h / 2);
+    await page.waitForTimeout(200);
+    assert.ok(await page.evaluate(() => document.getElementById('pomoModal').inert), 'tap after snap-back drag closes');
+    await context.close();
+  });
+
+  await check('touch 390: sheet body controls are at least 44px', async () => {
+    const { context, page } = await openTouch(390, 844);
+    const small = [];
+    const measure = async (panel, sels) => {
+      const m = await page.evaluate((list) => list.map((s) => {
+        const el = document.querySelector(s);
+        if (!el) return { s, w: -1, h: -1 };
+        const r = el.getBoundingClientRect();
+        return { s, w: Math.round(r.width), h: Math.round(r.height), minH: getComputedStyle(el).minHeight };
+      }), sels);
+      for (const x of m) {
+        if (x.w === 0 && x.h === 0) continue;
+        if (x.h < 44) small.push(panel + ' ' + x.s + ' ' + x.w + 'x' + x.h);
+      }
+      const mr = await page.evaluate(() => {
+        const el = document.getElementById('newsMarkRead');
+        return el ? getComputedStyle(el).minHeight : null;
+      });
+      if (panel === 'news' && mr !== '44px') small.push('news #newsMarkRead min-height ' + mr);
+      return m;
+    };
+    await page.evaluate(() => document.getElementById('settingsBtn').click());
+    await page.waitForTimeout(250);
+    let rows = await page.evaluate(() => ['showTopBtn', 'showBkmBtn', 'showWsBtn', 'showDashBtn', 'palTabsBtn', 'palBookmarksBtn'].map((id) => {
+      const row = document.getElementById(id).closest('div.flex');
+      const r = row.getBoundingClientRect();
+      return { id, h: Math.round(r.height) };
+    }));
+    for (const r of rows) if (r.h < 44) small.push('settings switch row ' + r.id + ' h=' + r.h);
+    await measure('settings', ['.settings-tab', '#userNameInput', '#langField']);
+    await page.evaluate(() => { let n = 0; while (window.GaidridModals.depth() && n++ < 10) window.GaidridModals.closeTop(); });
+    await page.evaluate(() => document.getElementById('tasksBtn').click());
+    await page.waitForTimeout(250);
+    await measure('tasks', ['#tasksInput', '#tasksAddBtn', '#tasksClearBtn']);
+    await page.evaluate(() => { let n = 0; while (window.GaidridModals.depth() && n++ < 10) window.GaidridModals.closeTop(); });
+    await page.evaluate(() => document.getElementById('notesBtn').click());
+    await page.waitForTimeout(250);
+    await measure('notes', ['#notesCopyBtn']);
+    await page.evaluate(() => { let n = 0; while (window.GaidridModals.depth() && n++ < 10) window.GaidridModals.closeTop(); });
+    await page.evaluate(() => document.getElementById('pomoBtn').click());
+    await page.waitForTimeout(250);
+    await page.evaluate(() => { state.pomoMode = 'break'; pomoPaint(); });
+    await measure('focus', ['#pomoToggle', '#pomoDurations [data-pomo-min="25"]', '#pomoSkip']);
+    await page.evaluate(() => { let n = 0; while (window.GaidridModals.depth() && n++ < 10) window.GaidridModals.closeTop(); });
+    await page.evaluate(() => document.getElementById('sportsBtn').click());
+    await page.waitForTimeout(250);
+    await measure('sports', ['#sportsTabMatches', '#sportsPrevDay', '#sportsNextDay']);
+    await page.evaluate(() => { let n = 0; while (window.GaidridModals.depth() && n++ < 10) window.GaidridModals.closeTop(); });
+    await page.evaluate(() => { window.chrome = window.chrome || {}; chrome.permissions = { contains: (o, cb) => cb(true), request: (o, cb) => { if (cb) cb(true); } }; });
+    await page.evaluate(() => document.getElementById('newsBtn').click());
+    await page.waitForTimeout(400);
+    await measure('news', ['#newsSearchInput', '#newsMarkRead', '#newsFilters .nt-chip']);
+    await page.evaluate(() => { let n = 0; while (window.GaidridModals.depth() && n++ < 10) window.GaidridModals.closeTop(); });
+    await page.evaluate(() => document.getElementById('infoBtn').click());
+    await page.waitForTimeout(250);
+    const about = await page.evaluate(() => {
+      const pick = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; };
+      return {
+        social: pick(document.querySelector('#aboutModal a[aria-label="Facebook"]')),
+        paypal: pick(document.querySelector('#aboutModal a[href*="paypal"]')),
+        legal: pick(document.querySelector('#aboutModal a[data-i18n="about_license"]'))
+      };
+    });
+    for (const [k, v] of Object.entries(about)) if (v && (v[0] < 44 || v[1] < 44)) small.push('about ' + k + ' ' + v.join('x'));
+    assert.deepStrictEqual(small, []);
+    await context.close();
+  });
+
+  await check('touch 390: pressed feedback is accent 8% on the control box', async () => {
+    const { context, page } = await openTouch(390, 844);
+    const accent = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent-rgb').trim().split(/\s+/).map(Number));
+    const expect = 'rgba(' + accent.join(', ') + ', 0.08)';
+    const bad = [];
+    const see = async (label, sel) => {
+      const m = await pressBg(page, sel);
+      if (m.bg !== expect) bad.push(label + ' bg=' + m.bg);
+    };
+    await page.evaluate(() => document.getElementById('settingsBtn').click());
+    await page.waitForTimeout(250);
+    await see('switch', '#showTopBtn');
+    await page.evaluate(() => { let n = 0; while (window.GaidridModals.depth() && n++ < 10) window.GaidridModals.closeTop(); });
+    await page.evaluate(() => document.getElementById('sportsBtn').click());
+    await page.waitForTimeout(250);
+    await see('sports tab', '#sportsTabTable');
+    await page.evaluate(() => { let n = 0; while (window.GaidridModals.depth() && n++ < 10) window.GaidridModals.closeTop(); });
+    await page.evaluate(() => { window.chrome = window.chrome || {}; chrome.permissions = { contains: (o, cb) => cb(true), request: (o, cb) => { if (cb) cb(true); } }; });
+    await page.evaluate(() => document.getElementById('newsBtn').click());
+    await page.waitForTimeout(400);
+    await see('news chip', '#newsFilters .nt-chip');
+    await page.evaluate(() => { let n = 0; while (window.GaidridModals.depth() && n++ < 10) window.GaidridModals.closeTop(); });
+    await page.evaluate(() => document.getElementById('infoBtn').click());
+    await page.waitForTimeout(250);
+    await see('about social', '#aboutModal a[aria-label="GitHub"]');
+    assert.deepStrictEqual(bad, []);
+    await context.close();
+    const wide = await openTouch(1280, 800);
+    await wide.page.evaluate(() => document.getElementById('settingsBtn').click());
+    await wide.page.waitForTimeout(250);
+    const closeM = await pressBg(wide.page, '#closeSettingsBtn');
+    assert.ok(Math.abs(parseFloat(closeM.beforeW) - closeM.w) <= 1 && Math.abs(parseFloat(closeM.beforeH) - closeM.h) <= 1,
+      'close fill must fill the button: ' + JSON.stringify(closeM));
+    assert.strictEqual(closeM.beforeBg, expect, 'close pressed tint ' + closeM.beforeBg);
+    await wide.context.close();
+  });
+
+  await check('touch 320x640: settings sticky header is at most 96px with first setting visible', async () => {
+    const { context, page } = await openTouch(320, 640);
+    await page.evaluate(() => document.getElementById('settingsBtn').click());
+    await page.waitForTimeout(300);
+    const m = await page.evaluate(() => {
+      const sticky = document.getElementById('settingsSticky').getBoundingClientRect();
+      const card = document.querySelector('#settingsModal > div').getBoundingClientRect();
+      const first = document.getElementById('userNameInput').getBoundingClientRect();
+      return { stickyH: Math.round(sticky.height), firstVisible: first.top >= card.top && first.bottom <= card.bottom, scrollTop: document.querySelector('#settingsModal > div').scrollTop };
+    });
+    assert.ok(m.stickyH <= 96, 'sticky header height ' + m.stickyH);
+    assert.ok(m.firstVisible && m.scrollTop === 0, 'first setting visible without scrolling ' + JSON.stringify(m));
+    await context.close();
+  });
+
+  await check('viewport meta opts into resizes-content and sheet labels are at least 12px', async () => {
+    const { context, page } = await openPage(browser, port, 390, 844);
+    const meta = await page.evaluate(() => document.querySelector('meta[name="viewport"]').content);
+    assert.ok(meta.includes('interactive-widget=resizes-content'), 'meta=' + meta);
+    const sizes = await page.evaluate(async () => {
+      const fs = (el) => (el ? parseFloat(getComputedStyle(el).fontSize) : -1);
+      const click = (id) => document.getElementById(id).click();
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const closeAll = () => { let n = 0; while (window.GaidridModals.depth() && n++ < 10) window.GaidridModals.closeTop(); };
+      const out = {};
+      click('settingsBtn'); await wait(200);
+      out.settingsTab = fs(document.querySelector('.settings-tab'));
+      closeAll();
+      click('sportsBtn'); await wait(250);
+      out.dataBy = fs(document.querySelector('[data-i18n="sports_data_by"]'));
+      closeAll();
+      click('newsBtn'); await wait(350);
+      out.markRead = fs(document.getElementById('newsMarkRead'));
+      closeAll();
+      click('tasksBtn'); await wait(200);
+      out.clearDone = fs(document.getElementById('tasksClearBtn'));
+      closeAll();
+      click('notesBtn'); await wait(200);
+      out.notesCount = fs(document.getElementById('notesCount'));
+      closeAll();
+      click('infoBtn'); await wait(200);
+      out.legal = fs(document.querySelector('#aboutModal a[data-i18n="about_license"]'));
+      closeAll();
+      return out;
+    });
+    for (const [k, v] of Object.entries(sizes)) assert.ok(v >= 12, k + ' font-size ' + v);
+    await context.close();
+  });
 
   await browser.close();
   server.close();

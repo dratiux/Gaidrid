@@ -64,36 +64,7 @@ body {
   border-radius: var(--nt-radius-pill);
 }
 
-/* The one chip: leagues, news filters, default leagues, toolbar filters. */
-.nt-chip {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: var(--nt-control-h-dense);
-  padding: 0 var(--nt-chip-pad);
-  border: 1px solid var(--nt-border);
-  border-radius: var(--nt-radius-chip);
-  background: transparent;
-  color: var(--nt-text-muted);
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-  transition: background-color var(--nt-duration) var(--nt-ease), color var(--nt-duration) var(--nt-ease), border-color var(--nt-duration) var(--nt-ease), box-shadow var(--nt-duration) var(--nt-ease);
-}
-.nt-chip:hover {
-  background: rgba(0, 0, 0, 0.04);
-  color: rgb(var(--accent-rgb));
-}
-.dark .nt-chip:hover {
-  background: rgba(255, 255, 255, 0.06);
-}
-.nt-chip[aria-pressed="true"],
-.nt-segment[aria-pressed="true"] {
-  background: rgb(var(--accent-rgb) / 0.12);
-  border-color: rgb(var(--accent-rgb) / 0.35);
-  box-shadow: inset 0 0 0 2px rgb(var(--accent-rgb));
-  color: rgb(var(--accent-rgb));
-}
+
 /* Shortcut-card hover actions are icon-only controls too. */
 .card-menu-btn {
   min-width: var(--nt-control-h-dense);
@@ -141,6 +112,69 @@ body {
   height: var(--nt-control-h-dense);
   min-height: var(--nt-control-h-dense);
   white-space: nowrap;
+}
+/* Coarse pointers: body controls meet the 44px touch size. Switches keep
+   their 48x24 track; the whole row is the target instead. */
+@media (pointer: coarse) {
+  [role="dialog"][aria-modal="true"] :where(
+    button:not(.color-swatch):not(:has(> div)),
+    input:not([type="checkbox"]):not([type="radio"]),
+    select, textarea
+  ) {
+    min-height: var(--nt-control-h-touch);
+  }
+  [role="dialog"][aria-modal="true"] :where(.nt-chip, [data-league], [data-defleague], [data-newsfilter], [role="tab"], .nt-segment, .settings-tab) {
+    height: var(--nt-control-h-touch);
+  }
+  :is(#userNameInput, #weatherLocationInput, #newsFeedInput, #promptInput, #paletteInput, #tasksInput, #newsSearchInput, #tmSearch, #langField, #tasksAddBtn, #newsFeedAdd, #exportBtn, #importBtn, #tmSaveBtn, #tmSaveCloseBtn, #tmCloseSelBtn, #tmSettingsBtn, #pomoToggle, #tasksClearBtn, #newsMarkRead, #newsFeedsReset, #notesCopyBtn, #pomoSkip) {
+    min-height: var(--nt-control-h-touch);
+  }
+  :is(#sportsTabMatches, #sportsTabTable, #sportsTabFav) {
+    height: var(--nt-control-h-touch);
+    min-height: var(--nt-control-h-touch);
+  }
+  .nt-switch-row { min-height: var(--nt-control-h-touch); }
+  #aboutModal :is(.about-social, .about-donate) {
+    min-width: var(--nt-control-h-touch);
+    min-height: var(--nt-control-h-touch);
+  }
+  #aboutModal .about-legal a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--nt-control-h-touch);
+    padding-inline: 6px;
+  }
+}
+
+/* The one chip: leagues, news filters, default leagues, toolbar filters. */
+.nt-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--nt-control-h-dense);
+  padding: 0 var(--nt-chip-pad);
+  border: 1px solid var(--nt-border);
+  border-radius: var(--nt-radius-chip);
+  background: transparent;
+  color: var(--nt-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color var(--nt-duration) var(--nt-ease), color var(--nt-duration) var(--nt-ease), border-color var(--nt-duration) var(--nt-ease), box-shadow var(--nt-duration) var(--nt-ease);
+}
+.nt-chip:hover {
+  background: rgba(0, 0, 0, 0.04);
+  color: rgb(var(--accent-rgb));
+}
+.dark .nt-chip:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+.nt-chip[aria-pressed="true"],
+.nt-segment[aria-pressed="true"] {
+  background: rgb(var(--accent-rgb) / 0.12);
+  border-color: rgb(var(--accent-rgb) / 0.35);
+  box-shadow: inset 0 0 0 2px rgb(var(--accent-rgb));
+  color: rgb(var(--accent-rgb));
 }
 #sportsLeagues {
   display: grid;
@@ -244,7 +278,7 @@ textarea::selection {
   align-items: center;
   gap: 0.45rem;
   padding: 0.6rem 0.75rem 0.25rem;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.02em;
   color: #5b6470;
@@ -253,7 +287,7 @@ textarea::selection {
   color: rgba(255, 255, 255, 0.66);
 }
 .pal-group-h i {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   width: 1em;
   text-align: center;
   flex-shrink: 0;
@@ -542,6 +576,12 @@ textarea:focus-visible,
 .dark [tabindex]:focus-visible {
   outline-color: color-mix(in srgb, rgb(var(--accent-rgb)) 60%, white);
 }
+/* Programmatic focus on open must not read as a selected control. The class
+   is removed on the first real key or pointer interaction. */
+.focus-silent:focus,
+.focus-silent:focus-visible {
+  outline: none !important;
+}
 /* #searchWrap already glows on focus-within; a second ring would double up. */
 #searchInput:focus-visible {
   outline: none;
@@ -798,7 +838,9 @@ html.theme-swap body * {
   top: -24px;
   z-index: 10;
   margin-top: -24px;
+  margin-inline: -24px;
   padding-top: 24px;
+  padding-inline: 24px;
   background: #fff;
   border-block-end: 1px solid var(--nt-divider);
 }
@@ -807,6 +849,32 @@ html.theme-swap body * {
 }
 #settingsModal > div {
   scroll-padding-top: 109px;
+}
+/* Short screens: the sticky settings header compresses to at most 96px. */
+@media (max-width: 399px) {
+  .settings-sticky {
+    margin-bottom: 6px;
+    padding-top: 12px;
+  }
+  #settingsModal #settingsSticky > .window-grabber {
+    margin: -24px 0 0;
+  }
+  #settingsModal #settingsSticky .window-head {
+    min-height: 0;
+    padding-bottom: 2px;
+    margin-bottom: 0;
+  }
+  #settingsSticky .window-title {
+    font-size: 12px;
+    line-height: 16px;
+  }
+  #settingsTabs {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+  #settingsModal > div {
+    scroll-padding-top: 96px;
+  }
 }
 @media (max-width: 640px) {
   #settingsTabs {
@@ -817,7 +885,7 @@ html.theme-swap body * {
 .settings-tab {
   padding: 0.375rem 0.75rem;
   border-radius: 0.5rem;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
   color: var(--nt-text-muted);
@@ -831,6 +899,19 @@ html.theme-swap body * {
 }
 .settings-tab[aria-selected="true"] {
   background: rgb(var(--accent-rgb) / 0.12);
+  box-shadow: inset 0 0 0 2px rgb(var(--accent-rgb));
+  color: rgb(var(--accent-rgb));
+}
+/* Sports tabs consume the same selected treatment as every chip and tab. */
+#sportsTabMatches, #sportsTabTable, #sportsTabFav {
+  background: transparent;
+  color: var(--nt-text-muted);
+}
+#sportsTabMatches[aria-selected="true"],
+#sportsTabTable[aria-selected="true"],
+#sportsTabFav[aria-selected="true"] {
+  background: rgb(var(--accent-rgb) / 0.12);
+  box-shadow: inset 0 0 0 2px rgb(var(--accent-rgb));
   color: rgb(var(--accent-rgb));
 }
 
@@ -923,10 +1004,25 @@ button[id^="close"], #weatherCloseBtn, #tmCloseBtn {
   padding-inline: var(--nt-control-pad);
   border-radius: var(--nt-radius-control);
 }
+@media (pointer: coarse) {
+  #newsMarkRead { min-height: var(--nt-control-h-touch); }
+}
 #infoBtn {
   min-width: 2.75rem;
   min-height: 2.75rem;
 }
+/* One pressed treatment: an accent tint on the control's own box, radius
+   inherited from the control itself, no size change. */
+[role="dialog"][aria-modal="true"] :where(.nt-chip, [role="tab"], .settings-tab, .nt-segment):active,
+:is(#sportsTabMatches, #sportsTabTable, #sportsTabFav):active,
+#aboutModal :is(.about-social, .about-donate):active,
+:is(#showTopBtn, #showBkmBtn, #showWsBtn, #showDashBtn, #palTabsBtn, #palBookmarksBtn, #sportsAutoBtn, #sportsFinishedBtn, #pomoNotifyBtn):active {
+  background-color: rgb(var(--accent-rgb) / 0.08);
+}
+:is(button[id^="close"], #weatherCloseBtn, #tmCloseBtn):active::before {
+  background: rgb(var(--accent-rgb) / 0.08);
+}
+
 /* One swatch component for the accent and shortcut colour rows. */
 .color-swatch-row {
   display: flex;
@@ -1523,10 +1619,7 @@ html[data-wmoff] #ofField {
   transition: opacity var(--of-duration) var(--nt-ease),
               transform var(--of-duration) var(--nt-ease);
 }
-body:has(#searchForm:focus-within) #bgWatermark {
-  --of-mark-dim: 0.72;
-  transform: scale(0.99);
-}
+/* Focus keeps the mark still: the search shell's 1px accent ring is the cue. */
 
 /* Stage: time at the top edge, everything functional at the lower edge. */
 #ofStage {
@@ -1852,9 +1945,6 @@ header button,
   #bgWatermark {
     transition: none;
   }
-  body:has(#searchForm:focus-within) #bgWatermark {
-    transform: none;
-  }
 }
 
 /* ---- Open Field refinements ------------------------------------------------
@@ -2138,7 +2228,7 @@ header button,
 
 /* Custom checkbox: keeps the native input semantics, keyboard and change
    handlers, but replaces the classic OS control with an accent check. */
-[data-tm-key] {
+input[data-tm-key] {
   appearance: none;
   -webkit-appearance: none;
   display: inline-grid;
@@ -2152,7 +2242,7 @@ header button,
   background: transparent;
   cursor: pointer;
 }
-[data-tm-key]::after {
+input[data-tm-key]::after {
   content: '';
   width: 8px;
   height: 5px;
@@ -2161,18 +2251,18 @@ header button,
   transform: rotate(-45deg) translateY(-1px);
   opacity: 0;
 }
-[data-tm-key]:checked {
+input[data-tm-key]:checked {
   background: rgb(var(--accent-rgb));
   border-color: rgb(var(--accent-rgb));
 }
-[data-tm-key]:checked::after {
+input[data-tm-key]:checked::after {
   opacity: 1;
 }
-[data-tm-key]:focus-visible {
+input[data-tm-key]:focus-visible {
   outline: var(--ring-width) solid rgb(var(--accent-rgb));
   outline-offset: var(--ring-offset);
 }
-.dark [data-tm-key]:focus-visible {
+.dark input[data-tm-key]:focus-visible {
   outline-color: color-mix(in srgb, rgb(var(--accent-rgb)) 60%, white);
 }
 
@@ -2338,11 +2428,13 @@ header button,
   left: 50%;
   bottom: 16px;
   transform: translateX(-50%);
-  z-index: 200;
+  z-index: calc(var(--window-z-top, 100) + 10);
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 6px;
   max-width: calc(100vw - 32px);
-  overflow-x: auto;
+  overflow: visible;
   padding: 6px;
   border: 1px solid var(--nt-border);
   border-radius: 9999px;
@@ -2424,6 +2516,7 @@ header button,
   align-items: center;
   align-self: stretch;
   gap: 10px;
+  min-height: 44px;
   margin-inline: -24px;
   padding-inline: 24px;
   padding-bottom: 12px;
@@ -2452,6 +2545,7 @@ header button,
 #settingsSticky .window-head {
   padding-bottom: 10px;
   margin-block-end: 4px;
+  border-bottom: 0;
 }
 @media (min-width: 1025px) {
   .window-head {
@@ -2526,8 +2620,31 @@ header button,
   display: none;
 }
 @media (pointer: coarse) {
-  .window-actions > button:not(.hidden),
-  .window-controls > button:not(.hidden) {
+  :is(button[id^="close"], #weatherCloseBtn, #tmCloseBtn)::before {
+    width: 100%;
+    height: 100%;
+  }
+  [role="dialog"][aria-modal="true"] .window-head .window-controls > button:not(.hidden),
+  [role="dialog"][aria-modal="true"] .window-head .window-actions > button:not(.hidden),
+  [role="dialog"][aria-modal="true"] .window-head > button:not(.hidden),
+  #appsDrawer .window-head .window-controls > button:not(.hidden),
+  #appsDrawer .window-head > button:not(.hidden),
+  #weatherPanel .window-head .window-controls > button:not(.hidden) {
+    width: 2.75rem;
+    height: 2.75rem;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+  [role="dialog"][aria-modal="true"] :where(button:not(.color-swatch):not(:has(> div))):has(> i:only-child) {
+    width: 2.75rem;
+    min-width: 2.75rem;
+    height: 2.75rem;
+    min-height: 2.75rem;
+  }
+  .ctx-item {
+    height: 2.75rem;
+  }
+  .card-menu-btn {
     width: 2.75rem;
     height: 2.75rem;
     min-width: 2.75rem;
@@ -2546,14 +2663,18 @@ header button,
     display: block;
     position: relative;
     width: 100%;
-    height: 24px;
-    min-height: 24px;
+    height: 44px;
+    min-height: 44px;
     padding: 0;
-    margin: -12px 0 6px;
+    margin: -20px 0 2px;
     border: 0;
+    border-radius: var(--nt-radius-overlay) var(--nt-radius-overlay) 0 0;
     background: transparent;
     flex-shrink: 0;
     touch-action: none;
+  }
+  .window-grabber:active {
+    background: rgb(var(--accent-rgb) / 0.08);
   }
   .window-grabber::after {
     content: '';
@@ -2562,21 +2683,22 @@ header button,
     height: 4px;
     border-radius: 9999px;
     background: rgba(0, 0, 0, 0.18);
-    margin: 8px auto 0;
+    margin: 14px auto 0;
   }
   .dark .window-grabber::after { background: rgba(255, 255, 255, 0.28); }
   #appsDrawer > .window-grabber {
-    margin: 4px 0 0;
+    margin: 0;
   }
   #appsDrawer > .window-head {
     padding-top: 8px;
   }
   #weatherPanel > .window-grabber {
-    margin: -8px 0 4px;
+    margin: -16px 0 0;
   }
   #settingsSticky > .window-grabber {
-    margin: -14px 0 6px;
+    margin: -30px 0 2px;
   }
+  .window-head { touch-action: none; }
   [role="dialog"][aria-modal="true"] {
     align-items: flex-end !important;
     background: rgba(0, 0, 0, 0.34) !important;
@@ -2597,23 +2719,24 @@ header button,
   [role="dialog"][aria-modal="true"][inert] > div {
     transform: translateY(32px);
   }
-  .window-controls { display: none !important; }
-  #appsDrawer .window-controls,
-  #sportsModal .window-controls,
-  #newsModal .window-controls,
-  #tabManagerModal .window-controls,
-  #weatherPanel .window-controls { display: flex !important; }
-  #appsDrawer .window-controls > .window-min,
-  #appsDrawer .window-controls > #closeDrawerBtn,
-  #sportsModal .window-controls > .window-min,
-  #sportsModal .window-controls > #closeSportsBtn,
-  #newsModal .window-controls > .window-min,
-  #newsModal .window-controls > #closeNewsBtn,
-  #tabManagerModal .window-controls > .window-min,
-  #tabManagerModal .window-controls > #tmCloseBtn,
-  #weatherPanel .window-controls > .window-min,
-  #weatherPanel .window-controls > #weatherCloseBtn { display: none !important; }
-  .window-tray { display: none !important; }
+  .window-controls { display: flex !important; }
+  .window-controls > .window-min { display: none !important; }
+  /* Sheets with a grabber have no X: the grabber, a swipe down, or a tap
+     outside dismisses. Form sheets without a grabber keep their close. */
+  [role="dialog"][aria-modal="true"]:not(:has(.window-grabber)) .window-head button:not(.hidden):is([id^="close"], #tmCloseBtn, #weatherCloseBtn, .window-close) {
+    width: 2.75rem;
+    height: 2.75rem;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+  [role="dialog"][aria-modal="true"]:has(.window-grabber) .window-head button:not(.hidden):is([id^="close"], #tmCloseBtn, #weatherCloseBtn, .window-close),
+  #appsDrawer:has(.window-grabber) .window-head button:not(.hidden):is([id^="close"], #tmCloseBtn, #weatherCloseBtn, .window-close),
+  #weatherPanel:has(.window-grabber) .window-head button:not(.hidden):is([id^="close"], #tmCloseBtn, #weatherCloseBtn, .window-close) {
+    display: none !important;
+  }
+  .window-tray {
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
   #appsOverlay {
     background: rgba(0, 0, 0, 0.34) !important;
   }
@@ -2652,4 +2775,112 @@ header button,
     border-radius: var(--nt-radius-overlay) var(--nt-radius-overlay) 0 0;
     padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
   }
+}
+
+/* ---- Context menu -------------------------------------------------------
+   One surface for every context, using the same window shadow and tokens. */
+.ctx-menu {
+  position: fixed;
+  z-index: calc(var(--window-z-top, 100) + 20);
+  min-width: 190px;
+  max-width: min(280px, calc(100vw - 16px));
+  padding: 4px;
+  background: #fff;
+  border: 1px solid var(--nt-border);
+  border-radius: 12px;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+  color: var(--nt-text-muted);
+  font-size: 13px;
+  line-height: 1.2;
+  overflow: visible;
+}
+.dark .ctx-menu { background: #232c38; }
+.ctx-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 32px;
+  padding-block: 0;
+  padding-inline: 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: start;
+  white-space: nowrap;
+}
+.ctx-icon {
+  width: 16px;
+  min-width: 16px;
+  font-size: 13px;
+  text-align: center;
+}
+.ctx-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ctx-shortcut {
+  margin-inline-start: auto;
+  font-size: 11px;
+  color: var(--nt-text-faint);
+  font-variant-numeric: tabular-nums;
+}
+.ctx-item:hover,
+.ctx-item:focus,
+.ctx-item:focus-visible {
+  background: rgb(var(--accent-rgb) / 0.08);
+  color: inherit;
+  outline: none;
+}
+.ctx-item[aria-disabled="true"],
+.ctx-item:disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+.ctx-danger { color: #dc2626; }
+.dark .ctx-danger { color: #f87171; }
+.ctx-sep {
+  height: 1px;
+  margin: 4px 10px;
+  background: var(--nt-divider);
+}
+.ctx-group-label {
+  padding: 6px 10px 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--nt-text-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (pointer: coarse) {
+  .ctx-menu .ctx-item { height: 2.75rem; }
+}
+
+/* Header window switcher: sheet mode has no tray, so the switcher lives in
+   the sheet header. Hidden on desktop where the tray takes over. */
+.window-head .window-controls > .window-switch { display: none; }
+@media (max-width: 1024px) {
+  .window-head .window-controls > .window-switch {
+    display: flex;
+    width: 2.75rem;
+    height: 2.75rem;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9999px;
+    color: var(--nt-text-muted);
+  }
+  .window-tray { display: none !important; }
+}
+.window-tray-chip.is-minimized {
+  background: rgba(0, 0, 0, 0.08);
+  color: var(--nt-text-faint);
+  box-shadow: inset 0 0 0 1px var(--nt-border);
+}
+.dark .window-tray-chip.is-minimized {
+  background: rgba(255, 255, 255, 0.05);
 }
