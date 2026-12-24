@@ -21,6 +21,12 @@
 
 > Privacy-first MV3 new-tab page: multi-engine search, shortcuts, weather, sports, RSS news, and extras — offline-first, no accounts or trackers.
 
+**What's new in 0.3.0 — "Windows & Touch":** a target-aware context menu for
+pages, shortcuts, windows, tasks, news and tabs; floating windows that cascade,
+stay reachable, and become grabber-dismissed bottom sheets on phones and
+tablets with 44px touch targets throughout; and a focus timer that keeps its
+session across reloads and finishes with an alarm while the page is closed.
+
 **What's new in 0.2.0 — "Workspace Polish":** persistent floating window
 positions (with double-click recenter and tray icons), Alt+Arrow keyboard
 reordering for shortcuts, a 3-day weather forecast in the weather panel,
@@ -74,8 +80,18 @@ shortcuts, backdrop presets, and an offline dino-game fallback.
   unread-count badge, lazy-loaded thumbnails, and a Readability-extracted
   reading view with font size, read-time estimate and progress bar.
   Network call only when you open the dock.
+- **Floating windows** — every panel (Settings, Tasks, Notes, Focus, Sports,
+  News, About, weather, command palette, tab manager) opens as a draggable
+  window that cascades so no header is ever buried; buried windows minimise
+  to the tray instead of disappearing, and on phones/tablets windows become
+  bottom sheets you dismiss by the grabber, a swipe down, or a tap outside.
+  A header switcher appears only when more than one window is tracked.
+- **Context menu** — right-click (or long-press / Menu key) anywhere for a
+  menu fitted to what you clicked: page actions with clipboard paste/copy,
+  shortcut tiles, window headers, task and news rows, and tab-manager rows.
+  Editable text, selections, links and images keep the browser's native menu.
 - **Extras** — Pomodoro timer, quick notes, daily quote, keyboard shortcuts
-  (`/`, `1–8`, arrows, `Enter`, `Esc`), Light/Dark/Auto theme, accent color
+  (see below), Light/Dark/Auto theme, accent color
   picker, backdrop presets with a watermark toggle, night
   schedule (force dark in a time window), JSON backup, first-run onboarding,
   splash screen, and `prefers-reduced-motion` is respected.
@@ -88,12 +104,51 @@ shortcuts, backdrop presets, and an offline dino-game fallback.
   Settings; opening the palette never requests a permission and only reads
   browser data when that permission is already granted.
 - **Tasks + focus stats** — tiny todo list linked to the focus timer, with
-  daily/weekly counts and streaks, all local.
+  daily/weekly counts and streaks, all local. The focus timer offers
+  15/25/50-minute sessions, survives reloads, finishes via `chrome.alarms`
+  while the page is closed (system notification when granted), credits the
+  active task and stats on completion, and auto-starts a skippable break.
 - **Your language, your layout** — English or Arabic interface (RTL),
   reorderable home sections, one-tap templates.
 - **Privacy-first** — fully offline bundle (Tailwind, FontAwesome, fonts
   vendored); sync storage with local fallback; no accounts, ads or trackers.
   See [PRIVACY.md](PRIVACY.md).
+
+## Keyboard shortcuts
+
+- `/` — focus the search field
+- `Ctrl+K` / `Cmd+K` — open the command palette
+- `Ctrl+Shift+K` / `Cmd+Shift+K` — open Gaidrid in the side panel
+- `1`–`8` — open the matching frequently-visited tile
+- `↑` / `↓` + `Enter` — move through search suggestions and run one
+- Scroll or drag the reels beside search — switch engine and result mode
+- `Alt+↑` / `Alt+↓` — reorder shortcuts in the drawer
+- `Esc` — close the topmost dropdown, picker, window, drawer or menu
+- `Tab` stays inside the topmost open window until it is dismissed
+
+## Permissions
+
+Declared up front:
+
+- `storage` — settings, tasks, notes and workspace data on this device
+  (with an opt-in sync subset).
+- `alarms` — finishes a running focus session while the new-tab page is
+  closed; the background worker then posts the completion notification.
+
+Requested only when the matching feature is enabled or used:
+
+- `topSites` — the frequently-visited row, only when you turn it on.
+- `bookmarks` — the bookmarks section and the palette bookmarks group,
+  only after you enable them in Settings.
+- `tabs` — tab workspaces and the tab manager, only on enable.
+- `notifications` — the focus-timer “session finished” notification,
+  only when its toggle is turned on.
+- `clipboardRead` / `clipboardWrite` — paste and copy actions in the
+  context menu, asked for at the moment of use.
+
+Network origins: `https://*.open-meteo.com/*` for weather, and optional
+per-origin access for live suggestions, RSS feeds and ESPN sports scores —
+each origin is requested only when its feature needs it.
 
 ## Project layout
 
@@ -103,13 +158,13 @@ shortcuts, backdrop presets, and an offline dino-game fallback.
 ├── newtab.html             # New-tab page (no inline code; fixed script order)
 ├── sidepanel.html          # iframe of newtab.html?sidepanel=1
 ├── offline-game.html       # Offline dino-game page
-├── js/                     # config, app, i18n (en/ar), theme pre-paint, pure helpers
+├── js/                     # config, app, i18n (en/ar), theme, windows, context menu, pure helpers
 ├── css/                    # tokens, fonts, base, brand layer (+ built Tailwind output)
 ├── assets/                 # icons, engine marks, logotypes, Albert Sans (+OFL)
 ├── vendor/                 # FontAwesome + Readability (local, no CDN)
 ├── dino-scripts/           # Vendored Chromium T-Rex runner (BSD, see NOTICE)
 ├── build/                  # Store zip (positive ship inventory) + Tailwind input
-├── tests/                  # Dev tooling + 274 unit tests (never shipped)
+├── tests/                  # Dev tooling + 300 unit tests (never shipped)
 └── docs/                   # GitHub Pages landing site
 ```
 
@@ -139,6 +194,11 @@ shipped in the extension bundle.
 
 See [Edge Add-ons publishing](https://learn.microsoft.com/en-us/microsoft-edge/extensions/publish/publish-extension).
 Build the store `.zip` with `npm run build` (rebuilds CSS + packs a self-checking zip).
+GitHub releases are tag-driven: push a `vX.Y.Z` tag and the release workflow
+validates, builds the zip, and publishes a GitHub release whose title and
+notes come from the “What's new in X.Y.Z” paragraph at the top of this README.
+The version in `manifest.json` is the single source of truth — the About
+sheet reads it at runtime, so it cannot drift from the shipped build.
 Required store assets not in
 this repo: promo tile (440×280), screenshots (1280×800 or 640×400),
 listing description, and the hosted [`PRIVACY.md`](PRIVACY.md) URL.
