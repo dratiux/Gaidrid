@@ -206,7 +206,39 @@
 
   // The tray is a desktop affordance. In sheet mode the header switcher is
   // the control, so no tray is rendered over the sheet content.
+  // The switcher is the sheet-mode route back to a minimised panel, but
+  // with a single window open its menu would list only that window.
+  function syncSwitchButton(win, show) {
+    const controls = win.querySelector('.window-controls');
+    if (!controls) return;
+    let sw = controls.querySelector('.window-switch');
+    if (!show) { if (sw) sw.remove(); return; }
+    if (sw) return;
+    sw = document.createElement('button');
+    sw.type = 'button';
+    sw.className = 'window-switch';
+    sw.setAttribute('aria-label', 'Switch windows');
+    sw.innerHTML = '<i class="fa-solid fa-layer-group"></i>';
+    sw.addEventListener('click', (e) => { e.stopPropagation(); openWindowSwitcher(sw); });
+    const min = controls.querySelector('.window-min');
+    if (min && min.nextSibling) controls.insertBefore(sw, min.nextSibling);
+    else controls.insertBefore(sw, controls.firstChild);
+  }
+
+  function refreshWindowSwitchers() {
+    const multiple = tracked.size > 1;
+    tracked.forEach((entry, id) => {
+      const win = document.getElementById(id);
+      if (win && isPanel(win)) syncSwitchButton(win, multiple);
+    });
+    document.querySelectorAll('.window-switch').forEach((sw) => {
+      const win = sw.closest('[role="dialog"], #appsDrawer, #weatherPanel');
+      if (win && !tracked.has(win.id)) sw.remove();
+    });
+  }
+
   function refreshTray() {
+    refreshWindowSwitchers();
     if (isMobile()) {
       if (tray) { tray.replaceChildren(); tray.classList.add('hidden'); }
       return;
@@ -454,15 +486,7 @@
 
     header.classList.add('window-head');
     controls.classList.add('window-controls');
-    if (isPanel(win) && !header.querySelector('.window-switch')) {
-      const sw = document.createElement('button');
-      sw.type = 'button';
-      sw.className = 'window-switch';
-      sw.setAttribute('aria-label', 'Switch windows');
-      sw.innerHTML = '<i class="fa-solid fa-layer-group"></i>';
-      sw.addEventListener('click', (e) => { e.stopPropagation(); openWindowSwitcher(sw); });
-      controls.insertBefore(sw, controls.firstChild);
-    }
+    if (isPanel(win)) syncSwitchButton(win, tracked.size > 1);
 
     // Place the mobile grabber at the top of the sticky header in Settings so
     // the sticky block never covers it; otherwise at the top of the card.
@@ -480,6 +504,7 @@
         }
         closeWindow(win);
       });
+      g.addEventListener('pointerdown', () => { delete g.dataset.dragged; });
       grabberHost.insertBefore(g, grabberHost.firstChild);
     }
 
@@ -563,7 +588,8 @@
       activeTarget = null;
       card.style.transition = '';
       card.style.translate = '';
-      if (moved && grabber) grabber.dataset.dragged = '1';
+      if (moved && grabber && !cancelled && target === grabber) grabber.dataset.dragged = '1';
+      else if (grabber) delete grabber.dataset.dragged;
       try { if (target) target.releasePointerCapture(e.pointerId); } catch (err) {}
       if (!cancelled && dy >= 80) closeWindow(win);
     };
