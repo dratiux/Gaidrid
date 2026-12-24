@@ -41,3 +41,27 @@ try {
 } catch (e) {
   console.warn('[Gaidrid] commands listener setup failed:', e && (e.message || e));
 }
+
+// Focus timer: chrome.alarms keeps the session running while the page is closed.
+try {
+  if (chrome.alarms && chrome.alarms.onAlarm) {
+    chrome.alarms.onAlarm.addListener((alarm) => {
+      if (!alarm || alarm.name !== 'gaidrid-focus-timer') return;
+      try { chrome.alarms.clear(alarm.name); } catch (e) {}
+      try {
+        if (!chrome.notifications) return;
+        chrome.permissions.contains({ permissions: ['notifications'] }, (granted) => {
+          if (chrome.runtime && chrome.runtime.lastError) return;
+          if (!granted) return;
+          chrome.notifications.create('gaidrid-focus-timer', {
+            type: 'basic',
+            iconUrl: 'assets/icons/icon128.png',
+            title: 'Gaidrid · Focus timer',
+            message: 'Focus session finished — take a break.',
+            priority: 1
+          });
+        });
+      } catch (e) {}
+    });
+  }
+} catch (e) {}

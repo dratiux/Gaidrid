@@ -31,6 +31,7 @@ const EXPECTED_KEYS = [
   'weatherLocation', 'isCelsius', 'userName', 'useGeolocation', 'geoLat', 'geoLon', 'geoAt',
   'notes', 'history', 'showTopSites', 'themeMode', 'accent', 'autoNight', 'autoNightStart', 'autoNightEnd',
   'sportsLeague', 'sportsDay', 'sportsFav', 'sportsAuto', 'sportsShowFinished', 'pomoNotify',
+  'pomoEndsAt', 'pomoMode', 'pomoRunning', 'pomoDuration',
   'newsFeeds', 'newsAuto', 'newsRead', 'newsFilter', 'newsFontStep', 'lang',
   'sectionOrder', 'showClock', 'showSearch', 'showQuote', 'showBookmarks', 'showWorkspaces', 'showDashboard', 'tasks', 'activeTask', 'pomoStats',
   'palettePerm', 'searchEngine', 'searchMode', 'apps', 'dark',

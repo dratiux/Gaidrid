@@ -19,7 +19,7 @@
   "background": {
     "service_worker": "js/background.js"
   },
-  "permissions": ["storage"],
+  "permissions": ["storage", "alarms"],
   "optional_permissions": ["topSites", "notifications", "tabs", "bookmarks", "clipboardRead", "clipboardWrite"],
   "commands": {
     "open-side-panel": {

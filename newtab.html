@@ -71,7 +71,7 @@
                 </button>
                 <button type="button" id="pomoBtn" data-nav-secondary data-i18n-aria="nav_pomo" data-i18n-title="nav_pomo" class="nav-secondary-item" title="Focus timer">
                     <i class="fa-solid fa-stopwatch text-base"></i>
-                    <span class="nav-menu-label" data-i18n="nav_pomo">Focus timer</span>
+                    <span class="nav-menu-label" data-i18n="nav_pomo">Focus timer</span><span id="pomoMenuTime" class="text-[10px] font-semibold tabular-nums text-google-blue ms-auto hidden"></span>
                 </button>
                 <button type="button" id="tasksBtn" data-nav-secondary data-i18n-aria="nav_tasks" data-i18n-title="nav_tasks" class="nav-secondary-item" title="Tasks">
                     <i class="fa-solid fa-list-check text-base"></i>
@@ -1129,10 +1129,16 @@
             <div id="pomoLabel" class="text-[11px] font-semibold tracking-wider uppercase text-gray-400">Focus</div>
             <div id="pomoTime" class="text-5xl font-extralight tabular-nums tracking-tight text-[#212832] dark:text-[#EEEEEE] my-3">25:00</div>
             <div id="pomoStats" class="text-[11px] text-gray-400 mb-3 tabular-nums"></div>
+            <div id="pomoDurations" class="flex items-center justify-center gap-1.5 mb-3" role="group" aria-label="Focus duration">
+                <button type="button" data-pomo-min="15" class="nt-chip">15 min</button>
+                <button type="button" data-pomo-min="25" class="nt-chip">25 min</button>
+                <button type="button" data-pomo-min="50" class="nt-chip">50 min</button>
+            </div>
             <div class="flex items-center justify-center gap-2">
                 <button type="button" id="pomoToggle" data-initial-focus class="px-4 py-2 rounded-xl bg-google-blue text-white text-xs font-semibold hover:bg-blue-600 transition-colors flex items-center gap-1.5" data-i18n-title="pomo_start" title="Start focus timer">
-                    <i id="pomoToggleIcon" class="fa-solid fa-play text-[10px]"></i><span data-i18n="pomo_start">Start</span>
+                    <i id="pomoToggleIcon" class="fa-solid fa-play text-[10px]"></i><span id="pomoToggleLabel">Start</span>
                 </button>
+                <button type="button" id="pomoSkip" data-i18n-title="pomo_skip" title="Skip break" class="hidden px-3 py-2 rounded-xl text-xs font-medium nt-chip">Skip break</button>
                 <button type="button" id="pomoReset" data-i18n-title="pomo_reset" class="w-9 h-9 rounded-full flex items-center justify-center text-gray-500 hover:text-gray-800 dark:text-gray-300 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-all" title="Reset timer">
                     <i class="fa-solid fa-rotate-left text-xs"></i>
                 </button>
@@ -1311,6 +1317,7 @@
     <script src="js/sports.js"></script>
     <script src="js/night-window.js"></script>
     <script src="js/theme.js"></script>
+    <script src="js/focus-timer.js"></script>
     <script src="js/app.js"></script>
 
     <!-- Non-blocking status toast (workspace save/restore feedback) -->

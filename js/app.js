@@ -50,7 +50,8 @@ const state = {
             sportsFav: {},
             sportsAuto: true,
             sportsShowFinished: true,
-            pomoNotify: false,
+            pomoNotify: true,
+            pomoEndsAt: 0, pomoMode: 'focus', pomoRunning: false, pomoDuration: 25,
             newsFeeds: JSON.parse(JSON.stringify(NEWS_DEFAULTS)),
             newsAuto: true,
             newsRead: [],
@@ -1643,6 +1644,7 @@ const state = {
       if (typeof fetchLiveWeather === 'function') fetchLiveWeather(state.weatherLocation || 'Cairo');
       refreshSportsHome();
       refreshNewsHome();
+      if (typeof pomoRestore === 'function') pomoRestore();
       if (typeof applyI18n === 'function') applyI18n();
     } catch (e) { console.warn('Gaidrid restore failed:', e); }
   }
@@ -3304,37 +3306,81 @@ function fmtNum(v) {
   return parseFloat(v.toPrecision(10)).toString();
 }
 
-/* ---- Pomodoro (25 focus / 5 break, silent) ---- */
-const POMO_FOCUS = 25 * 60;
-const POMO_BREAK = 5 * 60;
-let pomoMode = 'focus';
-let pomoLeft = POMO_FOCUS;
-let pomoOn = false;
+/* ---- Focus timer -------------------------------------------------------
+   Timestamp-based and alarm-backed: pomoEndsAt survives reloads, and
+   chrome.alarms finishes the session while the page is closed. */
+const ALARM_NAME = 'gaidrid-focus-timer';
 let pomoTimer = null;
-let pomoEndsAt = 0;
+let pomoStarted = false;
+
+function pomoLeftSeconds() {
+  if (state.pomoRunning) return focusSecondsLeft(state.pomoEndsAt, Date.now());
+  if (typeof state.pomoLeftCached === 'number' && state.pomoLeftCached > 0) return state.pomoLeftCached;
+  return state.pomoMode === 'break' ? FOCUS_BREAK_MIN * 60 : focusDurationSeconds(state.pomoDuration);
+}
+function pomoAlarmSet(endsAt) {
+  try {
+    if (typeof chrome === 'undefined' || !chrome.alarms || !endsAt) return;
+    chrome.alarms.create(ALARM_NAME, { when: endsAt });
+  } catch (e) {}
+}
+function pomoAlarmClear() {
+  try { if (typeof chrome !== 'undefined' && chrome.alarms) chrome.alarms.clear(ALARM_NAME); } catch (e) {}
+}
+function pomoTrayText() {
+  const label = (typeof titleOf === 'function') ? null : null;
+  return state.pomoRunning ? focusFormatClock(pomoLeftSeconds()) : '';
+}
 function pomoPaint() {
+  const left = pomoLeftSeconds();
+  const clock = localizeDigits(focusFormatClock(left));
   const timeEl = document.getElementById('pomoTime');
   const l = document.getElementById('pomoLabel');
   const ic = document.getElementById('pomoToggleIcon');
   const tb = document.getElementById('pomoToggle');
-  if (timeEl) timeEl.textContent = localizeDigits(String(Math.floor(pomoLeft / 60)).padStart(2, '0') + ':' + String(pomoLeft % 60).padStart(2, '0'));
-  if (l) l.textContent = pomoMode === 'focus' ? t('pomo_focus') : t('pomo_break');
-  if (ic) ic.className = pomoOn ? 'fa-solid fa-pause text-[10px]' : 'fa-solid fa-play text-[10px]';
-  if (tb) tb.title = pomoOn ? t('pomo_pause') : t('pomo_start');
+  const lbl = document.getElementById('pomoToggleLabel');
+  const skip = document.getElementById('pomoSkip');
+  const menu = document.getElementById('pomoMenuTime');
+  const action = focusButtonLabel(state.pomoRunning, pomoStarted, state.pomoMode);
+  if (timeEl) timeEl.textContent = clock;
+  if (l) l.textContent = state.pomoMode === 'focus' ? t('pomo_focus') : t('pomo_break');
+  if (ic) ic.className = state.pomoRunning ? 'fa-solid fa-pause text-[10px]' : 'fa-solid fa-play text-[10px]';
+  if (tb) tb.title = t('pomo_' + action);
+  if (lbl) {
+    lbl.setAttribute('data-i18n', 'pomo_' + action);
+    lbl.textContent = t('pomo_' + action);
+  }
+  if (skip) skip.classList.toggle('hidden', state.pomoMode !== 'break');
+  if (menu) {
+    menu.textContent = state.pomoRunning ? clock : '';
+    menu.classList.toggle('hidden', !state.pomoRunning);
+  }
+  document.querySelectorAll('#pomoDurations [data-pomo-min]').forEach((b) => {
+    b.setAttribute('aria-pressed', String(Number(b.getAttribute('data-pomo-min')) === Number(state.pomoDuration)));
+  });
+  const chip = document.querySelector('#windowTray [data-win="pomoModal"] .window-tray-label');
+  if (chip) chip.textContent = state.pomoRunning ? t('pomo_title') + ' ' + clock : t('pomo_title');
 }
-function pomoTick() {
-  // Timestamp-based: stays accurate when background tabs throttle intervals.
-  pomoLeft = Math.max(0, Math.round((pomoEndsAt - Date.now()) / 1000));
-  if (pomoLeft > 0) { pomoPaint(); return; }
-  const was = pomoMode;
-  pomoMode = pomoMode === 'focus' ? 'break' : 'focus';
-  pomoLeft = pomoMode === 'focus' ? POMO_FOCUS : POMO_BREAK;
-  pomoEndsAt = Date.now() + pomoLeft * 1000;
-  pomoPaint();
-  if (was === 'focus') recordPomoSession();
-  pomoNotifyDone(pomoMode === 'break' ? 'Focus done — take a break' : 'Break over — back to focus');
+function pomoChime() {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    [660, 880].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.001, ctx.currentTime + i * 0.22);
+      gain.gain.exponentialRampToValueAtTime(0.12, ctx.currentTime + i * 0.22 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.22 + 0.2);
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + i * 0.22);
+      osc.stop(ctx.currentTime + i * 0.22 + 0.22);
+    });
+    setTimeout(() => { if (ctx.close) ctx.close(); }, 900);
+  } catch (e) {}
 }
-/* Timer-end notification: optional permission, asked once at toggle time. */
 function hasNotifyPerm() {
   return new Promise((res) => {
     if (typeof chrome === 'undefined' || !chrome.notifications || !chrome.permissions || !chrome.permissions.contains) { res(true); return; }
@@ -3351,14 +3397,98 @@ function ensureNotifyPerm() {
   });
 }
 function pomoNotifyDone(msg) {
-  if (!state.pomoNotify) return;
-  try {
-    if (typeof chrome === 'undefined' || !chrome.notifications) return;
-    hasNotifyPerm().then((g) => {
-      if (!g) return;
-      chrome.notifications.create('gaidrid-pomo', { type: 'basic', iconUrl: 'assets/icons/icon128.png', title: 'Gaidrid · Focus timer', message: msg, priority: 1 });
-    });
-  } catch (e) {}
+  if (state.pomoNotify !== false) {
+    try {
+      if (typeof chrome !== 'undefined' && chrome.notifications) {
+        hasNotifyPerm().then((g) => {
+          if (!g) return;
+          chrome.notifications.create('gaidrid-pomo', {
+            type: 'basic', iconUrl: 'assets/icons/icon128.png',
+            title: 'Gaidrid · Focus timer', message: msg, priority: 1
+          });
+        });
+      }
+    } catch (e) {}
+  }
+  pomoChime();
+}
+function pomoCreditTask() {
+  const task = taskList().find((tk) => tk.id === state.activeTask);
+  if (!task || task.done) return;
+  state.tasks = taskList().map((tk) => (tk.id === task.id ? { id: tk.id, text: tk.text, done: true } : tk));
+  state.activeTask = null;
+  if (typeof paintTasks === 'function') paintTasks();
+}
+function pomoFinish(firedMode) {
+  const mode = firedMode || state.pomoMode;
+  const next = focusFinishState(mode, state.pomoDuration, Date.now());
+  pomoAlarmClear();
+  clearInterval(pomoTimer);
+  state.pomoLeftCached = 0;
+  state.pomoMode = next.mode;
+  state.pomoEndsAt = next.running ? next.endsAt : 0;
+  state.pomoRunning = next.running;
+  pomoStarted = false;
+  if (next.doneFocus) { recordPomoSession(); pomoCreditTask(); }
+  pomoPaint();
+  if (next.doneFocus) pomoNotifyDone(t('pomo_focus_done'));
+  if (window.GaidridSave) window.GaidridSave();
+}
+function pomoStart() {
+  const seconds = pomoLeftSeconds() || focusDurationSeconds(state.pomoDuration);
+  state.pomoEndsAt = Date.now() + seconds * 1000;
+  state.pomoRunning = true;
+  pomoStarted = true;
+  state.pomoLeftCached = 0;
+  pomoAlarmSet(state.pomoEndsAt);
+  clearInterval(pomoTimer);
+  pomoTimer = setInterval(pomoTick, 1000);
+  pomoPaint();
+  if (window.GaidridSave) window.GaidridSave();
+}
+function pomoPause() {
+  state.pomoLeftCached = pomoLeftSeconds();
+  state.pomoRunning = false;
+  state.pomoEndsAt = 0;
+  pomoAlarmClear();
+  clearInterval(pomoTimer);
+  pomoPaint();
+  if (window.GaidridSave) window.GaidridSave();
+}
+function pomoTick() {
+  if (!state.pomoRunning) return;
+  if (Date.now() < state.pomoEndsAt) { pomoPaint(); return; }
+  pomoFinish(state.pomoMode);
+}
+function pomoRestore() {
+  const restored = focusRestore(state, Date.now());
+  state.pomoDuration = restored.duration;
+  state.pomoMode = restored.mode;
+  state.pomoEndsAt = restored.endsAt;
+  state.pomoRunning = restored.running;
+  pomoStarted = restored.running;
+  if (restored.expired) {
+    pomoFinish(restored.expiredMode);
+    return;
+  }
+  if (restored.running) {
+    pomoAlarmSet(restored.endsAt);
+    clearInterval(pomoTimer);
+    pomoTimer = setInterval(pomoTick, 1000);
+  }
+  pomoPaint();
+}
+function pomoSkipBreakNow() {
+  const idle = focusSkipBreak(state.pomoDuration);
+  state.pomoMode = idle.mode;
+  state.pomoEndsAt = 0;
+  state.pomoRunning = false;
+  pomoStarted = false;
+  state.pomoLeftCached = 0;
+  pomoAlarmClear();
+  clearInterval(pomoTimer);
+  pomoPaint();
+  if (window.GaidridSave) window.GaidridSave();
 }
 
 /* ---- Daily quote (local rotation, no network) ---- */
@@ -3516,24 +3646,20 @@ function paintThemeSeg() {
 }
 
 (function gaidridV2() {
-  pomoPaint();
+  pomoRestore();
   const pt = document.getElementById('pomoToggle');
-  if (pt) pt.addEventListener('click', () => {
-    pomoOn = !pomoOn;
-    if (pomoOn) {
-      pomoEndsAt = Date.now() + pomoLeft * 1000;
-      pomoTimer = setInterval(pomoTick, 1000);
-    } else clearInterval(pomoTimer);
-    pomoPaint();
+  if (pt) pt.addEventListener('click', () => { if (state.pomoRunning) pomoPause(); else pomoStart(); });
+  const ps = document.getElementById('pomoSkip');
+  if (ps) ps.addEventListener('click', pomoSkipBreakNow);
+  document.querySelectorAll('#pomoDurations [data-pomo-min]').forEach((b) => {
+    b.addEventListener('click', () => {
+      state.pomoDuration = Number(b.getAttribute('data-pomo-min')) || 25;
+      pomoSkipBreakNow();
+      if (window.GaidridSave) window.GaidridSave();
+    });
   });
   const pr = document.getElementById('pomoReset');
-  if (pr) pr.addEventListener('click', () => {
-    pomoOn = false;
-    clearInterval(pomoTimer);
-    pomoLeft = pomoMode === 'focus' ? POMO_FOCUS : POMO_BREAK;
-    pomoEndsAt = Date.now() + pomoLeft * 1000;
-    pomoPaint();
-  });
+  if (pr) pr.addEventListener('click', pomoSkipBreakNow);
   const pnb = document.getElementById('pomoNotifyBtn');
   if (pnb) pnb.addEventListener('click', async () => {
     if (!state.pomoNotify) {

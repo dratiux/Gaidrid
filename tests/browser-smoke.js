@@ -790,11 +790,62 @@ const check = (name, ok, detail) => {
     check('notes says Saved only after the write', /Saved/i.test(notes2), notes2);
     await page.click('#closeNotesBtn');
 
-    // Focus timer: Start and Reset share the default control height.
+    // Focus timer: Start / Pause / Resume, persistence, durations, break skip.
     await page.evaluate(() => document.getElementById('pomoBtn').click());
     const pomoSizes = await page.evaluate(() => ['pomoToggle', 'pomoReset'].map((id) => Math.round(document.getElementById(id).getBoundingClientRect().height)));
-    check('focus timer: text action 36px, icon action 32px', pomoSizes[0] >= 36 && pomoSizes[1] === 32, JSON.stringify(pomoSizes));
-    await page.click('#closePomoBtn');
+    check('focus timer: Start and Reset control heights', pomoSizes[0] >= 36 && pomoSizes[1] === 32, JSON.stringify(pomoSizes));
+    const focusStart = await page.evaluate(() => {
+      const d = document.querySelector('#pomoDurations [data-pomo-min="15"]');
+      d.click();
+      document.getElementById('pomoToggle').click();
+      return {
+        label: document.getElementById('pomoToggleLabel').textContent.trim(),
+        endsAt: state.pomoEndsAt, running: state.pomoRunning, duration: state.pomoDuration,
+        chip: (document.querySelector('#windowTray [data-win="pomoModal"] .window-tray-label') || {}).textContent || '',
+        menu: (document.getElementById('pomoMenuTime') || {}).textContent || ''
+      };
+    });
+    check('focus timer: Start becomes Pause, sets endsAt and shows mm:ss in tray and Tools',
+      focusStart.label === 'Pause' && focusStart.running && focusStart.endsAt > Date.now()
+        && focusStart.duration === 15 && /\d\d:\d\d/.test(focusStart.chip) && /\d\d:\d\d/.test(focusStart.menu),
+      JSON.stringify(focusStart));
+    const focusReload = await page.evaluate(() => ({ endsAt: state.pomoEndsAt, running: state.pomoRunning }));
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#searchInput', { state: 'visible', timeout: 15000 });
+    await page.evaluate(() => {
+      const b = document.getElementById('onboardDoneBtn');
+      const m = document.getElementById('onboardModal');
+      if (b && m && !m.classList.contains('opacity-0')) b.click();
+      chrome.permissions.contains = (o, cb) => cb(true);
+      try { chrome.bookmarks.getTree = (cb) => cb([]); } catch (e) {}
+    });
+    const focusAfterReload = await page.evaluate(() => ({ endsAt: state.pomoEndsAt, running: state.pomoRunning, label: (document.getElementById('pomoToggleLabel') || {}).textContent || '' }));
+    check('focus timer: running session and endsAt survive a reload',
+      focusAfterReload.running && focusAfterReload.endsAt === focusReload.endsAt && focusAfterReload.label === 'Pause',
+      JSON.stringify({ before: focusReload, after: focusAfterReload }));
+    const focusFinish = await page.evaluate(() => {
+      state.tasks = [{ id: 't1', text: 'Ship the release', done: false }];
+      state.activeTask = 't1';
+      paintTasks();
+      state.pomoEndsAt = Date.now() - 1000;
+      pomoTick();
+      return {
+        mode: state.pomoMode, stats: (state.pomoStats || {})[pomoDayStr(new Date())],
+        taskDone: taskList()[0].done, skipShown: !document.getElementById('pomoSkip').classList.contains('hidden'),
+        label: document.getElementById('pomoToggleLabel').textContent.trim()
+      };
+    });
+    check('focus timer: finish credits the active task and offers break skip',
+      focusFinish.mode === 'break' && focusFinish.stats >= 1 && focusFinish.taskDone && focusFinish.skipShown,
+      JSON.stringify(focusFinish));
+    const afterSkip = await page.evaluate(() => {
+      document.getElementById('pomoSkip').click();
+      return { mode: state.pomoMode, running: state.pomoRunning, label: document.getElementById('pomoToggleLabel').textContent.trim(), time: document.getElementById('pomoTime').textContent.trim() };
+    });
+    check('focus timer: skip break returns to a ready focus session',
+      afterSkip.mode === 'focus' && !afterSkip.running && afterSkip.label === 'Start' && afterSkip.time === '15:00',
+      JSON.stringify(afterSkip));
+    await page.evaluate(() => window.GaidridModals.close('pomoModal'));
 
     // Sports: 32px tabs in a 40px strip, league chips on an even grid.
     await page.evaluate(() => document.getElementById('sportsBtn').click());
@@ -909,6 +960,7 @@ const check = (name, ok, detail) => {
     // owns the interaction, and every edge stays inside the viewport.
     const closeAllWindows = () => page.evaluate(async () => {
       const flush = () => new Promise((r) => setTimeout(r, 12));
+      try { localStorage.removeItem('gaidrid-win-pos-v1'); } catch (e) {}
       for (let pass = 0; pass < 30; pass++) {
         let n = 0;
         while (window.GaidridModals && window.GaidridModals.depth() && n++ < 30) window.GaidridModals.closeTop();
